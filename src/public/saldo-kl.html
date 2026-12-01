@@ -109,15 +109,22 @@
     color:var(--green);margin-top:6px;word-break:break-word;font-variant-numeric:tabular-nums;
   }
   .kl-hero .v.minus{color:var(--red)}
-  /* Kantor di kiri, waktu di kanan — tiap pasangan label:nilai berjajar sejajar. */
+  /* Kantor di kiri, waktu di kanan. Dua pasangan ini dulu dipaksa dua kolom
+     selebar 340px; tulisan yang lebih panjang dari kolomnya meluber ke kiri
+     dan menimpa pasangan sebelahnya (tanggal menumpuk di atas nama kantor).
+     Sekarang keduanya berjajar selama muat dan turun baris kalau tidak. */
   .kl-hero-meta{
-    flex:0 1 340px;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:auto;
-    align-items:end;gap:8px 26px;justify-content:end;
-    padding-left:22px;border-left:1px solid var(--border2);
+    flex:0 1 auto;min-width:0;max-width:100%;
+    display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;
+    gap:4px 22px;padding-left:22px;border-left:1px solid var(--border2);
   }
   .kl-hero-meta .ml{display:inline;font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
-  .kl-hero-meta .mv{display:inline;font-size:15.5px;font-weight:600;color:var(--text);overflow-wrap:anywhere;white-space:nowrap}
-  .kl-hero-meta > div{display:flex;align-items:baseline;justify-content:flex-end;gap:10px;min-width:0}
+  .kl-hero-meta .mv{display:inline;font-size:15.5px;font-weight:600;color:var(--text);overflow-wrap:anywhere;min-width:0}
+  .kl-hero-meta .mv.tgl{white-space:nowrap}
+  .kl-hero-meta > div{
+    display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;
+    gap:2px 9px;min-width:0;max-width:100%;
+  }
 
   /* --- tab --- */
   .kl-tabs{display:flex;gap:4px;padding:4px;background:var(--surface2);border:1px solid var(--border);
@@ -253,6 +260,15 @@
   @media (min-width:720px){
     .kl-stat{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
   }
+  /* Di bawah 720px kartu saldo dan keterangannya bertumpuk: garis pemisah
+     pindah ke atas, teks rata kiri. Di atasnya keduanya berdampingan. */
+  @media (max-width:719px){
+    .kl-hero-meta{
+      flex:1 1 100%;justify-content:flex-start;gap:4px 20px;
+      padding-left:0;padding-top:12px;border-left:0;border-top:1px solid var(--border2);
+    }
+    .kl-hero-meta > div{justify-content:flex-start}
+  }
   @media (max-width:600px){
     .kl-wrap{padding:14px 10px 32px}
     .kl-head{padding:15px 58px 15px 16px;border-radius:16px}
@@ -261,10 +277,6 @@
     .kl-input,.kl-btn{height:44px;font-size:15px}
     .kl-btn{flex:1 1 100%}
     .kl-hero{padding:15px 16px;border-radius:14px;gap:13px}
-    .kl-hero-meta{
-      flex:1 1 100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;
-      padding-left:0;padding-top:13px;border-left:0;border-top:1px solid var(--border2);
-    }
     table.kl-tbl{font-size:12px;min-width:520px}
     table.kl-tbl th,table.kl-tbl td{padding:8px 9px}
     table.kl-tbl.kecil{min-width:0}
@@ -424,7 +436,7 @@ function gambarHasil(){
     +'</div>'
     +'<div class="kl-hero-meta">'
     +'<div><span class="ml">Kantor</span><span class="mv">'+esc(d.nama)+'</span></div>'
-    +'<div><span class="ml">Diperbarui</span><span class="mv">'+esc(waktu.tgl)+(waktu.jam?' · '+esc(waktu.jam):'')+'</span></div>'
+    +'<div><span class="ml">Diperbarui</span><span class="mv tgl">'+esc(waktu.tgl)+(waktu.jam?' · '+esc(waktu.jam):'')+'</span></div>'
     +'</div></div>';
 
   h+='<div class="kl-tabs" role="tablist">'

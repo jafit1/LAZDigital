@@ -71,13 +71,13 @@
     }).join('');
     if (kini && !ada) o = '<option value="' + esc(kini) + '" selected>' + esc(U.labelKantor(p)) + '</option>' + o;
     return '<section class="up-kartu"><h2>Kantor layanan</h2><p class="up-ket">Nama diambil dari data Lazismu. Ketik untuk mencari.</p>'
-      + '<div class="up-grid"><div class="field lebar"><label for="u_kantor">Nama KL/ULL</label><select id="u_kantor" data-selalu-cari="1">'
+      + '<div class="up-grid"><div class="field lebar"><label for="u_kantor">Nama KLL/ULL</label><select id="u_kantor" data-selalu-cari="1">'
       + '<option value="">Pilih kantor layanan</option>' + o + '</select></div>'
       + isian('u_pemohon', 'Nama pemohon', 'pemohon', p.pemohon, 'maxlength="60"')
       + '<div class="field"><label for="u_tanggal">Tanggal pengajuan</label><input type="date" id="u_tanggal" value="' + esc(S.tanggal) + '"></div></div></section>'
       + '<section class="up-kartu"><h2>Formulir yang diajukan</h2><p class="up-ket">Pilih satu atau keduanya. Yang tidak dipilih tidak ikut dibuat.</p><div class="up-pilih">'
       + opsi('checkbox', 'form', 'f_c', 'c', S.form.c, '<span class="up-kode">F-08-C</span>Usulan UMP Program', 'Infak tidak terikat (non amil) per pilar, dengan asnaf.')
-      + opsi('checkbox', 'form', 'f_d', 'd', S.form.d, '<span class="up-kode">F-08-D</span>Operasional KLL', 'Sembilan pos biaya operasional kantor dan lampiran daftar gaji.')
+      + opsi('checkbox', 'form', 'f_d', 'd', S.form.d, '<span class="up-kode">F-08-D</span>Operasional <span id="u_jenis_d">' + esc(p.tipe === 'ULL' ? 'ULL' : 'KLL') + '</span>', 'Sembilan pos biaya operasional kantor dan lampiran daftar gaji.')
       + '</div></section>'
       + '<section class="up-kartu"><h2>Rekening tujuan</h2><p class="up-ket">Tempat dana UMP ditransfer.</p><div class="up-pilih">'
       + opsi('radio', 'rek', 'r_va', 'va', p.rek !== 'manual', 'VA ' + U.VA_BANK + '<span class="up-saran">Disarankan</span>', 'Nomor VA dikonfirmasi bagian keuangan lewat WhatsApp.')
@@ -342,7 +342,11 @@
         totalBaru(d.j);
       } else r[d.f] = t.value;
     } else if (d.p) S.profil[d.p] = t.value;
-    else if (t.id === 'u_kantor') { var k = t.value.split('|'); S.profil.tipe = k[0] === 'ULL' ? 'ULL' : 'KLL'; S.profil.kll = k.slice(1).join('|'); }
+    else if (t.id === 'u_kantor') {
+      var k = t.value.split('|');
+      S.profil.tipe = k[0] === 'ULL' ? 'ULL' : 'KLL'; S.profil.kll = k.slice(1).join('|');
+      var jen = $('u_jenis_d'); if (jen) jen.textContent = S.profil.tipe;
+    }
     else if (t.id === 'u_tanggal') S.tanggal = t.value;
     else if (t.name === 'form') S.form[t.value] = t.checked;
     else if (t.name === 'rek') { S.profil.rek = t.value; $('um_manual').classList.toggle('hidden', t.value !== 'manual'); if (t.value === 'manual') fokus('u_bank'); }

@@ -7,7 +7,8 @@
  * yang bisa diajukan sendiri-sendiri:
  *   F-08-C  usulan pendistribusian infak tidak terikat (non amil) skema UMP,
  *           per pilar, dengan kolom jumlah dan asnaf.
- *   F-08-D  pengajuan operasional KLL, sembilan baris biaya.
+ *   F-08-D  pengajuan operasional kantor, sembilan baris biaya. tulisan KLL di
+ *           kop, judul, dan pesan WA mengikuti jenis kantor yang dipilih (KLL/ULL).
  * Rekening tujuan: VA BPD DIY Syariah (pilihan teratas, nomornya dikonfirmasi
  * keuangan lewat WhatsApp, jadi tidak diisi) atau rekening lain yang ditulis.
  * Tanda tangan pemohon: basah (ditandatangani di kertas) atau digital
@@ -115,6 +116,8 @@
   /* "KLL Pajangan" untuk kop, "Kantor Layanan Lazismu" untuk kalimat. */
   function labelKantor(p) { return (p.tipe === 'ULL' ? 'ULL ' : 'KLL ') + p.kll; }
   function sebutKantor(p) { return (p.tipe === 'ULL' ? 'Unit Layanan' : 'Kantor Layanan') + ' Lazismu'; }
+  /* Kode pada kop, judul, dan pesan WA mengikuti jenis kantor yang dipilih. */
+  function kodeKantor(p) { return obj(p).tipe === 'ULL' ? 'ULL' : 'KLL'; }
   function dipilih(s) { return ['c', 'd'].filter(function (j) { return s.form[j]; }); }
 
   /* Pemeriksaan sebelum PDF dibuat. Galat per isian (id elemen di layar);
@@ -176,7 +179,11 @@
   var HURUF_AR = '"Traditional Arabic", "Segoe UI", Tahoma, "Noto Naskh Arabic", Arial, sans-serif';
   var SALAM = '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647 \u0648\u0628\u0631\u0643\u0627\u062a\u0647';
   var SALAM_PENUTUP = '\u0648' + SALAM;
-  var JUDUL = { c: 'FORMULIR USULAN PENDISTRIBUSIAN INFAK TIDAK TERIKAT (NON AMIL) KLL SEKEMA UMP', d: 'FORMULIR PENGAJUAN OPERASIONAL KLL' };
+  var JUDUL = {
+    c: 'FORMULIR USULAN PENDISTRIBUSIAN INFAK TIDAK TERIKAT (NON AMIL) {J} SEKEMA UMP',
+    d: 'FORMULIR PENGAJUAN OPERASIONAL {J}'
+  };
+  function judulFormulir(j, p) { return JUDUL[j].replace('{J}', kodeKantor(p)); }
 
   function pena(c) {
     var K = PX_MM;
@@ -241,14 +248,14 @@
       P.tulis(bs, x + 2, atas ? yy + PAD + 0.6 : yy + (h - th) / 2, w - 4, pt, rata);
     }
 
-    /* Kop: kode, nama formulir, lalu Judul dan KLL. */
+    /* Kop: kode, nama formulir, lalu Judul dan jenis kantor. */
     var kc = [22, 30, 16, 5, W - 73], kx = [x0]; kc.forEach(function (w, i) { kx.push(kx[i] + w); });
-    var jd = tb(JUDUL[j]), kl = tb(labelKantor(s.profil));
+    var jd = tb(judulFormulir(j, s.profil)), kl = tb(labelKantor(s.profil));
     var r1 = tinggi(jd, kc[4], 10, 7), r2 = tinggi(kl, kc[4], 10, 7), kh = r1 + r2;
     isi(tb(j === 'c' ? 'F-08-C' : 'F-08-D'), kx[0], y, kc[0], kh, B, 'tengah');
-    isi([{ t: 'FORMULIR', b: true }, { br: true }, { t: 'PENGAJUAN KLL', b: true }], kx[1], y, kc[1], kh, B);
+    isi([{ t: 'FORMULIR', b: true }, { br: true }, { t: 'PENGAJUAN ' + kodeKantor(s.profil), b: true }], kx[1], y, kc[1], kh, B);
     isi(t('Judul'), kx[2], y, kc[2], r1, B); isi(tb(':'), kx[3], y, kc[3], r1, B, 'tengah'); isi(jd, kx[4], y, kc[4], r1, 10);
-    isi(t('KLL'), kx[2], y + r1, kc[2], r2, B); isi(tb(':'), kx[3], y + r1, kc[3], r2, B, 'tengah'); isi(kl, kx[4], y + r1, kc[4], r2, 10);
+    isi(t(kodeKantor(s.profil)), kx[2], y + r1, kc[2], r2, B); isi(tb(':'), kx[3], y + r1, kc[3], r2, B, 'tengah'); isi(kl, kx[4], y + r1, kc[4], r2, 10);
     for (var i = 1; i < 5; i++) P.garis(kx[i], y, kx[i], y + kh);
     P.garis(kx[2], y + r1, kx[5], y + r1);
     c.lineWidth = 0.5 * K; c.strokeRect(x0 * K, y * K, W * K, kh * K);
@@ -376,7 +383,7 @@
   function pesanWa(state) {
     var s = bersihkan(state), p = periksa(s), b = ['Assalamu\'alaikum. Pengajuan UMP ' + labelKantor(s.profil) + ', ' + tanggalPanjang(s.tanggal) + ':'];
     if (p.ada.c) b.push('- F-08-C Usulan UMP Program: Rp ' + fmt(p.totalC));
-    if (p.ada.d) b.push('- F-08-D Operasional KLL: Rp ' + fmt(p.totalD));
+    if (p.ada.d) b.push('- F-08-D Operasional ' + kodeKantor(s.profil) + ': Rp ' + fmt(p.totalD));
     b.push('Transfer: ' + (s.profil.rek === 'manual' ? s.profil.bank + ' ' + s.profil.rekening + ' a.n. ' + s.profil.atasNama : 'VA ' + VA_BANK));
     b.push('Pemohon: ' + s.profil.pemohon);
     b.push('Berkas PDF terlampir.');

@@ -104,12 +104,14 @@ const kosong = new Uint8ClampedArray(16 * 4).fill(250);
 cek('latar: foto tanpa goresan memberi null', U.bersihkanLatar(kosong, 4, 4, true) === null);
 
 /* Keduanya, ULL, dan satu lembar per formulir. */
-s = isi(); s.profil.tipe = 'ULL'; s.profil.kll = 'Masjid Contoh'; s.form.c = true; s.form.d = true;
+s = isi(); s.profil.tipe = 'ULL'; s.profil.kll = 'Masjid Baiturrahman Aceh'; s.form.c = true; s.form.d = true;
 s.c[0].jumlah = '2.000.000'; s.c[0].asnaf = 'Fakir'; s.c[4].jumlah = 500000; s.d[7].jumlah = 1000000; s.gaji = true;
 hal = buat(s);
 const tc = teks(hal[0]), td = teks(hal[1]);
 cek('keduanya dipilih: dua halaman C lalu D', hal.length === 2 && /F-08-C/.test(tc) && /F-08-D/.test(td));
-cek('ULL disebut Unit Layanan', /pelaksana Unit Layanan Lazismu Masjid Contoh/.test(tc) && /KLL : ULL Masjid Contoh/.test(tc));
+cek('ULL disebut Unit Layanan dan berlabel ULL di kop', /pelaksana Unit Layanan Lazismu Masjid Baiturrahman Aceh/.test(tc) && /ULL : ULL Masjid Baiturrahman Aceh/.test(tc));
+cek('judul C dan D mengikuti ULL', /Judul : FORMULIR USULAN PENDISTRIBUSIAN INFAK TIDAK TERIKAT \(NON AMIL\) ULL SEKEMA UMP/.test(tc) && /Judul : FORMULIR PENGAJUAN OPERASIONAL ULL/.test(td));
+cek('kop formulir D memakai ULL', /PENGAJUAN ULL/.test(td) && !/PENGAJUAN KLL/.test(td));
 cek('total C dijumlahkan', /sebesar Rp\. 2\.500\.000 dengan/.test(tc));
 cek('delapan pilar dan sembilan biaya tercetak', U.PILAR.every((n) => tc.indexOf(n.toUpperCase()) >= 0) && U.BIAYA.every((n) => td.indexOf(n.toUpperCase()) >= 0));
 cek('daftar gaji ada di D', /Daftar Gaji/.test(td));
@@ -128,7 +130,10 @@ s = isi(); s.form.c = true; s.c[0].jumlah = 1; s.profil.kll = 'A/B:C*?';
 cek('nama berkas aman', U.namaBerkas(s) === 'Pengajuan UMP KLL ABC 2026-10-26.pdf', U.namaBerkas(s));
 const pesan = U.pesanWa(Object.assign(isi(), { form: { c: true, d: true }, c: [{ jumlah: 2500000 }], d: [{ jumlah: 1000000 }] }));
 cek('pesan WA: kantor, kedua total, VA, pemohon', /KLL Pajangan, 26 Oktober 2026/.test(pesan) && /F-08-C .*Rp 2\.500\.000/.test(pesan)
-  && /F-08-D .*Rp 1\.000\.000/.test(pesan) && /VA BPD DIY Syariah/.test(pesan) && /Pemohon: Pemohon Contoh/.test(pesan));
+  && /F-08-D Operasional KLL: Rp 1\.000\.000/.test(pesan) && /VA BPD DIY Syariah/.test(pesan) && /Pemohon: Pemohon Contoh/.test(pesan));
+const sUll = isi(); sUll.profil.tipe = 'ULL'; sUll.profil.kll = 'Masjid Baiturrahman Aceh'; sUll.form = { c: false, d: true }; sUll.d = [{ jumlah: 1000000 }];
+const pesanUll = U.pesanWa(sUll);
+cek('pesan WA mengikuti ULL', /ULL Masjid Baiturrahman Aceh/.test(pesanUll) && /F-08-D Operasional ULL/.test(pesanUll));
 
 function gudang(rusak) {
   const m = {};
