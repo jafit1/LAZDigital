@@ -194,6 +194,13 @@
   .kl-merah .kl-alur-hasil{background:color-mix(in srgb,var(--red) 9%,var(--surface));border-color:var(--red)}
   .kl-merah .kl-alur-hasil .kl-alur-v{color:var(--red)}
 
+  /* --- kelompok UMP di ringkasan --- */
+  .kl-ump-ringkas-kelompok{margin-top:14px}
+  .kl-ump-ringkas-kelompok h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;padding:0 2px;font-size:14px;color:var(--text)}
+  .kl-ump-ringkas-kelompok h4 span{font-size:11px;font-weight:600;color:var(--muted)}
+  .kl-ump-ringkas-kelompok.kurang h4{color:var(--red)}
+  .kl-ump-ringkas-kelompok.sudah h4{color:var(--green)}
+
   /* --- tabel pilar di ringkasan --- */
   .kl-pilar th{font-size:10.5px}
   .kl-pilar td,.kl-pilar th{padding-top:9px;padding-bottom:9px}
@@ -1077,7 +1084,7 @@ function updateSaveBar(){
 /* ================= TAB: PENGHIMPUNAN =================
    Setoran dengan kolom "diambil amil" + rincian persen hak amil
    per baris. UMP dan LPJ punya tab sendiri. */
-var FILT='';
+var FILT='', FILT_RINGKAS='', FILT_LPJ='';
 function bulanDari(rows){
   var ada={};
   (rows||[]).forEach(function(x){ ada[String(x.tanggal||'').slice(0,7)]=1; });
@@ -1089,7 +1096,27 @@ function klFilt(b){
   var bar=document.getElementById('klSavebar');
   if(bar) bar.outerHTML=saveBar();
 }
+function klFiltRingkas(b){ FILT_RINGKAS=b; gambarIsi(); }
+function klFiltLpj(b){ FILT_LPJ=b; gambarIsi(); }
 function lolosFilt(t){ return !FILT||String(t||'').slice(0,7)===FILT; }
+function lolosBulan(t,b){ return !b||String(t||'').slice(0,7)===b; }
+function opsiFiltKhusus(jenis,rows,nilai,aksi,aria){
+  var ls=bulanDari(rows);
+  return '<div class="kl-bulanbar"><div class="kl-select-wrap">'
+    +'<button id="klPilihBtn_'+jenis+'" class="kl-pilih" type="button" aria-haspopup="listbox" aria-expanded="false" onclick="klToggleFiltKhusus(\''+jenis+'\')">'
+    +'<span>'+(nilai?esc(nmBulan(nilai)):'Semua bulan')+'</span>'
+    +'<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    +'</button><div id="klFiltMenu_'+jenis+'" class="kl-bulanmenu hidden" role="listbox" aria-label="Saring bulan">'
+    +'<button type="button" role="option" class="kl-bulanopsi'+(!nilai?' on':'')+'" onclick="'+aksi+'(\'\')"><span>Semua bulan</span></button>'
+    +ls.map(function(b){ return '<button type="button" role="option" class="kl-bulanopsi'+(nilai===b?' on':'')+'" onclick="'+aksi+'(\''+esc(b)+'\')"><span>'+esc(nmBulan(b))+'</span></button>'; }).join('')
+    +'</div></div></div>';
+}
+function klToggleFiltKhusus(jenis,force){
+  var menu=document.getElementById('klFiltMenu_'+jenis),btn=document.getElementById('klPilihBtn_'+jenis);
+  if(!menu||!btn) return;
+  var buka=typeof force==='boolean'?force:menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!buka); btn.setAttribute('aria-expanded',buka?'true':'false');
+}
 function opsiFilt(){
   var ls=bulanDari([].concat(DATA.setoran||[],DATA.ump||[],DATA.lpj||[]));
   return '<div class="kl-bulanbar"><div class="kl-select-wrap">'
@@ -1671,27 +1698,32 @@ function hitungSemua(){
 }
 function isiLpj(){
   var r=DATA.ringkas||{};
-  var l=DATA.lpj||[];
+  var lSemua=DATA.lpj||[];
+  var l=lSemua.filter(function(x){ return lolosBulan(x.tanggal,FILT_LPJ); });
   var hub=hubungkanUmpLpj();
-  var belumLPJ=(Number(r.umpKeluar)||0)-(Number(r.lpj)||0)-(Number(r.umpKembali)||0);
+  var umpTampil=hub.urut.filter(function(x){ return lolosBulan(x.tanggal,FILT_LPJ); });
+  var belumLPJ=umpTampil.reduce(function(total,u){ return total+(Number(hub.sisa[u.kunci])||0); },0);
 
   /* Panel cakupan: tiap UMP sudah tertutup LPJ berapa, sisanya berapa. */
   var h='<div class="kl-card kl-merah"><div class="kl-label"><span class="dot"></span> Cakupan UMP oleh LPJ'
-    +'<span class="n">sisa belum LPJ: '+esc(klRp(belumLPJ))+'</span></div>';
-  if(!hub.urut.length){ h+='<div class="kl-kosong">Tidak ada UMP.</div>'; }
+    +'<span class="n">sisa belum LPJ: '+esc(klRp(belumLPJ))+'</span></div>'
+    +opsiFiltKhusus('lpj',[].concat(DATA.ump||[],DATA.lpj||[]),FILT_LPJ,'klFiltLpj','Saring bulan LPJ');
+  if(!umpTampil.length){ h+='<div class="kl-kosong">Tidak ada UMP'+(FILT_LPJ?' pada '+esc(nmBulan(FILT_LPJ)):'')+'.</div>'; }
   else{
     h+='<div class="kl-tw"><table class="kl-tbl kecil"><thead><tr>'
       +'<th>Tanggal UMP</th><th>Keterangan</th><th class="n">UMP</th><th class="n">Sudah LPJ</th><th class="n">Sisa belum LPJ</th>'
       +'</tr></thead><tbody>';
-    hub.urut.forEach(function(u){
+    umpTampil.forEach(function(u){
       var pot=hub.tertutup[u.kunci]||0, sisaU=hub.sisa[u.kunci]||0;
       h+='<tr><td>'+klTgl(u.tanggal)+'</td><td class="w">'+esc(ketTampil(u.keterangan,u.layanan)||'-')+'</td>'
         +'<td class="n">'+klRp(u.nominal)+'</td>'
         +'<td class="n" style="color:var(--green)">'+(pot?klRp(pot):'—')+'</td>'
         +'<td class="n"'+(sisaU>0?' style="color:var(--red);font-weight:800"':'')+'>'+klRp(sisaU)+'</td></tr>';
     });
-    h+='</tbody><tfoot><tr><td colspan="2">Total</td><td class="n">'+klRp(r.umpKeluar)+'</td>'
-      +'<td class="n">'+klRp((Number(r.lpj)||0)+(Number(r.umpKembali)||0))+'</td>'
+    var totalUmpTampil=umpTampil.reduce(function(a,x){return a+(Number(x.nominal)||0);},0);
+    var totalSudahTampil=umpTampil.reduce(function(a,x){return a+(Number(hub.tertutup[x.kunci])||0);},0);
+    h+='</tbody><tfoot><tr><td colspan="2">Total bulan ini</td><td class="n">'+klRp(totalUmpTampil)+'</td>'
+      +'<td class="n">'+klRp(totalSudahTampil)+'</td>'
       +'<td class="n">'+klRp(belumLPJ)+'</td></tr></tfoot></table></div>';
   }
   h+='</div>';
@@ -1918,34 +1950,41 @@ function pecahanRingkasUmp(u){
   return { daftar:[{pilar:pilarDariDana(u.dana),nominal:Number(u.nominal)||0,ket:ketPecAuto(pilarDariDana(u.dana))}], otomatis:true };
 }
 function ringkasUmpLpj(hub){
+  var daftar=hub.urut.filter(function(u){ return lolosBulan(u.tanggal,FILT_RINGKAS); });
+  var belum=daftar.filter(function(u){ return (Number(hub.sisa[u.kunci])||0)>0; });
+  var sudah=daftar.filter(function(u){ return (Number(hub.sisa[u.kunci])||0)<=0; });
   var h='<div class="kl-card"><div class="kl-label"><span class="dot"></span> UMP mana yang masih kurang LPJ?'
     +'<span class="n">baca per nomor UMP</span></div>'
+    +opsiFiltKhusus('ringkas',[].concat(DATA.ump||[]),FILT_RINGKAS,'klFiltRingkas','Saring bulan Ringkasan')
     +'<p class="kl-ringkas-intro">Bagian ini menunjukkan <b>uang muka yang sudah diterima</b>, berapa yang sudah ada LPJ-nya, dan berapa yang masih perlu dipertanggungjawabkan. Setiap kartu juga menjelaskan pilar yang diajukan.</p>';
-  if(!hub.urut.length) return h+'<div class="kl-kosong">Belum ada UMP yang perlu dipantau.</div></div>';
-  h+='<div class="kl-ump-ringkas">';
-  hub.urut.forEach(function(u,i){
-    var sudah=Number(hub.tertutup[u.kunci])||0, sisa=Number(hub.sisa[u.kunci])||0;
-    var pr=pecahanRingkasUmp(u), kelas=sisa>0?' belum':'';
-    h+='<article class="kl-ump-ringkas-item'+kelas+'">'
-      +'<div class="kl-ump-ringkas-kepala"><span class="kl-ump-ringkas-no">'+(i+1)+'</span>'
-      +'<div class="kl-ump-ringkas-nama">UMP '+esc(klTgl(u.tanggal))
-      +'<span class="sub">'+esc(ketTampil(u.keterangan,u.layanan)||'Uang muka program')+'</span></div>'
-      +'<div class="kl-ump-ringkas-status">'+(sisa>0?'Masih kurang LPJ':'Sudah lengkap LPJ')+'</div></div>'
-      +'<div class="kl-ump-ringkas-angka"><div><span>UMP diterima</span><b>'+klRp(u.nominal)+'</b></div>'
-      +'<div><span>Sudah ada LPJ</span><b>'+klRp(sudah)+'</b></div>'
-      +'<div><span>Masih perlu LPJ</span><b>'+klRp(sisa)+'</b></div></div>'
-      +'<div class="kl-ump-ringkas-pilar"><div class="kl-ump-ringkas-pilar-title">Isi pilar yang diajukan</div><ul>';
-    if(!pr.daftar.length) h+='<li><span>Belum ada pilar yang diisi</span></li>';
-    pr.daftar.forEach(function(p){
-      var nama=String(p.pilar||'Pilar belum diisi');
-      if(p.ket&&p.ket!==ketPecAuto(p.pilar)) nama+=' · '+String(p.ket);
-      h+='<li><span>'+esc(nama)+(pr.otomatis?'<span class="otomatis">(mengikuti dana UMP)</span>':'')+'</span><b>'+klRp(p.nominal)+'</b></li>';
+  if(!daftar.length) return h+'<div class="kl-kosong">Belum ada UMP'+(FILT_RINGKAS?' pada '+esc(nmBulan(FILT_RINGKAS)):'')+'.</div></div>';
+  function kelompok(judul,items,kelas){
+    if(!items.length) return '';
+    var out='<section class="kl-ump-ringkas-kelompok '+kelas+'"><h4>'+judul+' <span>'+items.length+' UMP</span></h4><div class="kl-ump-ringkas">';
+    items.forEach(function(u,i){
+      var sudahLpj=Number(hub.tertutup[u.kunci])||0, sisa=Number(hub.sisa[u.kunci])||0;
+      var pr=pecahanRingkasUmp(u), kelasItem=sisa>0?' belum':'';
+      out+='<article class="kl-ump-ringkas-item'+kelasItem+'">'
+        +'<div class="kl-ump-ringkas-kepala"><span class="kl-ump-ringkas-no">'+(i+1)+'</span>'
+        +'<div class="kl-ump-ringkas-nama">UMP '+esc(klTgl(u.tanggal))
+        +'<span class="sub">'+esc(ketTampil(u.keterangan,u.layanan)||'Uang muka program')+'</span></div>'
+        +'<div class="kl-ump-ringkas-status">'+(sisa>0?'Masih kurang LPJ':'Sudah lengkap LPJ')+'</div></div>'
+        +'<div class="kl-ump-ringkas-angka"><div><span>UMP diterima</span><b>'+klRp(u.nominal)+'</b></div>'
+        +'<div><span>Sudah ada LPJ</span><b>'+klRp(sudahLpj)+'</b></div>'
+        +'<div><span>Masih perlu LPJ</span><b>'+klRp(sisa)+'</b></div></div>'
+        +'<div class="kl-ump-ringkas-pilar"><div class="kl-ump-ringkas-pilar-title">Isi pilar yang diajukan</div><ul>';
+      if(!pr.daftar.length) out+='<li><span>Belum ada pilar yang diisi</span></li>';
+      pr.daftar.forEach(function(x){
+        var nama=String(x.pilar||'Pilar belum diisi');
+        if(x.ket&&x.ket!==ketPecAuto(x.pilar)) nama+=' · '+String(x.ket);
+        out+='<li><span>'+esc(nama)+(pr.otomatis?'<span class="otomatis">(mengikuti dana UMP)</span>':'')+'</span><b>'+klRp(x.nominal)+'</b></li>';
+      });
+      out+='</ul>'+(pr.otomatis?'<div class="kl-ump-ringkas-lengkap">Pilar belum dipecah manual; sementara mengikuti jenis dana UMP.</div>':'')+'</div></article>';
     });
-    h+='</ul>'+(pr.otomatis?'<div class="kl-ump-ringkas-lengkap">Pilar belum dipecah manual; sementara mengikuti jenis dana UMP.</div>':'')+'</div></article>';
-  });
-  return h+'</div></div>';
+    return out+'</div></section>';
+  }
+  return h+kelompok('Masih kurang LPJ',belum,'kurang')+kelompok('Sudah lengkap LPJ',sudah,'sudah')+'</div>';
 }
-
 /* ================= TAB: RINGKASAN (dua hasil) ================= */
 function isiRingkas(){
   var H=hitungSemua(), r=H.r, n=jumlahAjuan(), hub=hubungkanUmpLpj();
