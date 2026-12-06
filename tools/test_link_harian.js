@@ -183,6 +183,28 @@ const srv = http.createServer(async (req, res) => {
   cek('rekap: tanpa telepon dan penanggung jawab kantor', !/081277770000|PJ Rahasia/.test(JSON.stringify(k2)));
   cek('link donatur tanpa rekap kantor', d.rekap === undefined);
 
+  /* Rekap setahun (pemilik, 6 Desember 2026): pilihan "Semua bulan" pada
+     tautan KLL/ULL memakai satu pembacaan Januari sampai Desember, supaya
+     layar dan berkas PDF tidak menggabungkan dua potret data berbeda. */
+  const TH = HARI_INI.slice(0, 4);
+  const kTh = await rpc('apiPenghimpunanHarian', [lK.token, '', { tahun: TH }]);
+  const RT = kTh.rekapTahun || {};
+  cek('rekap setahun: dua belas bulan berurutan', (RT.bulan || []).length === 12 && RT.bulan[0].bulan === TH + '-01' && RT.bulan[11].bulan === TH + '-12', RT.bulan && RT.bulan.map((x) => x.bulan));
+  cek('rekap setahun: tahunnya sesuai pilihan', RT.tahun === TH, RT.tahun);
+  const jmlBulan = (RT.bulan || []).reduce((a, b) => a + b.total, 0);
+  const jmlKantor = (RT.kantor || []).reduce((a, b) => a + b.total, 0);
+  const jmlHarap = R.kantor.reduce((a, b) => a + b.total, 0) + (BULAN_LALU.slice(0, 4) === TH ? kLalu.rekap.kantor.reduce((a, b) => a + b.total, 0) : 0);
+  cek('rekap setahun: jumlah dua belas bulan sama dengan jumlah kantor', jmlBulan === jmlKantor && jmlBulan === jmlHarap, [jmlBulan, jmlKantor, jmlHarap]);
+  cek('rekap setahun: Daerah tetap di urutan teratas', RT.kantor[0] && RT.kantor[0].tipe === 'Daerah', RT.kantor && RT.kantor[0]);
+  cek('rekap setahun: kantor terdaftar yang belum setor tetap muncul dengan nol', (RT.kantor || []).some((x) => /Sepi Contoh/.test(x.kantor) && x.total === 0 && x.terdaftar === true), (RT.kantor || []).map((x) => [x.kantor, x.total]));
+  cek('rekap setahun: tanpa nama donatur perorangan', !JSON.stringify(RT).includes('Budi'));
+  const kThMaju = await rpc('apiPenghimpunanHarian', [lK.token, '', { tahun: String(Number(TH) + 1) }]);
+  cek('rekap setahun: tahun depan tidak dibaca', kThMaju.rekapTahun === undefined);
+  const kThSalah = await rpc('apiPenghimpunanHarian', [lK.token, '', { tahun: 'dua ribu' }]);
+  cek('rekap setahun: tahun tidak sah diabaikan', kThSalah.rekapTahun === undefined);
+  const dTh = await rpc('apiPenghimpunanHarian', [lD.token, '', { tahun: TH }]);
+  cek('link donatur tidak mendapat rekap setahun', dTh.rekapTahun === undefined);
+
   console.log('\n=== D. MEMATIKAN ===');
   await rpc('apiMatikanLinkHarian', [TOKEN, 'donatur']);
   cek('link donatur yang dimatikan ditolak', /tidak valid/i.test(await galat('apiPenghimpunanHarian', [lD.token, ''])));
@@ -195,7 +217,7 @@ const srv = http.createServer(async (req, res) => {
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const A = 'http://127.0.0.1:' + srv.address().port;
     const browser = await pw.chromium.launch(CHROMIUM);
-    const ctx = await browser.newContext({ timezoneId: 'Asia/Jakarta', viewport: { width: 1280, height: 900 } });
+    const ctx = await browser.newContext({ timezoneId: 'Asia/Jakarta', viewport: { width: 1280, height: 900 }, acceptDownloads: true });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
     await ctx.addInitScript(() => { window.__ujiJedaHarian = 400; try { navigator.serviceWorker && (navigator.serviceWorker.register = () => Promise.resolve()); } catch (_) {} });
     const page = await ctx.newPage();
@@ -303,18 +325,75 @@ const srv = http.createServer(async (req, res) => {
       cek('bulanan: ada shortcut ke yang belum setor', bln.lompat);
       cek('bulanan: pemilih bulan tampil, pemilih tanggal harian disembunyikan', bln.pemilihBulan && bln.tanggalTersembunyi);
       cek('bulanan: kantor tanpa setoran sama sekali diberi keterangan', /Belum pernah setor 6 bulan terakhir/.test(bln.teks) || /Terakhir setor/.test(bln.teks));
-      /* Ganti bulan lewat pemilih bulan: yang belum setor ikut berubah. */
-      /* Pemilih bulan memakai dropdown bertema (bukan bawaan browser). */
+      /* Ganti bulan dan tahun lewat pemilih: yang belum setor ikut berubah. */
+      /* Pemilih bulan dan tahun memakai dropdown bertema (bukan bawaan browser). */
       await page.waitForSelector('#lhBlnBaris .select-enhanced-btn', { timeout: 5000 });
-      cek('bulanan: pemilih bulan dropdown bertema, select asli tersembunyi', await page.evaluate(() => getComputedStyle(document.getElementById('lhBulan')).display === 'none'));
-      await page.click('#lhBlnBaris .select-enhanced-btn');
-      await page.click('.select-enhanced-popover:not(.hidden) .dropdown-item[data-value="' + BULAN_LALU.slice(0, 7) + '"]');
-      await page.waitForTimeout(500);
-      const blnLalu = await page.evaluate(() => [...document.querySelectorAll('.lh-rk-belum .lh-nama-d')].map((x) => x.textContent).sort());
-      cek('bulanan: pilih bulan lalu, yang belum setor ikut berubah', blnLalu.length === 2 && /Masjid/.test(blnLalu.join()) && /Sepi/.test(blnLalu.join()) && !/Kota/.test(blnLalu.join()), blnLalu);
-      await page.click('#lhBlnBaris .select-enhanced-btn');
-      await page.click('.select-enhanced-popover:not(.hidden) .dropdown-item[data-value="' + HARI_INI.slice(0, 7) + '"]');
+      cek('bulanan: pemilih bulan dan tahun dropdown bertema, select asli tersembunyi', (await page.$$('#lhBlnBaris .select-enhanced-btn')).length === 2 && await page.evaluate(() => getComputedStyle(document.getElementById('lhBulan')).display === 'none' && getComputedStyle(document.getElementById('lhTahun')).display === 'none'));
+      const pilih = async (id, nilai) => {
+        await page.evaluate((i) => document.getElementById(i).previousSibling.querySelector('.select-enhanced-btn').click(), id);
+        await page.click('.select-enhanced-popover:not(.hidden) .dropdown-item[data-value="' + nilai + '"]');
+      };
+      await pilih('lhBulan', BULAN_LALU.slice(5, 7));
+      await pilih('lhTahun', BULAN_LALU.slice(0, 4));
+      await page.waitForTimeout(600);
+      const blnLalu = await page.evaluate(() => ({
+        belum: [...document.querySelectorAll('.lh-rk-belum .lh-nama-d')].map((x) => x.textContent).sort(),
+        pilihan: [document.getElementById('lhBulan').value, document.getElementById('lhTahun').value]
+      }));
+      cek('bulanan: pilih bulan dan tahun lain, yang belum setor ikut berubah', blnLalu.belum.length === 2 && /Masjid/.test(blnLalu.belum.join()) && /Sepi/.test(blnLalu.belum.join()) && !/Kota/.test(blnLalu.belum.join()), blnLalu.belum);
+      cek('bulanan: pemilih bulan dan tahun mengikuti pilihan', blnLalu.pilihan[1] + '-' + blnLalu.pilihan[0] === BULAN_LALU.slice(0, 7), blnLalu.pilihan);
+      await pilih('lhBulan', HARI_INI.slice(5, 7));
+      await pilih('lhTahun', HARI_INI.slice(0, 4));
       await page.waitForSelector('.lh-rk-daftar', { timeout: 5000 });
+
+      /* "Semua bulan": rekap per bulan dan total per kantor setahun, angka di
+         layar harus sama dengan angka server. Dibaca ulang di sini karena uji
+         tampilan sebelumnya menambah satu donasi baru. */
+      const kThKini = await rpc('apiPenghimpunanHarian', [lK.token, '', { tahun: TH }]);
+      const jmlKini = (kThKini.rekapTahun.bulan || []).reduce((a, b) => a + b.total, 0);
+      await pilih('lhBulan', 'semua');
+      await page.waitForSelector('.lh-th', { timeout: 8000 });
+      const th = await page.evaluate(() => {
+        const tabel = document.querySelectorAll('.lh-th');
+        const barisBulan = tabel[0] ? [...tabel[0].querySelectorAll('tbody tr')].filter((r) => !r.classList.contains('jumlah')) : [];
+        const jumlah = tabel[0] ? tabel[0].querySelector('tbody tr.jumlah') : null;
+        return {
+          tabel: tabel.length,
+          judul: [...document.querySelectorAll('.lh-judul span')].map((x) => x.textContent),
+          barisBulan: barisBulan.length,
+          total: jumlah ? jumlah.lastElementChild.textContent : '',
+          teks: document.getElementById('lhIsi').innerText
+        };
+      });
+      cek('semua bulan: dua tabel, rekap per bulan dan total per kantor', th.tabel === 2 && /Rekap per bulan/.test(th.judul.join()) && /Total per kantor/.test(th.judul.join()), th.judul);
+      cek('semua bulan: baris bulan berhenti di bulan berjalan', th.barisBulan === Number(HARI_INI.slice(5, 7)), th.barisBulan);
+      cek('semua bulan: total setahun di layar sama dengan angka server', th.total === jmlKini.toLocaleString('id-ID'), [th.total, jmlKini]);
+      cek('semua bulan: kantor dan totalnya ikut tampil', /Kota Contoh/.test(th.teks) && /Sepi Contoh/.test(th.teks), th.teks.slice(0, 200));
+
+      /* Unduh PDF: berkas dirakit di peramban, tanpa dialog cetak. */
+      const unduh = async (nama) => {
+        const [dl] = await Promise.all([
+          page.waitForEvent('download', { timeout: 30000 }),
+          page.click('#lhPdfBtn')
+        ]);
+        const f = path.join(require('os').tmpdir(), 'uji-rekap-' + nama + '.pdf');
+        await dl.saveAs(f);
+        const b = fs.readFileSync(f);
+        return { nama: dl.suggestedFilename(), isi: b.toString('latin1'), ukuran: b.length };
+      };
+      const pdfTh = await unduh('tahun');
+      const halamanTh = (pdfTh.isi.match(/\/Type \/Page[^s]/g) || []).length;
+      cek('unduh PDF setahun: berkas PDF utuh, satu halaman atau lebih', pdfTh.isi.slice(0, 5) === '%PDF-' && halamanTh >= 1 && pdfTh.isi.trim().slice(-5) === '%%EOF', [pdfTh.nama, pdfTh.ukuran, halamanTh]);
+      cek('unduh PDF setahun: nama berkas memuat tahun', pdfTh.nama === 'Rekap-Setoran-KLL-ULL-' + TH + '.pdf', pdfTh.nama);
+      await page.waitForFunction(() => !document.getElementById('lhPdfBtn').disabled, null, { timeout: 10000 });
+
+      await pilih('lhBulan', HARI_INI.slice(5, 7));
+      await page.waitForSelector('.lh-rk-daftar', { timeout: 8000 });
+      const pdfBln = await unduh('bulan');
+      const halamanBln = (pdfBln.isi.match(/\/Type \/Page[^s]/g) || []).length;
+      cek('unduh PDF bulan: berkas PDF utuh, satu halaman atau lebih', pdfBln.isi.slice(0, 5) === '%PDF-' && halamanBln >= 1, [pdfBln.nama, pdfBln.ukuran, halamanBln]);
+      cek('unduh PDF bulan: nama berkas memuat bulan yang dipilih', pdfBln.nama === 'Rekap-Setoran-KLL-ULL-' + HARI_INI.slice(0, 7) + '.pdf', pdfBln.nama);
+      await page.waitForFunction(() => !document.getElementById('lhPdfBtn').disabled, null, { timeout: 10000 });
       /* Opsi Grid. */
       await page.click('.lh-tampil button:has-text("Grid")');
       cek('bulanan: opsi Grid menampilkan kartu, Daftar mengembalikannya', (await page.$('.lh-rk-kartu-grid')) !== null && (await page.$('.lh-rk-daftar')) === null);

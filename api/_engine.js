@@ -610,7 +610,7 @@ async function _simpanPenghimpunan(u,d){
    divalidasi ke daftar resmi, dan fundraising selalu nama akun sendiri kecuali superadmin/koordinator. Tiap baris
    membawa penanda "(h_xxx)" di keterangan: memanggil dua kali untuk catatan yang sama mengembalikan baris yang sama
    (jaringan putus lalu coba lagi tidak menggandakan uang). */
-var KATEGORI_TERIKAT_FR=['Kesehatan','Pendidikan','Sosial Dakwah','DAM','Kemanusiaan','Fidyah','Qurban'];
+var KATEGORI_TERIKAT_FR=['Kesehatan','Pendidikan','Sosial Dakwah','Kemanusiaan','Keagamaan','DAM','Fidyah','Qurban'];
 var METODE_FR={'tunai':'Cash/Tunai','cash/tunai':'Cash/Tunai','transfer':'Transfer Bank','transfer bank':'Transfer Bank','qris':'QRIS','e-wallet':'E-Wallet','debit/kartu':'Debit/Kartu'};
 function _frPenanda(himpunanId){ return '('+String(himpunanId)+')'; }
 function _frCariBaris(himpunanId){
@@ -1071,7 +1071,12 @@ function apiUpdateMyProfile(t,d){
      dibaca peramban semua orang. Daftar kosong = kembali ke urutan bawaan. */
   if(d.urutanMenu!==undefined){
     var um=d.urutanMenu;
-    if(!Array.isArray(um) || um.length>40 || um.some(function(x){ return typeof x!=='string' || !/^[a-z]{1,24}$/.test(x); }))
+    /* Id menu asli memakai huruf besar di tengah ("saldoDaerahRinci",
+       "kodeAksesKL"). Saringan lama hanya menerima huruf kecil, sehingga
+       menyimpan urutan menu yang wajar selalu ditolak dan jendelanya tidak
+       pernah tertutup. Huruf dan angka saja tetap aman: tidak ada tanda
+       kutip, spasi, atau karakter HTML yang bisa menyusup ke Settings. */
+    if(!Array.isArray(um) || um.length>40 || um.some(function(x){ return typeof x!=='string' || !/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(x); }))
       throw new Error('Urutan menu tidak sah.');
     var unik=[]; um.forEach(function(x){ if(unik.indexOf(x)<0) unik.push(x); });
     setSetting('um_'+u.id, unik.length ? JSON.stringify(unik) : '');
@@ -1666,13 +1671,21 @@ function _lhNama(n){
   if (!s || /^(hamba\s*allah|h\.?\s*a\.?|n\.?\s*n\.?|anonim|anonymous|tanpa\s*nama|-+)$/i.test(s)) return 'Hamba Allah';
   return s;
 }
-function apiPenghimpunanHarian(token, tanggal){
+function apiPenghimpunanHarian(token, tanggal, opsi){
   var jenis = _lhJenisToken(token);
   if (!jenis) throw new Error('Link tidak valid atau sudah dimatikan.');
   var hari = _hariIni();
   var tgl = String(tanggal == null ? '' : tanggal);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl) || isNaN(new Date(tgl + 'T00:00:00Z').getTime()) || tgl > hari) tgl = hari;
   var bulan = tgl.slice(0, 7);
+  /* Rekap setahun (pemilik, 6 Desember 2026): dropdown "Semua bulan" pada
+     tautan KLL/ULL memerlukan angka Januari sampai Desember dalam satu
+     pembacaan. Dihitung di lintasan yang sama dengan rekap bulanan supaya
+     angka bulan dan angka tahun tidak mungkin berasal dari dua potret data
+     yang berbeda. Tahun di masa depan ditolak. */
+  var tahunPenuh = '';
+  if (jenis === 'kantor' && opsi && /^\d{4}$/.test(String(opsi.tahun == null ? '' : opsi.tahun)) &&
+      String(opsi.tahun) <= tgl.slice(0, 4)) tahunPenuh = String(opsi.tahun);
 
   var layList = readAll(SHEETS.LAYANAN) || [];
   var layMap = {}; layList.forEach(function(l){ layMap[l.id] = l; });
@@ -1696,6 +1709,9 @@ function apiPenghimpunanHarian(token, tanggal){
      setor bulan ini bisa diberi keterangan kapan terakhir setor. */
   var awal6 = new Date(Date.UTC(Number(bulan.slice(0, 4)), Number(bulan.slice(5, 7)) - 6, 1)).toISOString().slice(0, 7) + '-01';
   var awal = jenis === 'kantor' ? awal6 : bulan + '-01';
+  /* Tahun lampau berada di luar jendela enam bulan, jadi pembacaan dimulai
+     dari 1 Januari tahun itu. Rekap bulanan tetap dibatasi bulan yang dipilih. */
+  if (tahunPenuh && tahunPenuh + '-01-01' < awal) awal = tahunPenuh + '-01-01';
   var rekap = {};
   /* terdaftar: kantor aktif di menu Kantor Layanan. Hanya mereka yang dihitung
      "belum setor"; nama lain yang muncul dari data lama ikut tabel saja. Daerah
@@ -1707,6 +1723,18 @@ function apiPenghimpunanHarian(token, tanggal){
     rekap[_norm(nm)] = rekapBaru(nm, tipeDari(nm), tipeDari(nm) !== 'Daerah');
   });
   var baris = [];
+  var thn = null;
+  if (tahunPenuh) {
+    thn = { bulan: [], kantor: {} };
+    for (var bb = 1; bb <= 12; bb++) thn.bulan.push({ bulan: tahunPenuh + '-' + (bb < 10 ? '0' : '') + bb,
+      zakat: 0, infakTerikat: 0, infakUmum: 0, lain: 0, total: 0, n: 0 });
+    layList.forEach(function(l){
+      if (String(l.aktif) === 'false') return;
+      var nm = _layLabel(l);
+      thn.kantor[_norm(nm)] = { kantor: nm, tipe: tipeDari(nm), terdaftar: tipeDari(nm) !== 'Daerah',
+        zakat: 0, infakTerikat: 0, infakUmum: 0, lain: 0, total: 0, n: 0 };
+    });
+  }
   (readAll(SHEETS.PENGHIMPUNAN) || []).forEach(function(r){
     var tg = String(r.tanggal == null ? '' : r.tanggal).slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tg) || tg > tgl || tg < awal) return;
@@ -1714,9 +1742,20 @@ function apiPenghimpunanHarian(token, tanggal){
     var n = Number(r.jumlah) || 0;
     var kantor = resolveLayananName(r, layList, layMap);
     var tipe = tipeDari(kantor);
+    if (thn && tg.slice(0, 4) === tahunPenuh) {
+      var jdT = String(r.jenisDana || '').toLowerCase(), subT = String(r.subJenis || '').toLowerCase();
+      var kolT = jdT === 'zakat' ? 'zakat' : (jdT === 'infak' && /terikat/.test(subT)) ? 'infakTerikat' : jdT === 'infak' ? 'infakUmum' : 'lain';
+      var bT = Number(tg.slice(5, 7)) - 1;
+      if (thn.bulan[bT]) { thn.bulan[bT][kolT] += n; thn.bulan[bT].total += n; thn.bulan[bT].n++; }
+      var kT = thn.kantor[_norm(kantor)] || (thn.kantor[_norm(kantor)] = { kantor: kantor, tipe: tipe, terdaftar: false,
+        zakat: 0, infakTerikat: 0, infakUmum: 0, lain: 0, total: 0, n: 0 });
+      kT[kolT] += n; kT.total += n; kT.n++;
+    }
     if (jenis === 'kantor') {
       var rk = rekap[_norm(kantor)] || (rekap[_norm(kantor)] = rekapBaru(kantor, tipe, false));
-      if (tg > rk.terakhir) rk.terakhir = tg;
+      /* "terakhir" hanya dihitung dari jendela enam bulan. Saat membaca setahun
+         penuh, baris Januari tidak boleh muncul sebagai "setoran terakhir". */
+      if (!tahunPenuh && tg > rk.terakhir) rk.terakhir = tg;
       if (tg.slice(0, 7) === bulan) {
         var jd = String(r.jenisDana || '').toLowerCase(), sub = String(r.subJenis || '').toLowerCase();
         if (jd === 'zakat') rk.zakat += n;
@@ -1772,6 +1811,13 @@ function apiPenghimpunanHarian(token, tanggal){
        memisahkan yang belum setor ke bawah. */
     out.rekap = { bulan: bulan, kantor: Object.keys(rekap).map(function(k){ return rekap[k]; })
       .sort(function(a, b){ return (b.tipe === 'Daerah') - (a.tipe === 'Daerah') || b.total - a.total || a.kantor.localeCompare(b.kantor); }) };
+    if (thn) {
+      /* Urutan sama dengan rekap bulanan supaya berkas PDF dan layar tidak
+         berpindah urutan saat periodenya diganti. */
+      out.rekapTahun = { tahun: tahunPenuh, bulan: thn.bulan,
+        kantor: Object.keys(thn.kantor).map(function(k){ return thn.kantor[k]; })
+          .sort(function(a, b){ return (b.tipe === 'Daerah') - (a.tipe === 'Daerah') || b.total - a.total || a.kantor.localeCompare(b.kantor); }) };
+    }
   }
   return out;
 }
@@ -2181,10 +2227,26 @@ function apiSaldoLayanan(t, sampai, bulan){
     (k.dana||[]).forEach(function(d){ himpun+=Number(d.himpun)||0; amil+=Number(d.amil)||0; ump+=Number(d.sisaUmk)||0; salur+=Number(d.salur)||0; });
     var be = _belumLpjKantor(petaUmk, k.nama, layListSaldo);
     return { layanan:k.nama, tipe:k.tipe, himpun:himpun, kenaAmil:himpun, bebasAmil:0,
-      hakAmil:amil, saldoKLL:(Number(k.total)||0)+ump, umpKeluar:ump, umpKembali:be.kembali, lpj:be.lpj,
-      sisaSaldo:Number(k.total)||0, belumLPJ:be.belum, nHimpun:0, nUmp:0, nLpj:0 };
+      hakAmil:amil, saldoKLL:(Number(k.total)||0)+ump, umpKeluar:be.keluar, umpKembali:be.kembali, lpj:be.lpj,
+      sisaSaldo:Number(k.total)||0, belumLPJ:be.belum, nHimpun:Number(k.nHimpun)||0, nUmp:0, nLpj:0 };
   };
   var semua=(rinci.daftar||[]).map(ubah), kosong=function(){return {himpun:0,kenaAmil:0,bebasAmil:0,hakAmil:0,saldoKLL:0,umpKeluar:0,umpKembali:0,lpj:0,sisaSaldo:0,belumLPJ:0};};
+  /* Pilihan periode bulanan harus menampilkan angka BULAN ITU, bukan angka
+     Januari sampai bulan itu. Saldo akhir tetap dari Analisa (kumulatif),
+     sedangkan setoran, uang muka, dan LPJ diambil dari jalur bulanan yang
+     sama dengan /saldo-kl.html dan rincian kantor. */
+  var bln = /^\d{4}-\d{2}$/.test(String(bulan == null ? '' : bulan)) ? String(bulan) : '';
+  if (bln) {
+    var perBulan = {};
+    (hitungSaldoLayanan(sampai, bln).daftar || []).forEach(function(x){ perBulan[_norm(x.layanan)] = x; });
+    semua.forEach(function(x){
+      var m = perBulan[_norm(x.layanan)];
+      if (!m) return;
+      x.himpun = m.himpun; x.kenaAmil = m.kenaAmil; x.hakAmil = m.hakAmil;
+      x.umpKeluar = m.umpKeluar; x.umpKembali = m.umpKembali; x.lpj = m.lpj; x.belumLPJ = m.belumLPJ;
+      x.nHimpun = m.nHimpun;
+    });
+  }
   var hasil={tanggal:rinci.sampai,bulan:String(bulan||''),tahun:rinci.tahun,persen:_bacaHakAmil().persen,kecuali:[],daftar:semua,total:kosong(),totalKll:kosong(),daerah:null,jumlahLayanan:0,olehAnalisa:true,sumber:rinci.sumber, bolehDaerah:can(u,'saldodaerah','view')};
   semua.forEach(function(x){Object.keys(hasil.total).forEach(function(f){hasil.total[f]+=Number(x[f])||0;});if(x.tipe!=='Daerah')Object.keys(hasil.totalKll).forEach(function(f){hasil.totalKll[f]+=Number(x[f])||0;});});
   hasil.daerah=semua.filter(function(x){return x.tipe==='Daerah';})[0]||null;hasil.jumlahLayanan=semua.filter(function(x){return x.tipe!=='Daerah';}).length;
@@ -2918,6 +2980,8 @@ function _saldoAnalisaUntuk(t, sampai, golongan, publik, mentah){
   var layanan = readAll(SHEETS.LAYANAN) || [];
   var petaLay = {};
   layanan.forEach(function(l){ if(l && l.id) petaLay[String(l.id)] = (String(l.tipe||'').toUpperCase()==='ULL'?'ULL ':'KLL ') + l.nama; });
+  var layMapRes = {};
+  layanan.forEach(function(l){ if(l && l.id) layMapRes[String(l.id)] = l; });
 
   var kanonik = [];
   pembuka.forEach(function(x){ if(x && x.nama && kanonik.indexOf(x.nama) < 0) kanonik.push(x.nama); });
@@ -2937,7 +3001,11 @@ function _saldoAnalisaUntuk(t, sampai, golongan, publik, mentah){
   (readAll(SHEETS.PENGHIMPUNAN)||[]).forEach(function(r){
     if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.tanggal||''))) return;
     if (sampai && String(r.tanggal) > sampai) return;
-    var nama = petaLay[String(r.layananId||'')] || 'Penghimpunan Daerah';
+    /* Baris yang disimpan lewat formulir/API kadang tidak membawa layananId.
+       Nama kantor dibaca dengan penyelesai yang sama seperti rekap — termasuk
+       kwitansi yang lupa menulis KLL/ULL — supaya setoran tidak jatuh ke
+       Daerah sementara UMP/LPJ-nya tetap di kantor. */
+    var nama = resolveLayananName(r, layanan, layMapRes);
     /* Dana bencana/NTT/Palestina milik Daerah, siapa pun kanal yang
        menyetornya. Tanpa ini setoran ada di KLL tapi penyalurannya di
        Daerah, dan salah satu sisi jadi minus besar. */
@@ -2949,6 +3017,7 @@ function _saldoAnalisaUntuk(t, sampai, golongan, publik, mentah){
     var dana = _danaDariTransaksi(r.jenisDana, r.subJenis, r.pilar, r.program, r.keterangan);
     var n = Number(r.jumlah)||0;
     k.himpun[dana] = (k.himpun[dana]||0) + n;
+    k.nHimpun = (k.nHimpun||0) + 1;
     var persen = /zakat/i.test(String(r.jenisDana||'')) ? 0.125 : /amil/i.test(String(r.jenisDana||'')) ? 0 : 0.2;
     /* Dana yang disatukan ke Daerah tidak dipotong hak amil: semuanya
        ditasyarufkan, sesuai keputusan pemilik. */
@@ -2991,7 +3060,7 @@ function _saldoAnalisaUntuk(t, sampai, golongan, publik, mentah){
   (readAll(SHEETS.UANGMUKA)||[]).forEach(function(r){
     if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.tanggal||''))) return;
     if (sampai && String(r.tanggal) > sampai) return;
-    var nama = petaLay[String(r.layananId||'')] || _namaKantorDariTeks(String(r.layanan||'')+' '+String(r.keterangan||''), layanan);
+    var nama = resolveLayananName({ layananId:r.layananId, namaDonatur:r.layanan, keterangan:r.keterangan }, layanan, layMapRes);
     if (_keDaerahSaja(nama)) nama = 'DAERAH Bantul';
     var k = kantorBaru(nama);
     var nilaiUmp = String(r.jenis)==='kembali' ? -(Number(r.nominal)||0) : (Number(r.nominal)||0);
@@ -3020,7 +3089,7 @@ function _saldoAnalisaUntuk(t, sampai, golongan, publik, mentah){
       danaList.push({ dana:d, awal:awal, himpun:himpun, amil:amil, salur:salur,
         sisaUmk:umk, amilMasuk:amilMasuk, akhir:akhir, seimbang:0 });
     });
-    hasil.push({ nama:nama, tipe:k.tipe, dana:danaList,
+    hasil.push({ nama:nama, tipe:k.tipe, dana:danaList, nHimpun:k.nHimpun||0,
       total: danaList.reduce(function(a,x){return a+x.akhir;},0),
       pembuka: danaList.reduce(function(a,x){return a+x.awal;},0) });
   });
@@ -3990,20 +4059,31 @@ function resolveLayananName(r, layList, layMap){
   var pre = _layFromPrefix(rawBlob, layList);
   if (pre) {
     var cand = _norm(pre.nama);
-    var hit = null;
+    var hit = null, tegas = false, awalan = [];
     layList.forEach(function(l){
       var ln = _norm(l && l.nama);
       var kd = _norm(l && l.kode);
       // cocok lewat KODE (mis. "SDUA") atau lewat NAMA
       if (kd && kd.length >= 2 && (cand === kd || _containsWord(cand, kd))) {
         if (!hit) hit = l;
+        tegas = true;
         return;
       }
       if (!ln || ln.length < 3) return;
-      if (_containsWord(cand, ln) || cand.indexOf(ln) === 0 || ln.indexOf(cand) === 0) {
+      if (_containsWord(cand, ln) || cand.indexOf(ln) === 0) {
         if (!hit || ln.length > _norm(hit.nama).length) hit = l;
+        tegas = true;
+        return;
       }
+      /* Nama kantor yang hanya menjadi AWALAN dari beberapa kantor lain
+         ("ULL Masjid" di depan "ULL Masjid Baiturrahman Aceh" dan
+         "ULL Masjid Sayyidah Qowwiyah KII") bukan bukti kantor yang mana.
+         Memilih yang namanya paling panjang berarti memindahkan uang berdasarkan
+         tebakan; biarkan tertulis apa adanya supaya orang memutuskan. */
+      if (ln.indexOf(cand) === 0) awalan.push(l);
     });
+    if (!tegas && awalan.length > 1) return pre.tipe + ' ' + pre.nama;
+    if (!hit && awalan.length === 1) hit = awalan[0];
     if (hit) return _layLabel(hit);
     /* Belum ada yang cocok persis: mungkin hanya salah ketik. Kalau ada nama
        terdaftar yang cukup dekat, pakai nama terdaftar itu — kalau tidak,
@@ -5912,7 +5992,12 @@ function transformJurnalToImportData(rawRows, listRek, listLayanan) {
                  Pengembalian "Sosial Dakwah" dari penebak tidak boleh
                  menimpa pilar spesifik yang sudah ada di akun. */
               var _pilarKet = detectPilarFromText((program || '') + ' ' + uraian);
-              if (_pilarKet && (!pilar || pilar === 'Sosial Dakwah' || _pilarKet !== 'Sosial Dakwah')) pilar = _pilarKet;
+              /* Pilar akun yang sudah tegas adalah acuan pembukuan. Keterangan
+                 hanya boleh MENYEMPURNAKAN pilar akun yang masih kasar kosong /
+                 "Sosial Dakwah". Bila keduanya tegas tetapi berbeda, jangan
+                 ditimpa diam-diam: temuan impor menandainya agar orang
+                 memutuskan (mis. akun Pendidikan, keterangan Ambulan). */
+              if (_pilarKet && (!pilar || pilar === 'Sosial Dakwah') && _pilarKet !== 'Sosial Dakwah') pilar = _pilarKet;
             } else if (_dana.terikat && !pilar) {
               /* Bagi hasil terikat: pakai penebak tegas supaya pilar tidak
                  dikarang saat uraiannya memang tidak menyebut pilar apa pun. */

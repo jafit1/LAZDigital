@@ -6620,7 +6620,10 @@ html[data-theme="dark"] .tn-icon.kepala-tema:hover{ color:var(--accent2) !import
   .imp-kaki-info{order:-1;flex-basis:100%;padding:0 2px 2px}
   .imp-kaki-t{white-space:normal}
   .modal.import-modal .modal-foot > .btn:first-child{margin-right:auto}
-  .modal.import-modal .modal-foot .btn{min-width:0;padding:0 12px}
+  /* Di HP, aturan umum 50% (baris 1554) memaksa tiga tombol jadi dua baris.
+     Kaki jendela impor justru harus tetap satu baris supaya urutannya
+     Batal - Tarik Ulang - Simpan tidak berubah saat layar menyempit. */
+  .modal.import-modal .modal-foot .btn{flex:0 0 auto !important;min-width:0;padding:0 12px}
   .imp-panjang{display:none}
 }
 

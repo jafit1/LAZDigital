@@ -25,6 +25,7 @@
   <script src="/js/lz-tema.js"></script>
   <script src="/js/lz-perangkat.js"></script>
   <script src="/js/lz-logo.js"></script>
+  <script src="/js/lz-pdf.js"></script>
   <style>
     /* ================================================================
        PENGHIMPUNAN HARIAN (pemilik, 2 Oktober 2026)
@@ -162,6 +163,34 @@
       color:var(--text2); cursor:pointer; transition:background .16s, color .16s, box-shadow .16s; }
     .lh-mode button.on{ background:var(--grad-accent); color:#fff; box-shadow:0 8px 18px -12px rgba(var(--accent-rgb),.9); }
     .lh-mode button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+    /* Unduh PDF (pemilik, 6 Desember 2026): tombol biasa, bukan tombol aksen.
+       Berkasnya rekap periode yang sedang dilihat, jadi letaknya menempel pada
+       pemilih bulan dan tahun, bukan di kepala halaman. */
+    .lh-bln-baris .custom-dropdown,.lh-bln-baris .datepicker-enhanced{ width:132px; }
+    .lh-bln-baris .lh-tahun-dd{ width:96px; }
+    .lh-pdf-btn{ display:inline-flex; align-items:center; justify-content:center; gap:7px; height:38px; padding:0 13px; flex:none;
+      border:1px solid var(--border); border-radius:11px; background:var(--surface); color:var(--text); font:inherit;
+      font-size:12.5px; font-weight:700; cursor:pointer; }
+    .lh-pdf-btn svg{ width:15px; height:15px; flex:none; color:var(--accent-d); }
+    .lh-pdf-btn:hover:not(:disabled){ border-color:var(--accent); color:var(--accent-d); }
+    .lh-pdf-btn:disabled{ opacity:.55; cursor:default; }
+    .lh-pdf-btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+    /* Rekap setahun ("Semua bulan"): tabel biasa dengan garis tipis. Di layar
+       sempit tabelnya menggulir sendiri di dalam kotaknya, jadi halaman tetap
+       tidak bergeser ke samping. */
+    .lh-th-geser{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin-bottom:22px; background:var(--glass-card);
+      border:1px solid var(--glass-bd); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .lh-th{ width:100%; min-width:700px; border-collapse:collapse; font-size:13px; }
+    .lh-th th{ padding:10px 12px; text-align:right; font-size:11px; font-weight:700; color:var(--muted);
+      background:var(--surface2); white-space:nowrap; }
+    .lh-th th:first-child,.lh-th td:first-child{ text-align:left; }
+    .lh-th td{ padding:9px 12px; border-top:1px solid var(--border); text-align:right; white-space:nowrap;
+      font-variant-numeric:tabular-nums; }
+    .lh-th td:first-child{ font-weight:600; color:var(--text); }
+    .lh-th td.nol{ color:var(--muted); }
+    .lh-th tr.jumlah td{ font-weight:800; border-top:1px solid var(--text); }
     .lh-lompat{ display:block; width:100%; margin-bottom:16px; padding:11px 16px; border-radius:12px; cursor:pointer; font:inherit; font-size:13px; font-weight:600;
       text-align:left; color:var(--red); background:var(--red-bg); border:1px solid color-mix(in srgb,var(--red) 28%,var(--border)); transition:transform .12s; }
     .lh-lompat:hover{ transform:translateY(-1px); } .lh-lompat b{ font-weight:800; }
@@ -236,6 +265,8 @@
       .lh-info{ text-align:left; padding-bottom:0; width:100%; }
       .lh-tgl-baris{ flex:1 1 100%; }
       .lh-tgl-baris .custom-dropdown,.lh-tgl-baris .datepicker-enhanced{ flex:1; width:auto; min-width:0; }
+      .lh-bln-baris{ flex-wrap:wrap; }
+      .lh-bln-baris .lh-pdf-btn{ flex:1 1 100%; }
       .lh-cari{ flex-basis:100%; }
       .lh-baris{ padding:11px 12px; gap:10px; }
       .lh-av{ width:32px; height:32px; font-size:12px; }
@@ -275,10 +306,14 @@
     var HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
     var BULAN = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
     var DATA = null, TGL = '', SARING = '', CARI = '', KUNCI_LAMA = null, PEWAKTU = null, KERANGKA = '';
+    /* Periode yang sedang dilihat. BLN berisi '01'..'12' atau 'semua';
+       OPSI_TAHUN hanya terisi saat membaca setahun penuh. */
+    var TAHUN = '', BLN = '', OPSI_TAHUN = null, PDF_SIBUK = false;
     /* Diperbarui tiap 15 detik selama yang dilihat hari ini dan tab terbuka.
        __ujiJedaHarian hanya diisi uji supaya tidak menunggu 15 detik. */
     var JEDA = window.__ujiJedaHarian || 15000;
     var IKON_CARI = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    var IKON_PDF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4"/><path d="M9 16v-4h1.5a1.5 1.5 0 0 1 0 3H9"/></svg>';
 
     function $(id){ return document.getElementById(id); }
     function rp(n){ return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
@@ -295,12 +330,24 @@
         .then(function(j){ if (j && j.__error) throw new Error(j.__error); return j.result; });
     }
 
-    function muat(tgl, diam){
+    /* Jawaban lama tidak boleh menimpa pilihan yang lebih baru. Tanpa nomor
+       urut, mengganti tahun lalu bulan dengan cepat bisa berakhir menampilkan
+       data tahun sebelumnya di pemilih bulan yang baru. */
+    var MUAT_KE = 0;
+    function muat(tgl, diam, tahun){
+      var ke = ++MUAT_KE;
       mulaiMuat();
-      return panggil('apiPenghimpunanHarian', [TOKEN, tgl || '']).then(function(d){
+      OPSI_TAHUN = tahun || null;
+      return panggil('apiPenghimpunanHarian', [TOKEN, tgl || '', OPSI_TAHUN ? { tahun: OPSI_TAHUN } : null]).then(function(d){
+        if (ke !== MUAT_KE) { selesaiMuat(); return; }
         if (!DATA || d.tanggal !== DATA.tanggal) KUNCI_LAMA = null;
         DATA = d; TGL = d.tanggal;
-        /* Link KLL/ULL dibuka langsung di tampilan Bulanan — itu yang paling
+        /* Pemilih mengikuti data yang benar-benar dikirim server. Tanggal masa
+           depan dipotong server ke hari ini, jadi pilihannya tidak boleh
+           tertinggal di bulan yang tidak punya angka. */
+        if (d.rekapTahun) { TAHUN = d.rekapTahun.tahun; BLN = 'semua'; }
+        else { TAHUN = d.tanggal.slice(0, 4); BLN = d.tanggal.slice(5, 7); }
+        /* Link KLL/ULL dibuka langsung di tampilan Bulanan, itu yang paling
            sering dicari kantor. Link donatur tetap Harian. Begitu pengguna
            memilih mode sendiri, pilihannya tidak ditimpa lagi. */
         if (!MODE_DIPILIH && d.jenis === 'kantor') MODE = 'bulanan';
@@ -330,10 +377,12 @@
     }
     function jadwal(){
       clearTimeout(PEWAKTU);
-      if (!DATA || DATA.tanggal !== DATA.hariIni) return;
+      /* Rekap setahun dibaca sekali saat dipilih. Menyegarkannya tiap 15 detik
+         berarti menghitung ulang dua belas bulan hanya untuk satu angka. */
+      if (!DATA || OPSI_TAHUN || DATA.tanggal !== DATA.hariIni) return;
       PEWAKTU = setTimeout(function(){ if (document.hidden) { jadwal(); return; } muat(TGL, true); }, JEDA);
     }
-    document.addEventListener('visibilitychange', function(){ if (!document.hidden && DATA && DATA.tanggal === DATA.hariIni) muat(TGL, true); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && !OPSI_TAHUN && DATA && DATA.tanggal === DATA.hariIni) muat(TGL, true); });
 
     function galat(pesan){
       selesaiMuat();
@@ -369,7 +418,11 @@
         + '<button class="lh-tgl-btn" type="button" id="lhBerikut" onclick="pindahHari(1)" aria-label="Hari berikutnya" title="Hari berikutnya">&#8250;</button>'
         + '<button class="lh-tgl-btn lh-hariini" type="button" id="lhHariIni" onclick="muat(\'\')">Hari ini</button>'
         + '</div>'
-        + (kantor ? '<div class="lh-tgl-baris hidden" id="lhBlnBaris"><select id="lhBulan" aria-label="Bulan">' + opsiBulan(d.hariIni.slice(0, 7), d.tanggal.slice(0, 7)) + '</select></div>' : '')
+        + (kantor ? '<div class="lh-tgl-baris lh-bln-baris hidden" id="lhBlnBaris">'
+          + '<select id="lhBulan" aria-label="Bulan">' + opsiBulan(BLN) + '</select>'
+          + '<select id="lhTahun" class="lh-tahun-dd" aria-label="Tahun">' + opsiTahun(TAHUN) + '</select>'
+          + '<button class="lh-pdf-btn" type="button" id="lhPdfBtn">' + IKON_PDF + '<span>Unduh PDF</span></button>'
+          + '</div>' : '')
         + '<div class="lh-cari">' + IKON_CARI + '<input id="lhCari" type="text" autocomplete="off" aria-label="'
         + (kantor ? 'Cari kantor layanan' : 'Cari donatur') + '" placeholder="' + (kantor ? 'Cari kantor layanan' : 'Cari donatur') + '" oninput="cari(this.value)">'
         + '<button class="lh-cari-hapus hidden" id="lhCariHapus" type="button" onclick="cari(\'\', true)" aria-label="Hapus pencarian">&times;</button></div></div>';
@@ -378,6 +431,8 @@
       $('root').innerHTML = h;
       /* addEventListener, bukan atribut onchange: dropdown bertema memicu change lalu memanggil onchange lagi, jadi data dimuat dua kali. */
       if ($('lhBulan')) $('lhBulan').addEventListener('change', function(){ pilihBulan(this.value); });
+      if ($('lhTahun')) $('lhTahun').addEventListener('change', function(){ pilihTahun(this.value); });
+      if ($('lhPdfBtn')) $('lhPdfBtn').addEventListener('click', unduhPdf);
       KERANGKA = d.jenis;
     }
 
@@ -408,14 +463,23 @@
     function sidikIsi(){
       var d = DATA;
       if (d.jenis === 'kantor' && MODE === 'bulanan') {
+        if (d.rekapTahun) {
+          var T = d.rekapTahun;
+          return 't|' + T.tahun + '|' + CARI + '|' + T.bulan.map(function(b){ return b.total + ':' + b.n; }).join(',')
+            + '|' + T.kantor.map(function(k){ return k.kantor + ':' + k.total; }).join(',');
+        }
         var R = d.rekap || { kantor: [] };
         return 'b|' + R.bulan + '|' + TAMPIL + '|' + CARI + '|' + R.kantor.map(function(k){ return k.kantor + ':' + k.total; }).join(',');
       }
       return 'h|' + MODE + '|' + SARING + '|' + CARI + '|' + SEMUA_KANTOR + '|' + d.baris.map(kunciBaris).join('~');
     }
-    /* Kepala: harian atau bulanan, sesuai mode. */
+    /* Kepala: harian, bulanan, atau setahun, sesuai mode dan periode. */
     function kepala(){
-      if (DATA.jenis === 'kantor' && MODE === 'bulanan') kepalaBulanan(); else kepalaHarian();
+      if (DATA.jenis === 'kantor' && MODE === 'bulanan') {
+        if (DATA.rekapTahun) kepalaTahunan(); else kepalaBulanan();
+        return;
+      }
+      kepalaHarian();
     }
 
     /* Angka utama di kepala: satu angka besar, satu baris keterangan.
@@ -443,25 +507,59 @@
     function pilihMode(m){
       MODE = m === 'bulanan' ? 'bulanan' : 'harian';
       MODE_DIPILIH = true;
+      /* Dari rekap setahun ke tampilan Harian: kembali ke hari ini. Tanpa ini
+         tanggal harian tertinggal di 31 Desember tahun yang sedang dibuka. */
+      if (MODE === 'harian' && OPSI_TAHUN) { SIDIK_ISI = ''; muat(''); return; }
       SIDIK_ISI = ''; kepala(); gambarIsi(); segarkanKendali();
     }
     function nmBulan(b){ return BULAN[Number(b.slice(5, 7))] + ' ' + b.slice(0, 4); }
-    /* Dua belas bulan terakhir untuk dropdown bulan (di-enhance lz-ui.js supaya
-       ikut tema). Bulan yang sedang dilihat selalu ada di daftar. */
-    function opsiBulan(ini, pilih){
-      var ls = [], y = Number(ini.slice(0, 4)), m = Number(ini.slice(5, 7));
-      for (var i = 0; i < 12; i++) { ls.push(y + '-' + (m < 10 ? '0' : '') + m); if (--m < 1) { m = 12; y--; } }
-      if (ls.indexOf(pilih) < 0) ls.push(pilih);
-      return ls.map(function(b){ return '<option value="' + b + '"' + (b === pilih ? ' selected' : '') + '>' + nmBulan(b) + '</option>'; }).join('');
+    /* Pilihan bulan memakai satu daftar tetap: "Semua bulan" lalu Januari sampai
+       Desember. Tahun dipilih terpisah supaya bulan lama (lebih dari setahun)
+       tetap bisa dibuka. Di-enhance lz-ui.js supaya ikut tema. */
+    function opsiBulan(pilih){
+      var h = '<option value="semua"' + (pilih === 'semua' ? ' selected' : '') + '>Semua bulan</option>';
+      for (var i = 1; i <= 12; i++) {
+        var v = (i < 10 ? '0' : '') + i;
+        h += '<option value="' + v + '"' + (v === pilih ? ' selected' : '') + '>' + BULAN[i] + '</option>';
+      }
+      return h;
+    }
+    function tahunSekarang(){
+      var ini = DATA && DATA.hariIni ? DATA.hariIni : new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+      return Number(ini.slice(0, 4));
+    }
+    function opsiTahun(pilih){
+      var ini = tahunSekarang(), ls = [];
+      for (var y = ini; y >= ini - 5; y--) ls.push(String(y));
+      if (pilih && ls.indexOf(pilih) < 0) ls.push(pilih);
+      return ls.map(function(y){ return '<option value="' + y + '"' + (y === pilih ? ' selected' : '') + '>' + y + '</option>'; }).join('');
     }
     function pilihTampil(t){ TAMPIL = t === 'grid' ? 'grid' : 'daftar'; SIDIK_ISI = ''; gambarBulanan(); }
-    /* Bulan dipilih lewat input month: muat tanggal akhir bulan itu (atau hari ini
-       kalau bulan berjalan), supaya setoran sebulan penuh ikut terhitung. */
-    function pilihBulan(ym){
-      if (!/^\d{4}-\d{2}$/.test(ym)) return;
-      var ini = DATA.hariIni.slice(0, 7);
-      var tgl = ym >= ini ? DATA.hariIni : new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).toISOString().slice(0, 10);
-      muat(tgl);
+    /* Tanggal yang dimuat untuk periode pilihan: akhir bulan itu, atau hari ini
+       kalau bulan berjalan; untuk "Semua bulan", 31 Desember tahun lampau atau
+       hari ini saat tahun berjalan. */
+    function tglPeriode(){
+      var ini = DATA && DATA.hariIni ? DATA.hariIni : new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+      if (BLN === 'semua') return Number(TAHUN) < Number(ini.slice(0, 4)) ? TAHUN + '-12-31' : ini;
+      var akhir = new Date(Date.UTC(Number(TAHUN), Number(BLN), 0)).toISOString().slice(0, 10);
+      return akhir > ini ? ini : akhir;
+    }
+    function muatPeriode(){ muat(tglPeriode(), false, BLN === 'semua' ? TAHUN : null); }
+    function pilihBulan(v){
+      if (v !== 'semua' && !/^\d{2}$/.test(v)) return;
+      BLN = v;
+      if (!TAHUN) TAHUN = String(tahunSekarang());
+      muatPeriode();
+    }
+    function pilihTahun(y){
+      if (!/^\d{4}$/.test(String(y))) return;
+      TAHUN = String(y);
+      muatPeriode();
+    }
+    /* Nilai pemilih disamakan dengan periode yang benar-benar tampil. */
+    function isiKendali(){
+      var mb = $('lhBulan'); if (mb && mb.value !== BLN) mb.value = BLN;
+      var yb = $('lhTahun'); if (yb && yb.value !== TAHUN) yb.value = TAHUN;
     }
 
     function kepalaBulanan(){
@@ -474,6 +572,30 @@
       $('lhInfo').innerHTML = '<b>' + (daftar.length - belum) + '</b> dari ' + daftar.length + ' kantor sudah setor &middot; <b>' + belum + '</b> belum';
       var per = { Zakat: 0, 'Infak Terikat': 0, 'Infak Umum': 0 };
       R.kantor.forEach(function(k){ per.Zakat += k.zakat; per['Infak Terikat'] += k.infakTerikat; per['Infak Umum'] += k.infakUmum; });
+      $('lhMetode').innerHTML = Object.keys(per).map(function(m){ return '<span class="lh-pil">' + m + ' <b>' + rp(per[m]) + '</b></span>'; }).join('');
+      $('lhMetode').classList.remove('hidden');
+    }
+
+    /* Kepala rekap setahun: angka yang sama dengan jumlah dua belas baris di
+       bawahnya, supaya tidak ada dua angka berbeda untuk satu periode. */
+    function rekapJumlah(daftar){
+      var t = { zakat: 0, infakTerikat: 0, infakUmum: 0, lain: 0, total: 0, n: 0 };
+      (daftar || []).forEach(function(k){
+        t.zakat += k.zakat; t.infakTerikat += k.infakTerikat; t.infakUmum += k.infakUmum;
+        t.lain += k.lain; t.total += k.total; t.n += k.n;
+      });
+      return t;
+    }
+    function kepalaTahunan(){
+      var T = DATA.rekapTahun || { tahun: TAHUN, bulan: [], kantor: [] };
+      var jml = rekapJumlah(T.kantor);
+      var daftar = (T.kantor || []).filter(function(k){ return k.terdaftar; });
+      var belum = daftar.filter(function(k){ return !k.total; }).length;
+      $('lhLabel').textContent = 'Setoran KLL & ULL Tahun ' + T.tahun;
+      $('lhTotal').textContent = rp(jml.total);
+      $('lhInfo').innerHTML = '<b>' + (daftar.length - belum) + '</b> dari ' + daftar.length + ' kantor sudah setor &middot; <b>' + belum + '</b> belum';
+      var per = { Zakat: jml.zakat, 'Infak Terikat': jml.infakTerikat, 'Infak Umum': jml.infakUmum };
+      if (jml.lain) per.Lainnya = jml.lain;
       $('lhMetode').innerHTML = Object.keys(per).map(function(m){ return '<span class="lh-pil">' + m + ' <b>' + rp(per[m]) + '</b></span>'; }).join('');
       $('lhMetode').classList.remove('hidden');
     }
@@ -530,6 +652,322 @@
         }).join('') + '</div></div>';
     }
 
+    /* Tampilan setahun: dua tabel. Tabel bulan untuk melihat ritme setoran,
+       tabel kantor untuk melihat siapa yang paling banyak dan berapa rinciannya.
+       Isinya sama dengan berkas PDF, jadi tidak ada angka berbeda antara layar
+       dan hasil unduhan. */
+    function thSel(n){
+      n = Number(n) || 0;
+      return '<td' + (n ? '' : ' class="nol"') + '>' + n.toLocaleString('id-ID') + '</td>';
+    }
+    function gambarTahunan(){
+      var T = DATA.rekapTahun || { tahun: TAHUN, bulan: [], kantor: [] };
+      var semua = (T.kantor || []).filter(function(k){ return cocok(k.kantor); });
+      var setor = semua.filter(function(k){ return k.total > 0 || k.tipe === 'Daerah'; });
+      var belum = semua.filter(function(k){ return k.terdaftar && !k.total && k.tipe !== 'Daerah'; });
+      var jml = rekapJumlah(T.kantor);
+      var batas = DATA.tanggal.slice(0, 7);
+      var bulan = (T.bulan || []).filter(function(b){ return b.bulan <= batas; });
+      var adaLain = jml.lain > 0 || (T.bulan || []).some(function(b){ return b.lain > 0; });
+      var h = '';
+
+      h += '<div class="lh-judul"><span>Rekap per bulan</span><span class="lh-hasil">' + esc(String(T.tahun)) + ' &middot; dalam rupiah</span></div>';
+      h += '<div class="lh-th-geser"><table class="lh-th"><thead><tr><th>Bulan</th><th>Zakat</th><th>Infak Terikat</th><th>Infak Umum</th>'
+        + (adaLain ? '<th>Lainnya</th>' : '') + '<th>Transaksi</th><th>Total</th></tr></thead><tbody>';
+      bulan.forEach(function(b){
+        h += '<tr><td>' + BULAN[Number(b.bulan.slice(5, 7))] + '</td>'
+          + thSel(b.zakat) + thSel(b.infakTerikat) + thSel(b.infakUmum) + (adaLain ? thSel(b.lain) : '')
+          + '<td' + (b.n ? '' : ' class="nol"') + '>' + b.n + '</td>'
+          + '<td>' + (b.total || 0).toLocaleString('id-ID') + '</td></tr>';
+      });
+      h += '<tr class="jumlah"><td>Jumlah</td>' + thSel(jml.zakat) + thSel(jml.infakTerikat) + thSel(jml.infakUmum)
+        + (adaLain ? thSel(jml.lain) : '') + '<td>' + jml.n + '</td><td>' + jml.total.toLocaleString('id-ID') + '</td></tr>';
+      h += '</tbody></table></div>';
+
+      h += '<div class="lh-judul"><span>Total per kantor</span><span class="lh-hasil">'
+        + (CARI ? semua.length + ' cocok' : setor.length + ' kantor') + '</span></div>';
+      if (!setor.length) h += '<div class="lh-kosong" style="margin-bottom:22px"><b>Belum ada</b>' + (CARI ? 'Tidak ada yang cocok.' : 'Belum ada setoran di tahun ini.') + '</div>';
+      else {
+        h += '<div class="lh-th-geser"><table class="lh-th"><thead><tr><th>Kantor</th><th>Zakat</th><th>Infak Terikat</th><th>Infak Umum</th>'
+          + (adaLain ? '<th>Lainnya</th>' : '') + '<th>Transaksi</th><th>Total</th></tr></thead><tbody>';
+        setor.forEach(function(k){
+          h += '<tr><td>' + esc(k.kantor) + '</td>' + thSel(k.zakat) + thSel(k.infakTerikat) + thSel(k.infakUmum)
+            + (adaLain ? thSel(k.lain) : '') + '<td' + (k.n ? '' : ' class="nol"') + '>' + k.n + '</td>'
+            + '<td>' + k.total.toLocaleString('id-ID') + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+      }
+
+      if (belum.length && !CARI) {
+        h += '<div class="lh-judul"><span>Belum setor sepanjang tahun</span><span class="lh-hasil">' + belum.length + ' kantor</span></div>';
+        h += '<div class="lh-rk-belum">' + belum.map(function(k){
+          return '<div class="lh-rk-nol"><div class="lh-av">' + esc(inisial(k.kantor)) + '</div>'
+            + '<div class="lh-isi"><div class="lh-nama-d">' + esc(k.kantor) + '</div>'
+            + '<div class="lh-ket">Belum ada setoran di ' + esc(String(T.tahun)) + '</div></div></div>';
+        }).join('') + '</div>';
+      }
+      $('lhIsi').innerHTML = h;
+    }
+
+    /* ============================================================
+       UNDUH PDF REKAP PERIODE (pemilik, 6 Desember 2026)
+       Angkanya diambil dari DATA yang sedang tampil, bukan dibaca ulang,
+       jadi tidak mungkin berbeda dengan layar. Halamannya digambar di
+       kanvas lalu dirakit LZPdf (tanpa pustaka luar, tanpa dialog cetak).
+       Rupa sengaja datar seperti lembar laporan kantor: huruf gelap di atas
+       putih, garis tipis, angka rata kanan. Tanpa kotak warna, gradasi, ikon,
+       atau hiasan yang tidak menambah keterangan. ============================================================ */
+    var PDF_W = 841.89, PDF_H = 595.28, PDF_S = 2.5;
+    var PDF_KIRI = 36, PDF_KANAN = 36, PDF_BAWAH = 44;
+    var PDF_LEBAR = PDF_W - PDF_KIRI - PDF_KANAN, PDF_BATAS = PDF_H - PDF_BAWAH;
+    var PDF_FONT = 'Arial, Helvetica, sans-serif';
+    var PDF_KOL_BULAN = [
+      { l: 'NO', w: 22, a: 'r' }, { l: 'KANTOR', w: 236, a: 'l' },
+      { l: 'ZAKAT', w: 92, a: 'r' }, { l: 'INFAK TERIKAT', w: 92, a: 'r' }, { l: 'INFAK UMUM', w: 92, a: 'r' },
+      { l: 'LAINNYA', w: 79, a: 'r' }, { l: 'TRX', w: 38, a: 'r' }, { l: 'TOTAL', w: 118, a: 'r' }
+    ];
+    var PDF_KOL_TAHUN = [
+      { l: 'BULAN', w: 164, a: 'l' }, { l: 'ZAKAT', w: 104, a: 'r' },
+      { l: 'INFAK TERIKAT', w: 104, a: 'r' }, { l: 'INFAK UMUM', w: 104, a: 'r' },
+      { l: 'LAINNYA', w: 89, a: 'r' }, { l: 'TRX', w: 44, a: 'r' }, { l: 'TOTAL', w: 160, a: 'r' }
+    ];
+    function pdfAngka(n){ return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+    function pdfTxt(hal, teks, x, y, ukuran, tebal, warna, rata, mw){
+      hal.ops.push({ j: 't', v: String(teks == null ? '' : teks), x: x, y: y, s: ukuran || 8, b: !!tebal,
+        w: warna || '#1a1a1a', r: rata || 'l', mw: mw || 0 });
+    }
+    function pdfGrs(hal, x1, y1, x2, y2, warna, tebal){
+      hal.ops.push({ j: 'g', x1: x1, y1: y1, x2: x2, y2: y2, w: warna || '#dcdcdc', s: tebal || 0.5 });
+    }
+    function pdfKepalaTabel(hal, kol, y){
+      var x = PDF_KIRI;
+      kol.forEach(function(c){
+        pdfTxt(hal, c.l, c.a === 'l' ? x + 6 : x + c.w, y, 6.8, true, '#666', c.a === 'l' ? 'l' : 'r');
+        x += c.w;
+      });
+      pdfGrs(hal, PDF_KIRI, y + 4, PDF_KIRI + PDF_LEBAR, y + 4, '#999', 0.6);
+    }
+    function pdfBarisTabel(hal, kol, y, nilai, tebal){
+      var x = PDF_KIRI;
+      kol.forEach(function(c, i){
+        pdfTxt(hal, nilai[i], c.a === 'l' ? x + 6 : x + c.w, y, c.a === 'l' ? 8.2 : 8, tebal, '#1a1a1a',
+          c.a === 'l' ? 'l' : 'r', c.a === 'l' ? c.w - 12 : 0);
+        x += c.w;
+      });
+    }
+    function pdfHalamanAwal(daftar, d, jml, periode, judul, info){
+      var s = d.lembaga || {}, kanan = PDF_W - PDF_KANAN;
+      var hal = { ops: [], lanjut: false };
+      daftar.push(hal);
+      pdfTxt(hal, String(s.singkatan || s.namaLembaga || 'Lazismu').toUpperCase(), PDF_KIRI, 46, 12, true);
+      pdfTxt(hal, s.namaLembaga || '', PDF_KIRI, 58, 8, false, '#555', 'l', 430);
+      var kontak = [];
+      if (s.telepon) kontak.push(s.telepon);
+      if (s.website) kontak.push(s.website);
+      if (kontak.length) pdfTxt(hal, kontak.join('  ·  '), PDF_KIRI, 69, 7.4, false, '#666', 'l', 430);
+      pdfTxt(hal, judul.toUpperCase(), kanan, 40, 7.2, false, '#666', 'r');
+      pdfTxt(hal, periode, kanan, 57, 15, true, '#111', 'r');
+      pdfGrs(hal, PDF_KIRI, 76, kanan, 76, '#1a1a1a', 1);
+      pdfTxt(hal, 'TOTAL PENERIMAAN', PDF_KIRI, 92, 7, false, '#666');
+      pdfTxt(hal, 'Rp ' + pdfAngka(jml.total), PDF_KIRI, 108, 14, true);
+      var rinci = 'Zakat ' + pdfAngka(jml.zakat) + '   ·   Infak terikat ' + pdfAngka(jml.infakTerikat) + '   ·   Infak umum ' + pdfAngka(jml.infakUmum);
+      if (jml.lain) rinci += '   ·   Lainnya ' + pdfAngka(jml.lain);
+      pdfTxt(hal, rinci, kanan, 94, 7.8, false, '#333', 'r', 470);
+      pdfTxt(hal, info, kanan, 108, 7.6, false, '#666', 'r', 470);
+      pdfGrs(hal, PDF_KIRI, 116, kanan, 116, '#d9d9d9', 0.5);
+      return { hal: hal, y: 126 };
+    }
+    function pdfHalamanLanjut(daftar, s, periode, judul, kol){
+      var kanan = PDF_W - PDF_KANAN;
+      var hal = { ops: [], lanjut: true };
+      daftar.push(hal);
+      pdfTxt(hal, String(s.singkatan || s.namaLembaga || 'Lazismu').toUpperCase() + '  ·  ' + judul, PDF_KIRI, 40, 7.4, false, '#666');
+      pdfTxt(hal, periode + ' (lanjutan)', kanan, 40, 7.4, false, '#666', 'r');
+      pdfGrs(hal, PDF_KIRI, 46, kanan, 46, '#d0d0d0', 0.5);
+      if (kol) pdfKepalaTabel(hal, kol, 58);
+      return { hal: hal, y: kol ? 74 : 62 };
+    }
+    /* Baris tabel dipotong sendiri ke halaman berikutnya; kepala tabel diulang
+       supaya kolom tetap terbaca tanpa harus menggulir ke atas. */
+    function pdfTabel(daftar, awal, kol, baris, ctx){
+      var cur = awal, pertama = true;
+      baris.forEach(function(item){
+        if (cur.y > PDF_BATAS - 8) {
+          cur = pdfHalamanLanjut(daftar, ctx.s, ctx.periode, ctx.judul, kol);
+          pertama = true;
+        }
+        if (!pertama) pdfGrs(cur.hal, PDF_KIRI, cur.y - 10, PDF_KIRI + PDF_LEBAR, cur.y - 10, '#e3e3e3', 0.4);
+        pdfBarisTabel(cur.hal, kol, cur.y, item.nilai, item.tebal);
+        cur.y += 15.5; pertama = false;
+      });
+      return cur;
+    }
+    function pdfJumlahBaris(daftar, cur, kol, nilai, ctx){
+      if (cur.y > PDF_BATAS - 12) cur = pdfHalamanLanjut(daftar, ctx.s, ctx.periode, ctx.judul, kol);
+      pdfGrs(cur.hal, PDF_KIRI, cur.y - 10, PDF_KIRI + PDF_LEBAR, cur.y - 10, '#1a1a1a', 0.9);
+      pdfBarisTabel(cur.hal, kol, cur.y, nilai, true);
+      cur.y += 15.5;
+      return cur;
+    }
+    function pdfParagraf(daftar, cur, teks, ctx, ukuran){
+      var ukur = document.createElement('canvas').getContext('2d');
+      ukur.font = '400 ' + ukuran + 'px ' + PDF_FONT;
+      var kata = String(teks).split(/\s+/), baris = '', hasil = [];
+      kata.forEach(function(k){
+        var coba = baris ? baris + ' ' + k : k;
+        if (ukur.measureText(coba).width > PDF_LEBAR && baris) { hasil.push(baris); baris = k; }
+        else baris = coba;
+      });
+      if (baris) hasil.push(baris);
+      hasil.forEach(function(b){
+        if (cur.y > PDF_BATAS - 6) cur = pdfHalamanLanjut(daftar, ctx.s, ctx.periode, ctx.judul, null);
+        pdfTxt(cur.hal, b, PDF_KIRI, cur.y, ukuran, false, '#444');
+        cur.y += 10.5;
+      });
+      return cur;
+    }
+    function pdfSusun(d, tahunPenuh){
+      var s = d.lembaga || {};
+      var R = tahunPenuh ? (d.rekapTahun || { tahun: tahunPenuh, kantor: [], bulan: [] }) : (d.rekap || { kantor: [], bulan: d.bulan });
+      var semua = R.kantor || [];
+      /* Daerah yang tidak menyetor bulan ini tidak perlu baris nol di laporan;
+         di layar kartunya tetap ada sebagai penanda. */
+      var setor = semua.filter(function(k){ return k.total > 0; });
+      var belum = semua.filter(function(k){ return k.terdaftar && !k.total && k.tipe !== 'Daerah'; });
+      var jml = rekapJumlah(semua);
+      var aktif = semua.filter(function(k){ return k.terdaftar; });
+      var info = jml.n + ' transaksi  ·  ' + (aktif.length - belum.length) + ' dari ' + aktif.length + ' kantor sudah setor';
+      var daftar = [];
+      var periode = tahunPenuh ? ('Tahun ' + tahunPenuh) : nmBulan(R.bulan);
+      var judul = 'Rekap Setoran KLL & ULL';
+      var ctx = { s: s, periode: periode, judul: judul };
+      var cur = pdfHalamanAwal(daftar, d, jml, periode, judul, info);
+
+      if (tahunPenuh) {
+        var batas = d.tanggal.slice(0, 7);
+        var bulan = (R.bulan || []).filter(function(b){ return b.bulan <= batas; });
+        var adaLain = jml.lain > 0 || (R.bulan || []).some(function(b){ return b.lain > 0; });
+        pdfTxt(cur.hal, 'REKAP PER BULAN', PDF_KIRI, cur.y, 7.2, true, '#555');
+        pdfKepalaTabel(cur.hal, PDF_KOL_TAHUN, cur.y + 12);
+        cur.y += 28;
+        var barisBulan = bulan.map(function(b, i){
+          var nilai = [BULAN[Number(b.bulan.slice(5, 7))], pdfAngka(b.zakat), pdfAngka(b.infakTerikat), pdfAngka(b.infakUmum)];
+          if (adaLain) nilai.push(pdfAngka(b.lain));
+          nilai.push(String(b.n), pdfAngka(b.total));
+          return { nilai: nilai, tebal: false };
+        });
+        cur = pdfTabel(daftar, cur, PDF_KOL_TAHUN, barisBulan, ctx);
+        var jmlBulan = [ 'JUMLAH', pdfAngka(jml.zakat), pdfAngka(jml.infakTerikat), pdfAngka(jml.infakUmum) ];
+        if (adaLain) jmlBulan.push(pdfAngka(jml.lain));
+        jmlBulan.push(String(jml.n), pdfAngka(jml.total));
+        cur = pdfJumlahBaris(daftar, cur, PDF_KOL_TAHUN, jmlBulan, ctx);
+
+        /* Bagian kantor menyambung di halaman yang sama kalau masih ada ruang;
+           kalau tidak, pdfTabel memindahkannya sendiri dan mengulang kepala
+           tabel. Memaksa halaman baru menyisakan separuh lembar kosong. */
+        cur.y += 16;
+        if (cur.y > PDF_BATAS - 40) cur = pdfHalamanLanjut(daftar, s, periode, judul, null);
+        pdfTxt(cur.hal, 'TOTAL PER KANTOR', PDF_KIRI, cur.y, 7.2, true, '#555');
+        pdfKepalaTabel(cur.hal, PDF_KOL_BULAN, cur.y + 12);
+        cur.y += 28;
+      } else {
+        pdfKepalaTabel(cur.hal, PDF_KOL_BULAN, cur.y + 6);
+        cur.y += 22;
+      }
+
+      var barisK = setor.map(function(k, i){
+        return { nilai: [String(i + 1), k.kantor, pdfAngka(k.zakat), pdfAngka(k.infakTerikat), pdfAngka(k.infakUmum),
+          pdfAngka(k.lain), String(k.n), pdfAngka(k.total)], tebal: k.tipe === 'Daerah' };
+      });
+      cur = pdfTabel(daftar, cur, PDF_KOL_BULAN, barisK, ctx);
+      cur = pdfJumlahBaris(daftar, cur, PDF_KOL_BULAN, ['', 'JUMLAH', pdfAngka(jml.zakat), pdfAngka(jml.infakTerikat),
+        pdfAngka(jml.infakUmum), pdfAngka(jml.lain), String(jml.n), pdfAngka(jml.total)], ctx);
+
+      if (belum.length) {
+        cur.y += 12;
+        if (cur.y > PDF_BATAS - 22) cur = pdfHalamanLanjut(daftar, s, periode, judul, null);
+        pdfTxt(cur.hal, (tahunPenuh ? 'BELUM ADA SETORAN ' : 'BELUM SETOR ') + periode.toUpperCase() + ' (' + belum.length + ')',
+          PDF_KIRI, cur.y, 7, true, '#555');
+        cur.y += 12;
+        pdfParagraf(daftar, cur, belum.map(function(k){ return k.kantor; }).join(', '), ctx, 7.4);
+      }
+      return daftar;
+    }
+    function pdfGambarHalaman(hal, nomor, total, kaki){
+      var c = document.createElement('canvas');
+      c.width = Math.round(PDF_W * PDF_S); c.height = Math.round(PDF_H * PDF_S);
+      var g = c.getContext('2d');
+      g.setTransform(PDF_S, 0, 0, PDF_S, 0, 0);
+      g.fillStyle = '#fff'; g.fillRect(0, 0, PDF_W, PDF_H);
+      g.textBaseline = 'alphabetic';
+      hal.ops.forEach(function(o){
+        if (o.j === 'g') {
+          g.strokeStyle = o.w; g.lineWidth = o.s;
+          g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke();
+          return;
+        }
+        g.fillStyle = o.w;
+        g.font = (o.b ? '700 ' : '400 ') + o.s + 'px ' + PDF_FONT;
+        var t = o.v;
+        if (o.mw) {
+          while (t.length > 4 && g.measureText(t).width > o.mw) t = t.slice(0, -1);
+          if (t !== o.v) t = t.replace(/\s+$/, '') + '...';
+        }
+        var x = o.x, w = g.measureText(t).width;
+        if (o.r === 'r') x -= w; else if (o.r === 'c') x -= w / 2;
+        g.fillText(t, x, o.y);
+      });
+      g.strokeStyle = '#d9d9d9'; g.lineWidth = 0.5;
+      g.beginPath(); g.moveTo(PDF_KIRI, PDF_H - 28); g.lineTo(PDF_W - PDF_KANAN, PDF_H - 28); g.stroke();
+      g.fillStyle = '#777'; g.font = '400 6.8px ' + PDF_FONT;
+      g.fillText(kaki, PDF_KIRI, PDF_H - 16, PDF_LEBAR - 88);
+      var kanan = 'Halaman ' + nomor + ' dari ' + total;
+      g.fillText(kanan, PDF_W - PDF_KANAN - g.measureText(kanan).width, PDF_H - 16);
+      return c;
+    }
+    function pdfJpeg(canvas){
+      var c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height;
+      var x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(canvas, 0, 0);
+      return c.toDataURL('image/jpeg', 0.92);
+    }
+    function pdfNama(d, tahunPenuh){
+      return 'Rekap-Setoran-KLL-ULL-' + (tahunPenuh || (d.rekap && d.rekap.bulan) || d.tanggal.slice(0, 7)) + '.pdf';
+    }
+    function pdfSibuk(ya, teks){
+      var b = $('lhPdfBtn'); if (!b) return;
+      b.disabled = !!ya;
+      var t = b.querySelector('span'); if (t) t.textContent = teks || 'Unduh PDF';
+    }
+    function pdfGagal(){
+      PDF_SIBUK = false; pdfSibuk(false, 'Gagal, coba lagi');
+      setTimeout(function(){ if (!PDF_SIBUK) pdfSibuk(false); }, 4000);
+    }
+    function unduhPdf(){
+      if (PDF_SIBUK || !DATA) return;
+      if (!window.LZPdf) { pdfSibuk(false, 'PDF belum siap'); setTimeout(function(){ pdfSibuk(false); }, 3000); return; }
+      PDF_SIBUK = true; pdfSibuk(true, 'Menyiapkan...');
+      /* Beri satu putaran supaya tulisan tombol sempat berganti sebelum
+         kanvas halaman digambar (pekerjaan berat dan menahan utas). */
+      setTimeout(function(){
+        try {
+          var daftar = pdfSusun(DATA, OPSI_TAHUN);
+          var s = DATA.lembaga || {};
+          var kaki = 'Angka dalam rupiah  ·  ' + (s.singkatan || s.namaLembaga || 'Lazismu')
+            + (s.website ? '  ·  ' + s.website : '') + '  ·  dibuat ' + new Date().toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+          var jpeg = daftar.map(function(hal, i){ return pdfJpeg(pdfGambarHalaman(hal, i + 1, daftar.length, kaki)); });
+          LZPdf.buat(jpeg, { lebar: PDF_W, tinggi: PDF_H, margin: 0 }).then(function(blob){
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url; a.download = pdfNama(DATA, OPSI_TAHUN);
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+            PDF_SIBUK = false; pdfSibuk(false);
+          }).catch(pdfGagal);
+        } catch (e) { pdfGagal(); }
+      }, 40);
+    }
+
     function gambarIsi(){
       var d = DATA, kantor = d.jenis === 'kantor';
       if (kantor) {
@@ -537,9 +975,9 @@
         $('lhModeH').classList.toggle('on', !bln); $('lhModeB').classList.toggle('on', bln);
         $('lhModeH').setAttribute('aria-pressed', String(!bln)); $('lhModeB').setAttribute('aria-pressed', String(bln));
         $('lhTglBaris').classList.toggle('hidden', bln);
-        if ($('lhBlnBaris')) { $('lhBlnBaris').classList.toggle('hidden', !bln); var mb = $('lhBulan'); if (mb && mb.value !== d.tanggal.slice(0, 7)) mb.value = d.tanggal.slice(0, 7); }
+        if ($('lhBlnBaris')) { $('lhBlnBaris').classList.toggle('hidden', !bln); isiKendali(); }
         $('root').classList.toggle('lh-lebar', bln);
-        if (bln) return gambarBulanan();
+        if (bln) return d.rekapTahun ? gambarTahunan() : gambarBulanan();
       }
       var langsung = d.tanggal === d.hariIni;
       var hitungLama = {};
