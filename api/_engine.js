@@ -1558,6 +1558,40 @@ function buildDashboard(filterMonth, filterPekan, filterHari){
 function mk(d){try{return Utilities.formatDate(new Date(d),TZ,'yyyy-MM');}catch(e){return 'NA';}}
 function uniq(rows,k){var s={};rows.forEach(function(r){if(r[k])s[String(r[k]).toLowerCase()]=1;});return Object.keys(s).length;}
 function apiDashboard(t, filterMonth, filterPekan, filterHari){ _requirePerm(t,'dashboard','view'); return buildDashboard(filterMonth, filterPekan, filterHari); }
+function apiDashboardTindakLanjut(t, filterMonth, filterHari){
+  var u = _requirePerm(t, 'dashboard', 'view');
+  if (!can(u, 'penghimpunan', 'view')) return { jumlah:0, perKantor:{} };
+  var rDari = '', rSampai = '';
+  if (filterHari && typeof filterHari === 'object') {
+    rDari = String(filterHari.dari || '').slice(0, 10);
+    rSampai = String(filterHari.sampai || '').slice(0, 10);
+  }
+  var rentang = !!(rDari && rSampai);
+  if (rentang && rDari > rSampai) { var tukar = rDari; rDari = rSampai; rSampai = tukar; }
+  var prefix = filterMonth && /^\d{4}-\d{2}$/.test(String(filterMonth)) ? String(filterMonth) : '';
+  var layanan = readAll(SHEETS.LAYANAN) || [];
+  var petaLayanan = {};
+  layanan.forEach(function(l) { if (l && l.id) petaLayanan[l.id] = l; });
+  var n = 0, perKantor = {};
+  function cocokTanggal(tanggal) {
+    var t = String(tanggal || '').slice(0, 10);
+    if (rentang) return _dalamRentang(t, rDari, rSampai);
+    return !prefix || t.slice(0, 7) === prefix;
+  }
+  function amanLihatKantor(nama) {
+    return nama === LAYANAN_DAERAH ? can(u, 'saldodaerah', 'view') : can(u, 'saldokll', 'view');
+  }
+  (readAll(SHEETS.PENGHIMPUNAN) || []).forEach(function(r) {
+    if (!r || !cocokTanggal(r.tanggal) || _isSetorTunaiHimpun(r)) return;
+    var status = String(r.statusBayar || 'Lunas').trim();
+    if (status !== 'Pending') return;
+    var layananNama = resolveLayananName(r, layanan, petaLayanan);
+    if (!amanLihatKantor(layananNama)) return;
+    n++;
+    if (layananNama !== LAYANAN_DAERAH && can(u, 'saldokll', 'view')) perKantor[layananNama] = (perKantor[layananNama] || 0) + 1;
+  });
+  return { jumlah:n, perKantor:perKantor };
+}
 /* Halaman publik: hanya angka ringkasan, tanpa identitas siapa pun.
    `bulan` boleh diisi 'YYYY-MM' untuk melihat satu periode, atau kosong
    / 'Semua' untuk akumulasi sejak awal pencatatan. */
@@ -10123,6 +10157,7 @@ REGISTRY['login']=login;
 REGISTRY['logout']=logout;
 REGISTRY['apiUpdateMyProfile']=apiUpdateMyProfile;
 REGISTRY['apiDashboard']=apiDashboard;
+REGISTRY['apiDashboardTindakLanjut']=apiDashboardTindakLanjut;
 REGISTRY['apiGetPublicLinkInfo']=apiGetPublicLinkInfo;
 REGISTRY['apiGeneratePublicLink']=apiGeneratePublicLink;
 REGISTRY['apiDisablePublicLink']=apiDisablePublicLink;

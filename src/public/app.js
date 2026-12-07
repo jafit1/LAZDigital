@@ -784,10 +784,12 @@ function viewDashboard(){
 
   Promise.all([
     gas('apiDashboard')(TOKEN, window.DASH_SELECTED_MONTH, window.DASH_SELECTED_PEKAN, dashArgHari()),
-    gas('apiGetRAPBData')(TOKEN, new Date().getFullYear()).catch(function(){ return null; })
+    gas('apiGetRAPBData')(TOKEN, new Date().getFullYear()).catch(function(){ return null; }),
+    canDo('penghimpunan','view') ? gas('apiDashboardTindakLanjut')(TOKEN, window.DASH_SELECTED_MONTH, dashArgHari()).catch(function(){ return null; }) : Promise.resolve(null)
   ]).then(function(res){
     var d = res[0];
     d.rapb = res[1];
+    d.tindakLanjut = res[2];
     CACHE.dash = d;
     renderDashboard(d);
   }).catch(handleErr);
@@ -1130,7 +1132,9 @@ function renderPenghimpunan(rows){
   rows.forEach(function(r){var e=himpunBaris(r);baris.push(e);HIMPUN_IDX[r.id]=e;});
   h+='</tbody></table></div></div>';el('content').innerHTML=h;
   rtPasangFilter('himpunTable');
+  if(window.DASH_TINDAK_CARI){var awalCari=el('himpunTable_search');if(awalCari){awalCari.value=window.DASH_TINDAK_CARI;window.DASH_TINDAK_CARI='';}}
   tabelBertahap('himpunTable', baris, 8);
+  if(awalCari)applyFilters('himpunTable');
   kwMuatStatus();
   if(canDo('penghimpunan','create'))formHimpun('','himpunFormHost');
 }
@@ -4792,6 +4796,7 @@ function renderDashboard(d){
     (rapbPct?kpiCardV2('rapb','Target RAPB '+((d.rapb&&d.rapb.year)||new Date().getFullYear()),rapbPct,SVG_ICONS.target,'#9333ea',''):'')+
     '</div>';
 
+  var tindak=window.DASH_EDIT?'':dashTindakLanjut(d);
   var hint=window.DASH_EDIT?'<div class="edit-hint"><b>Mode Atur Layout Aktif</b> — Tarik <b>tepi atau sudut</b> kartu untuk mengubah lebar dan tinggi ke segala arah — klik ganda pada pegangan untuk mengembalikan ukuran asal. Seret header kartu (<b>⋮⋮</b>) untuk menyusun posisi, dan <b>✕</b> untuk menyembunyikan.</div>':'';
 
   /* Berat grid Opsi 10 (keputusan pemilik, 25 Nov 2026): pasangan 62/38 yang
@@ -4837,7 +4842,7 @@ function renderDashboard(d){
   var hidden=lay.order.filter(function(id){return WIDGETS[id]&&lay.vis&&lay.vis[id]===false;});
   var hiddenBar=(window.DASH_EDIT&&hidden.length)?'<div class="edit-hint" style="background:rgba(100,116,139,.08);border-color:rgba(100,116,139,.2);color:var(--ink2)">Tersembunyi: '+hidden.map(function(id){return '<button class="cbtn" style="width:auto;padding:0 8px;margin:0 3px" onclick="dashShow(\''+id+'\')">+ '+WIDGETS[id].t+'</button>';}).join('')+'</div>':'';
 
-  el('content').innerHTML='<div class="dash-wrap view-anim'+(window.DASH_EDIT?' dash-edit':'')+'">'+hero+kpis+hint+hiddenBar+'<div class="dgrid" id="dgrid">'+cells+'</div></div>';
+  el('content').innerHTML='<div class="dash-wrap view-anim'+(window.DASH_EDIT?' dash-edit':'')+'">'+hero+kpis+tindak+hint+hiddenBar+'<div class="dgrid" id="dgrid">'+cells+'</div></div>';
   /* Opsi 10 di layar sempit: kartu non-inti terlipat jadi baris judul yang
      diketuk (pemilik, 25 Nov 2026) — sepuluh kartu penuh bersusun membuat
      halaman sangat panjang. Yang tetap terbuka: Tren Arus Dana, Pilar Program,
@@ -4873,6 +4878,20 @@ function renderDashboard(d){
   else { playAsymmetricalAnimation(); }
 }
 
+function dashTindakLanjut(d){
+  var data=d.tindakLanjut;
+  if(!data || !data.jumlah || !canDo('penghimpunan','view'))return '';
+  var kantor=Object.keys(data.perKantor||{}).sort(function(a,b){return (data.perKantor[b]||0)-(data.perKantor[a]||0);});
+  var periode=window.DASH_SELECTED_MONTH&&window.DASH_SELECTED_MONTH!=='Semua'?formatMonthYear(window.DASH_SELECTED_MONTH):'semua periode';
+  var links='<a class="dash-tindak-link" href="javascript:void(0)" role="link" tabindex="0" onclick="dashBukaPending()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();dashBukaPending()}"><span><b>'+Number(data.jumlah).toLocaleString('id-ID')+' transaksi belum lunas</b><small>Penghimpunan · '+esc(periode)+'</small></span><strong>'+Number(data.jumlah).toLocaleString('id-ID')+' item</strong><span aria-hidden="true">›</span></a>';
+  if(canDo('saldokll','view'))kantor.forEach(function(n){links+='<a class="dash-tindak-link" href="javascript:void(0)" role="link" tabindex="0" onclick="dashBukaKantor('+JSON.stringify(n).replace(/"/g,'&quot;')+')"><span><b>'+esc(n)+'</b><small>Setoran belum lunas</small></span><strong>'+Number(data.perKantor[n]).toLocaleString('id-ID')+' item</strong><span aria-hidden="true">›</span></a>';});
+  return '<section class="dash-tindak" aria-label="Pekerjaan yang perlu ditindaklanjuti"><div class="dash-tindak-kepala"><div><h3>Perlu ditindaklanjuti</h3><p>Setoran yang belum lunas pada periode terpilih</p></div><span>'+Number(data.jumlah).toLocaleString('id-ID')+' item</span></div><div class="dash-tindak-daftar">'+links+'</div></section>';
+}
+function dashBukaPending(){
+  window.DASH_TINDAK_CARI='Pending';go('penghimpunan');
+  setTimeout(function(){var q=el('himpunTable_search');if(q){q.value=window.DASH_TINDAK_CARI;applyFilters('himpunTable');q.focus();}},200);
+}
+function dashBukaKantor(nama){go('kll');setTimeout(function(){viewKll(nama);},200);}
 function playAsymmetricalAnimation() {
   var grid = el('dgrid');
   if (!grid) return;
