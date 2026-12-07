@@ -1595,6 +1595,165 @@ function apiDashboardTindakLanjut(t, filterMonth, filterHari){
 /* Halaman publik: hanya angka ringkasan, tanpa identitas siapa pun.
    `bulan` boleh diisi 'YYYY-MM' untuk melihat satu periode, atau kosong
    / 'Semua' untuk akumulasi sejak awal pencatatan. */
+/* ============================================================
+   REKAP MEMANJANG PENGHIMPUNAN (pemilik, 7 Desember 2026)
+   ------------------------------------------------------------
+   Satu tabel memanjang ke kanan: baris = jenis penerimaan, kolom =
+   bulan, dan tiap bulan punya kolom kecil jumlah jiwa (muzaki /
+   munfik / mudhohi) di samping nominal. Bisa disaring satu KLL/ULL
+   atau seluruh lembaga.
+   Hanya membaca; tidak mengubah satu angka pun. Permintaan yang
+   menyentuh nominal sengaja dipisah: A/B/D butuh penghimpunan.view,
+   C (ashnaf penyaluran) butuh pentasyarufan.view juga.
+   ============================================================ */
+var REKAP_KAT = ['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain'];
+var REKAP_ASHNAF = ['Fakir','Miskin','Muallaf','Riqob','Ghorim','Sabilillah','Ibnu Sabil'];
+
+function _rekapKategoriHimpun(r){
+  var j = String(r.jenisDana || '').toLowerCase();
+  var s = String(r.subJenis || '') + ' ' + String(r.pilar || '') + ' ' + String(r.program || '') + ' ' + String(r.keterangan || '');
+  var sl = s.toLowerCase();
+  if (/zakat/.test(j) || /^zakat/.test(String(r.subJenis || '').toLowerCase())) {
+    if (/fitrah/.test(sl)) return 'zakatFitrah';
+    if (/badan|lembaga|perusahaan|kantor|unit|instansi|yayasan/i.test(String(r.tipeDonatur || ''))) return 'zakatBadan';
+    return 'zakatPerorangan';
+  }
+  if (/fidyah/.test(j) || /fidyah/.test(sl)) return 'fidyah';
+  if (/qurban|kurban/.test(j + ' ' + sl)) return 'qurban';
+  if (/csr/.test(j) || /\bcsr\b/.test(sl)) return 'csr';
+  if (/terikat/.test(String(r.subJenis || '').toLowerCase())) return 'infakTerikat';
+  if (/umum/.test(String(r.subJenis || '').toLowerCase())) return 'infakUmum';
+  if (/infak|infaq|sedekah/.test(j)) return 'infakUmum';
+  if (/amil|wakaf/.test(j)) return '';             /* tidak punya baris di tabel pemilik */
+  return 'dsklLain';
+}
+function _rekapBadan(r){
+  return /badan|lembaga|perusahaan|kantor|unit|instansi|yayasan/i.test(String(r.tipeDonatur || ''));
+}
+function _rekapBulanIdx(tgl){
+  var m = parseInt(String(tgl || '').slice(5, 7), 10);
+  return (m >= 1 && m <= 12) ? m - 1 : -1;
+}
+function _rekapAshnafPendek(a){
+  var s = String(a || '').toLowerCase();
+  if (!s) return '';
+  if (/fakir/.test(s)) return 'Fakir';
+  if (/miskin/.test(s)) return 'Miskin';
+  if (/muallaf|mualaf/.test(s)) return 'Muallaf';
+  if (/riq[ao]b|budak/.test(s)) return 'Riqob';
+  if (/gh[ao]rim|berhutang|hutang/.test(s)) return 'Ghorim';
+  if (/sabil/.test(s)) return 'Sabilillah';
+  if (/ibnu\s*sabil|musafir/.test(s)) return 'Ibnu Sabil';
+  return '';                                       /* Amil dan lainnya tidak masuk daftar pemilik */
+}
+function _rekapProgramTerikat(r){
+  var p = String(r.program || '').trim();
+  if (!p) {
+    var pecah = (typeof jpPecahUraian === 'function')
+      ? jpPecahUraian(String(r.keterangan || ''), { jenisDana: 'Infak', subJenis: 'Infak Terikat' }) : null;
+    p = (pecah && pecah.program) || '';
+  }
+  if (!p) p = String(r.pilar || '').trim();
+  return p || 'Lainnya';
+}
+function _deret12(isi){ var a = []; for (var i = 0; i < 12; i++) a.push(isi ? isi(i) : 0); return a; }
+
+function apiRekapMemanjang(t, opsi){
+  var u = _requirePerm(t, 'penghimpunan', 'view');
+  opsi = opsi || {};
+  var tahun = String(opsi.tahun || new Date().getFullYear());
+  var kantor = String(opsi.kantor || '').trim();
+  var dari = Math.max(1, Math.min(12, parseInt(opsi.bulanDari, 10) || 1));
+  var sampai = Math.max(1, Math.min(12, parseInt(opsi.bulanSampai, 10) || 12));
+  if (dari > sampai) { var tukar = dari; dari = sampai; sampai = tukar; }
+  var bolehSalur = can(u, 'pentasyarufan', 'view');
+
+  var layanan = readAll(SHEETS.LAYANAN) || [];
+  var petaLayanan = {};
+  layanan.forEach(function(l){ if (l && l.id) petaLayanan[l.id] = l; });
+  function cocokKantor(r){
+    if (!kantor) return true;
+    return resolveLayananName(r, layanan, petaLayanan) === kantor;
+  }
+  function bulanDipakai(tgl){
+    if (String(tgl || '').slice(0, 4) !== tahun) return -1;
+    var m = _rekapBulanIdx(tgl);
+    return (m >= dari - 1 && m <= sampai - 1) ? m : -1;
+  }
+
+  var penerimaan = {}, namaKat = {};
+  REKAP_KAT.forEach(function(k){
+    penerimaan[k] = _deret12(function(){ return { n: 0, j: 0 }; });
+    namaKat[k] = _deret12(function(){ return {}; });
+  });
+  var setMuzaki = _deret12(function(){ return {}; }), setMuzakiBadan = _deret12(function(){ return {}; });
+  var setMunfik = _deret12(function(){ return {}; }), setMunfikBadan = _deret12(function(){ return {}; });
+  var setMudhohi = _deret12(function(){ return {}; }), setSemua = _deret12(function(){ return {}; });
+  var programTerikat = {};
+
+  (readAll(SHEETS.PENGHIMPUNAN) || []).forEach(function(r){
+    if (!r) return;
+    var m = bulanDipakai(r.tanggal);
+    if (m < 0 || !cocokKantor(r)) return;
+    var kat = _rekapKategoriHimpun(r);
+    if (!kat) return;
+    var jml = Number(r.jumlah) || 0;
+    var nama = _norm(String(r.namaDonatur || '').trim());
+    var badan = _rekapBadan(r);
+
+    penerimaan[kat][m].n += jml;
+    if (nama) {
+      namaKat[kat][m][nama] = 1;
+      var ke = (kat === 'qurban') ? setMudhohi : (/^zakat/.test(kat) ? setMuzaki : setMunfik);
+      ke[m][nama] = 1;
+      setSemua[m][nama] = 1;
+      if (badan) {
+        if (/^zakat/.test(kat)) setMuzakiBadan[m][nama] = 1;
+        else if (kat !== 'qurban') setMunfikBadan[m][nama] = 1;
+      }
+    }
+    if (kat === 'infakTerikat') {
+      var prog = _rekapProgramTerikat(r);
+      if (!programTerikat[prog]) programTerikat[prog] = _deret12();
+      programTerikat[prog][m] += jml;
+    }
+  });
+  REKAP_KAT.forEach(function(k){
+    for (var i = 0; i < 12; i++) penerimaan[k][i].j = Object.keys(namaKat[k][i]).length;
+  });
+  function hitung(setArr){ return _deret12(function(i){ return Object.keys(setArr[i]).length; }); }
+  function selisih(total, badan){ return _deret12(function(i){ return Math.max(0, total[i] - badan[i]); }); }
+  var muzaki = hitung(setMuzaki), muzakiBadan = hitung(setMuzakiBadan);
+  var munfik = hitung(setMunfik), munfikBadan = hitung(setMunfikBadan);
+  var mudhohi = hitung(setMudhohi);
+  var komponen = {
+    muzaki: muzaki, muzakiBadan: muzakiBadan, muzakiPerorangan: selisih(muzaki, muzakiBadan),
+    munfik: munfik, munfikBadan: munfikBadan, munfikPerorangan: selisih(munfik, munfikBadan),
+    mudhohi: mudhohi, mudhohiRinci: mudhohi,
+    total: hitung(setSemua)
+  };
+
+  var ashnaf = {}, ashnafBoleh = bolehSalur;
+  REKAP_ASHNAF.forEach(function(a){ ashnaf[a] = _deret12(); });
+  if (ashnafBoleh) {
+    (readAll(SHEETS.PENTASYARUFAN) || []).forEach(function(r){
+      if (!r) return;
+      var m = bulanDipakai(r.tanggal);
+      if (m < 0 || !cocokKantor(r)) return;
+      var a = _rekapAshnafPendek(r.ashnaf);
+      if (!a || !ashnaf[a]) return;
+      ashnaf[a][m] += Number(r.jumlah) || 0;
+    });
+  }
+
+  return {
+    tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
+    penerimaan: penerimaan, komponen: komponen,
+    ashnaf: ashnaf, ashnafBoleh: ashnafBoleh,
+    programTerikat: programTerikat
+  };
+}
+
 function apiPublicDashboard(t, bulan){
   if(getSetting('publicEnabled')!=='true') throw new Error('Dashboard publik dinonaktifkan.');
   if(t!==getSetting('publicToken')) throw new Error('Token tidak valid.');
@@ -10158,6 +10317,7 @@ REGISTRY['logout']=logout;
 REGISTRY['apiUpdateMyProfile']=apiUpdateMyProfile;
 REGISTRY['apiDashboard']=apiDashboard;
 REGISTRY['apiDashboardTindakLanjut']=apiDashboardTindakLanjut;
+REGISTRY['apiRekapMemanjang']=apiRekapMemanjang;
 REGISTRY['apiGetPublicLinkInfo']=apiGetPublicLinkInfo;
 REGISTRY['apiGeneratePublicLink']=apiGeneratePublicLink;
 REGISTRY['apiDisablePublicLink']=apiDisablePublicLink;
