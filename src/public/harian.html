@@ -721,6 +721,12 @@
     var PDF_KIRI = 36, PDF_KANAN = 36, PDF_BAWAH = 44;
     var PDF_LEBAR = PDF_W - PDF_KIRI - PDF_KANAN, PDF_BATAS = PDF_H - PDF_BAWAH;
     var PDF_FONT = 'Arial, Helvetica, sans-serif';
+    /* Satu warna aksen, dipakai sangat sedikit: garis tipis bawah kop dan
+       latar sangat tipis di kolom TOTAL. Cukup untuk menandai identitas dan
+       mengarahkan mata ke angka yang paling sering dibaca; tidak sampai jadi
+       hiasan. Sumbernya accent LAZDigital, bukan default biru. */
+    var PDF_AKSEN = '#ea6a1e', PDF_AKSEN_TIPIS = '#fff1e6';
+    var PDF_BARIS_H = 17, PDF_BARIS_GRS = '#ececec';
     var PDF_KOL_BULAN = [
       { l: 'NO', w: 22, a: 'r' }, { l: 'KANTOR', w: 236, a: 'l' },
       { l: 'ZAKAT', w: 92, a: 'r' }, { l: 'INFAK TERIKAT', w: 92, a: 'r' }, { l: 'INFAK UMUM', w: 92, a: 'r' },
@@ -739,18 +745,39 @@
     function pdfGrs(hal, x1, y1, x2, y2, warna, tebal){
       hal.ops.push({ j: 'g', x1: x1, y1: y1, x2: x2, y2: y2, w: warna || '#dcdcdc', s: tebal || 0.5 });
     }
+    /* Kotak isi (latar tipis). Didorong lebih dulu daripada teks di baris yang
+       sama supaya tergambar di belakangnya. */
+    function pdfKotak(hal, x, y, w, h, warna){
+      hal.ops.push({ j: 'k', x: x, y: y, w: w, h: h, c: warna });
+    }
+    /* Posisi kiri dan lebar kolom TOTAL, untuk latar tipis yang menuntun mata
+       ke angka yang paling sering dibaca. */
+    function pdfKolTotal(kol){
+      var x = PDF_KIRI, hit = null;
+      kol.forEach(function(c){ if (c.l === 'TOTAL') hit = { x: x, w: c.w }; x += c.w; });
+      return hit;
+    }
     function pdfKepalaTabel(hal, kol, y){
       var x = PDF_KIRI;
+      var tot = pdfKolTotal(kol);
+      /* Latar tipis di header TOTAL: menuntun mata ke angka paling sering dibaca.
+         Cukup terlihat di layar dan cetak, tidak berlebihan. */
+      if (tot) pdfKotak(hal, tot.x, y - 6, tot.w, 14, PDF_AKSEN_TIPIS);
       kol.forEach(function(c){
         pdfTxt(hal, c.l, c.a === 'l' ? x + 6 : x + c.w, y, 6.8, true, '#666', c.a === 'l' ? 'l' : 'r');
         x += c.w;
       });
-      pdfGrs(hal, PDF_KIRI, y + 4, PDF_KIRI + PDF_LEBAR, y + 4, '#999', 0.6);
+      /* Satu garis tipis warna, identitas yang terkendali. */
+      pdfGrs(hal, PDF_KIRI, y + 4, PDF_KIRI + PDF_LEBAR, y + 4, PDF_AKSEN, 0.6);
     }
     function pdfBarisTabel(hal, kol, y, nilai, tebal){
       var x = PDF_KIRI;
+      var tot = pdfKolTotal(kol);
+      /* Latar tipis di kolom TOTAL pada setiap baris data, konsisten dengan
+         header, supaya kolom itu tetap mudah diikuti mata di tabel panjang. */
+      if (tot) pdfKotak(hal, tot.x, y - 10, tot.w, PDF_BARIS_H, PDF_AKSEN_TIPIS);
       kol.forEach(function(c, i){
-        pdfTxt(hal, nilai[i], c.a === 'l' ? x + 6 : x + c.w, y, c.a === 'l' ? 8.2 : 8, tebal, '#1a1a1a',
+        pdfTxt(hal, nilai[i], c.a === 'l' ? x + 6 : x + c.w - 6, y, c.a === 'l' ? 8.2 : 8, tebal, '#1a1a1a',
           c.a === 'l' ? 'l' : 'r', c.a === 'l' ? c.w - 12 : 0);
         x += c.w;
       });
@@ -767,7 +794,7 @@
       if (kontak.length) pdfTxt(hal, kontak.join('  ·  '), PDF_KIRI, 69, 7.4, false, '#666', 'l', 430);
       pdfTxt(hal, judul.toUpperCase(), kanan, 40, 7.2, false, '#666', 'r');
       pdfTxt(hal, periode, kanan, 57, 15, true, '#111', 'r');
-      pdfGrs(hal, PDF_KIRI, 76, kanan, 76, '#1a1a1a', 1);
+      pdfGrs(hal, PDF_KIRI, 76, kanan, 76, PDF_AKSEN, 1.2);
       pdfTxt(hal, 'TOTAL PENERIMAAN', PDF_KIRI, 92, 7, false, '#666');
       pdfTxt(hal, 'Rp ' + pdfAngka(jml.total), PDF_KIRI, 108, 14, true);
       var rinci = 'Zakat ' + pdfAngka(jml.zakat) + '   ·   Infak terikat ' + pdfAngka(jml.infakTerikat) + '   ·   Infak umum ' + pdfAngka(jml.infakUmum);
@@ -796,17 +823,20 @@
           cur = pdfHalamanLanjut(daftar, ctx.s, ctx.periode, ctx.judul, kol);
           pertama = true;
         }
-        if (!pertama) pdfGrs(cur.hal, PDF_KIRI, cur.y - 10, PDF_KIRI + PDF_LEBAR, cur.y - 10, '#e3e3e3', 0.4);
+        if (!pertama) pdfGrs(cur.hal, PDF_KIRI, cur.y - 10, PDF_KIRI + PDF_LEBAR, cur.y - 10, PDF_BARIS_GRS, 0.4);
         pdfBarisTabel(cur.hal, kol, cur.y, item.nilai, item.tebal);
-        cur.y += 15.5; pertama = false;
+        cur.y += PDF_BARIS_H; pertama = false;
       });
       return cur;
     }
     function pdfJumlahBaris(daftar, cur, kol, nilai, ctx){
       if (cur.y > PDF_BATAS - 12) cur = pdfHalamanLanjut(daftar, ctx.s, ctx.periode, ctx.judul, kol);
+      /* Baris jumlah: latar abu sangat tipis sepanjang baris supaya terbaca
+         sebagai penutup tabel, bukan sekadar baris tebal yang mirip data. */
+      pdfKotak(cur.hal, PDF_KIRI, cur.y - 10, PDF_LEBAR, PDF_BARIS_H, '#f4f5f7');
       pdfGrs(cur.hal, PDF_KIRI, cur.y - 10, PDF_KIRI + PDF_LEBAR, cur.y - 10, '#1a1a1a', 0.9);
       pdfBarisTabel(cur.hal, kol, cur.y, nilai, true);
-      cur.y += 15.5;
+      cur.y += PDF_BARIS_H;
       return cur;
     }
     function pdfParagraf(daftar, cur, teks, ctx, ukuran){
@@ -904,6 +934,10 @@
         if (o.j === 'g') {
           g.strokeStyle = o.w; g.lineWidth = o.s;
           g.beginPath(); g.moveTo(o.x1, o.y1); g.lineTo(o.x2, o.y2); g.stroke();
+          return;
+        }
+        if (o.j === 'k') {
+          g.fillStyle = o.c; g.fillRect(o.x, o.y, o.w, o.h);
           return;
         }
         g.fillStyle = o.w;
