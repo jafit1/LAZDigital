@@ -1673,7 +1673,12 @@ function apiRekapMemanjang(t, opsi){
   layanan.forEach(function(l){ if (l && l.id) petaLayanan[l.id] = l; });
   function cocokKantor(r){
     if (!kantor) return true;
-    return resolveLayananName(r, layanan, petaLayanan) === kantor;
+    var namaK = resolveLayananName(r, layanan, petaLayanan);
+    /* Tiga mode selain nama kantor tunggal:
+       __daerah = hanya baris milik Daerah, __kl = semua KLL/ULL. */
+    if (kantor === '__daerah') return namaK === LAYANAN_DAERAH;
+    if (kantor === '__kl') return namaK !== LAYANAN_DAERAH;
+    return namaK === kantor;
   }
   function bulanDipakai(tgl){
     if (String(tgl || '').slice(0, 4) !== tahun) return -1;

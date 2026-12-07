@@ -16,11 +16,13 @@ cek('endpoint terdaftar di RPC',/REGISTRY\['apiRekapMemanjang'\]=apiRekapMemanja
 cek('sembilan baris penerimaan sesuai daftar pemilik',/var REKAP_KAT = \['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain'\]/.test(engineTeks));
 cek('jumlah jiwa memakai nama unik per bulan, bukan per transaksi',/namaKat\[kat\]\[m\]\[nama\] = 1/.test(engineTeks)&&/Object\.keys\(namaKat\[k\]\[i\]\)\.length/.test(engineTeks));
 cek('infak terikat dirinci per program dari keterangan jurnal',/function _rekapProgramTerikat\(r\)/.test(engineTeks)&&/jpPecahUraian\(String\(r\.keterangan/.test(engineTeks));
-cek('kantor disaring dengan resolusi layanan yang sama seperti laporan lain',/resolveLayananName\(r, layanan, petaLayanan\) === kantor/.test(engineTeks));
+cek('kantor disaring dengan resolusi layanan yang sama seperti laporan lain',/var namaK = resolveLayananName\(r, layanan, petaLayanan\)/.test(engineTeks));
 cek('tab Rekap Memanjang terpasang di menu Laporan',/\['memanjang','Rekap Memanjang'\]/.test(app)&&/else if\(LAP_TAB==='memanjang'\)renderMemanjangForm\(\)/.test(app));
 cek('layar memanggil endpoint dan menggambar empat tabel',/apiRekapMemanjang/.test(app)&&/function rmTabelA\(d\)/.test(app)&&/function rmTabelB\(d\)/.test(app)&&/function rmTabelC\(d\)/.test(app)&&/function rmTabelD\(d\)/.test(app));
 cek('PDF A4 melintang dibuat dari data yang sedang tampil',/function unduhRekapMemanjang\(\)/.test(app)&&/@page\{size:A4 landscape/.test(app));
 cek('gaya tabel memanjang memakai tema aplikasi',/\.rm-tabel \.rm-nama\{[^}]*position:sticky/.test(css)&&/\.rm-kartu\{[^}]*var\(--glass-card\)/.test(css));
+cek('tabel bisa digeser dan scrollbar horizontalnya terlihat',/\.rm-geser\{[^}]*scrollbar-width:thin !important/.test(css)&&/min-width:max-content/.test(css));
+cek('pilihan kantor: seluruh, daerah sendiri, semua KL, lalu per kantor',/__daerah/.test(engineTeks)&&/__kl/.test(engineTeks)&&/Seluruh penghimpunan/.test(app)&&/Daerah sendiri/.test(app)&&/Semua KL \(KLL\/ULL\)/.test(app));
 cek('uji tercatat di pelari utama',/test_rekap_memanjang\.js/.test(runner));
 
 /* ---------- Uji perilaku (data karangan, bukan data lembaga) ---------- */
@@ -73,6 +75,14 @@ async function rpc(fn,args){
 
   const rB=await rpc('apiRekapMemanjang',[SU,{tahun:2026,bulanDari:2,bulanSampai:2}]);
   cek('rentang bulan Feb saja: Januari kosong, Februari terisi',rB.penerimaan.zakatPerorangan[0].n===0&&rB.penerimaan.infakTerikat[1].n===160000,[rB.penerimaan.zakatPerorangan[0].n,rB.penerimaan.infakTerikat[1].n]);
+
+  const rD=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'__daerah'}]);
+  cek('mode Daerah sendiri: zakat Jan Rp150.000 + badan Rp200.000 + fitrah Rp30.000, infak terikat hanya Rp70.000',
+    rD.penerimaan.zakatPerorangan[0].n===150000&&rD.penerimaan.zakatBadan[0].n===200000&&rD.penerimaan.zakatFitrah[0].n===30000&&rD.penerimaan.infakTerikat[1].n===70000,
+    [rD.penerimaan.zakatPerorangan[0].n,rD.penerimaan.zakatBadan[0].n,rD.penerimaan.zakatFitrah[0].n,rD.penerimaan.infakTerikat[1].n]);
+  cek('mode Daerah sendiri: infak umum April hanya donatur daerah Rp15.000',rD.penerimaan.infakUmum[3].n===15000,rD.penerimaan.infakUmum[3]);
+  const rKL=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'__kl'}]);
+  cek('mode Semua KL: hanya baris KLL/ULL (terikat Feb Rp90.000, umum April Rp25.000)',rKL.penerimaan.infakTerikat[1].n===90000&&rKL.penerimaan.infakUmum[3].n===25000,[rKL.penerimaan.infakTerikat[1].n,rKL.penerimaan.infakUmum[3].n]);
 
   console.log('\ntest_rekap_memanjang.js  '+ok+'/'+(ok+gagal)+(gagal?' ADA YANG GAGAL':' SEMUA LULUS'));
   process.exit(gagal?1:0);

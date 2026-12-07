@@ -2137,7 +2137,9 @@ function renderMemanjangForm() {
   }
   var nowY = new Date().getFullYear(), yopt = '';
   for (var y = nowY + 1; y >= nowY - 4; y--) yopt += '<option ' + (y === RM_TAHUN ? 'selected' : '') + '>' + y + '</option>';
-  var kopt = '<option value="">Daerah (semua)</option>';
+  var kopt = '<option value=""' + (RM_KANTOR === '' ? ' selected' : '') + '>Seluruh penghimpunan</option>'
+    + '<option value="__daerah"' + (RM_KANTOR === '__daerah' ? ' selected' : '') + '>Daerah sendiri</option>'
+    + '<option value="__kl"' + (RM_KANTOR === '__kl' ? ' selected' : '') + '>Semua KL (KLL/ULL)</option>';
   (CACHE.layanan || []).forEach(function (l) {
     if (!l || String(l.aktif) === 'false') return;
     var val = (l.tipe === 'ULL' ? 'ULL ' : 'KLL ') + l.nama;
@@ -2259,7 +2261,7 @@ function rmRenderHasil() {
   var host = el('rmHasil');
   if (!host || !RM_DATA) return;
   var d = RM_DATA;
-  host.innerHTML = rmKartu('A. Penerimaan per Jenis', 'Rp · jumlah jiwa', rmTabelA(d))
+  host.innerHTML = rmKartu('A. Penerimaan per Jenis', 'Rp · jumlah jiwa · geser ke kanan →', rmTabelA(d))
     + rmKartu('B. Komponen Muzaki / Munfik / Mudhohi', 'jumlah jiwa unik per bulan', rmTabelB(d))
     + rmKartu('C. Jenis Dana (Ashnaf)', 'penyaluran per ashnaf per bulan', rmTabelC(d))
     + rmKartu('D. Infak Dengan Pembatasan — per Program', 'dibaca dari keterangan jurnal', rmTabelD(d));
@@ -2268,7 +2270,9 @@ function rmRenderHasil() {
 function unduhRekapMemanjang() {
   if (!RM_DATA) return toast('Tampilkan rekapitulasinya dulu, baru diunduh.', true);
   var d = RM_DATA;
-  var kantorTeks = d.kantor || 'Daerah (semua)';
+  var kantorTeks = d.kantor === '__daerah' ? 'Daerah'
+    : d.kantor === '__kl' ? 'Semua KL (KLL/ULL)'
+    : (d.kantor || 'Seluruh penghimpunan');
   var periode = BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
   var isi = '<div class="kop"><div><div class="lembaga">Lazismu Daerah Bantul</div>'
     + '<div class="sub">Rekap Memanjang Penghimpunan</div></div>'
