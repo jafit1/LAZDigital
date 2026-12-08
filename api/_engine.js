@@ -1656,6 +1656,16 @@ function _rekapProgramTerikat(r){
   if (!p) p = String(r.pilar || '').trim();
   return p || 'Lainnya';
 }
+/* Nama program sering ditulis beda-beda untuk hal yang sama: huruf besar/
+   kecil, tanda baca, atau akhiran s ("Step For Dream" vs "step for dreams").
+   Kunci penggabungannya dibuat seragam supaya tabel per program enak dibaca. */
+function _rekapKunciProgram(nama){
+  return String(nama || '').toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+    .split(' ').map(function(w){ return (w.length >= 4 && /s$/.test(w)) ? w.slice(0, -1) : w; })
+    .join(' ');
+}
 function _deret12(isi){ var a = []; for (var i = 0; i < 12; i++) a.push(isi ? isi(i) : 0); return a; }
 
 function apiRekapMemanjang(t, opsi){
@@ -1719,8 +1729,11 @@ function apiRekapMemanjang(t, opsi){
     }
     if (kat === 'infakTerikat') {
       var prog = _rekapProgramTerikat(r);
-      if (!programTerikat[prog]) programTerikat[prog] = _deret12();
-      programTerikat[prog][m] += jml;
+      var kunciProg = _rekapKunciProgram(prog) || 'lainnya';
+      if (!programTerikat[kunciProg]) programTerikat[kunciProg] = { ejaan: {}, deret: _deret12() };
+      var grupProg = programTerikat[kunciProg];
+      grupProg.ejaan[prog] = (grupProg.ejaan[prog] || 0) + 1;
+      grupProg.deret[m] += jml;
     }
   });
   REKAP_KAT.forEach(function(k){
@@ -1751,11 +1764,24 @@ function apiRekapMemanjang(t, opsi){
     });
   }
 
+  /* Satu program = satu baris. Label yang tampil diambil dari ejaan yang
+     paling sering muncul; kalau dua kelompok kebetulan berlabel sama,
+     kuncinya ditambahkan supaya tidak saling menimpa. */
+  var programTerikatKeluar = {};
+  Object.keys(programTerikat).forEach(function(k){
+    var g = programTerikat[k], label = '', maks = -1;
+    Object.keys(g.ejaan).forEach(function(e){
+      if (g.ejaan[e] > maks || (g.ejaan[e] === maks && e < label)) { maks = g.ejaan[e]; label = e; }
+    });
+    if (programTerikatKeluar[label]) label = label + ' (' + k + ')';
+    programTerikatKeluar[label] = g.deret;
+  });
+
   return {
     tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
     penerimaan: penerimaan, komponen: komponen,
     ashnaf: ashnaf, ashnafBoleh: ashnafBoleh,
-    programTerikat: programTerikat
+    programTerikat: programTerikatKeluar
   };
 }
 

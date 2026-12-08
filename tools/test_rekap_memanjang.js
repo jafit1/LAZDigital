@@ -16,6 +16,7 @@ cek('endpoint terdaftar di RPC',/REGISTRY\['apiRekapMemanjang'\]=apiRekapMemanja
 cek('sembilan baris penerimaan sesuai daftar pemilik',/var REKAP_KAT = \['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain'\]/.test(engineTeks));
 cek('jumlah jiwa memakai nama unik per bulan, bukan per transaksi',/namaKat\[kat\]\[m\]\[nama\] = 1/.test(engineTeks)&&/Object\.keys\(namaKat\[k\]\[i\]\)\.length/.test(engineTeks));
 cek('infak terikat dirinci per program dari keterangan jurnal',/function _rekapProgramTerikat\(r\)/.test(engineTeks)&&/jpPecahUraian\(String\(r\.keterangan/.test(engineTeks));
+cek('nama program disatukan: huruf, tanda baca, dan akhiran s',/function _rekapKunciProgram\(nama\)/.test(engineTeks)&&/w\.length >= 4 && \/s\$\/\.test\(w\)/.test(engineTeks));
 cek('kantor disaring dengan resolusi layanan yang sama seperti laporan lain',/var namaK = resolveLayananName\(r, layanan, petaLayanan\)/.test(engineTeks));
 cek('tab Rekap Memanjang terpasang di menu Laporan',/\['memanjang','Rekap Memanjang'\]/.test(app)&&/else if\(LAP_TAB==='memanjang'\)renderMemanjangForm\(\)/.test(app));
 cek('layar memanggil endpoint dan menggambar empat tabel',/apiRekapMemanjang/.test(app)&&/function rmTabelA\(d\)/.test(app)&&/function rmTabelB\(d\)/.test(app)&&/function rmTabelC\(d\)/.test(app)&&/function rmTabelD\(d\)/.test(app));
@@ -49,6 +50,8 @@ async function rpc(fn,args){
   await H({tanggal:'2026-02-01',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Pendidikan',program:'Step For Dream',keterangan:'Infak Terikat Step For Dream',jumlah:70000,metode:'Transfer Bank'});
   await H({tanggal:'2026-02-02',namaDonatur:'KLL Uji A',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Kesehatan',program:'Asy Syifa',keterangan:'Infak Terikat Asy Syifa',jumlah:90000,metode:'Transfer Bank'});
   await H({tanggal:'2026-02-03',namaDonatur:'Munfik X',jenisDana:'Infak',subJenis:'Infak Umum',jumlah:40000,metode:'Cash/Tunai'});
+  await H({tanggal:'2026-02-04',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Pendidikan',program:'step for dreams',keterangan:'Infak Terikat step for dreams',jumlah:30000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-02-05',namaDonatur:'Donatur Z',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Pendidikan',program:'Step for Dream',keterangan:'Infak Terikat Step for Dream',jumlah:20000,metode:'Transfer Bank'});
   await H({tanggal:'2026-03-01',namaDonatur:'Qurban Y',jenisDana:'Infak',subJenis:'Infak Umum',pilar:'Qurban',jumlah:120000,metode:'Transfer Bank'});
   await H({tanggal:'2026-04-01',namaDonatur:'KLL Uji A',jenisDana:'Infak',subJenis:'Infak Umum',jumlah:25000,metode:'Transfer Bank'});
   await H({tanggal:'2026-04-02',namaDonatur:'Donatur Daerah',jenisDana:'Infak',subJenis:'Infak Umum',jumlah:15000,metode:'Transfer Bank'});
@@ -59,14 +62,17 @@ async function rpc(fn,args){
   cek('zakat perorangan Januari: Rp150.000 dari 2 transaksi, 1 jiwa',r.penerimaan.zakatPerorangan[0].n===150000&&r.penerimaan.zakatPerorangan[0].j===1,r.penerimaan.zakatPerorangan[0]);
   cek('zakat badan Januari: Rp200.000, 1 jiwa',r.penerimaan.zakatBadan[0].n===200000&&r.penerimaan.zakatBadan[0].j===1,r.penerimaan.zakatBadan[0]);
   cek('zakat fitrah masuk barisnya sendiri',r.penerimaan.zakatFitrah[0].n===30000,r.penerimaan.zakatFitrah[0]);
-  cek('infak terikat Februari: Rp160.000 dari 2 jiwa',r.penerimaan.infakTerikat[1].n===160000&&r.penerimaan.infakTerikat[1].j===2,r.penerimaan.infakTerikat[1]);
+  cek('infak terikat Februari: Rp210.000 dari 3 jiwa',r.penerimaan.infakTerikat[1].n===210000&&r.penerimaan.infakTerikat[1].j===3,r.penerimaan.infakTerikat[1]);
   cek('qurban Maret dipisah ke DSKL - Qurban',r.penerimaan.qurban[2].n===120000&&r.penerimaan.infakUmum[2].n===0,r.penerimaan.qurban[2]);
   cek('komponen A. Muzaki Januari = 3 nama unik',r.komponen.muzaki[0]===3,r.komponen.muzaki[0]);
   cek('A.1 Muzaki Badan = 1, A.2 Perorangan = 2',r.komponen.muzakiBadan[0]===1&&r.komponen.muzakiPerorangan[0]===2,[r.komponen.muzakiBadan[0],r.komponen.muzakiPerorangan[0]]);
-  cek('B. Munfik Februari = 3 nama unik (terikat 2 + umum 1)',r.komponen.munfik[1]===3,r.komponen.munfik[1]);
+  cek('B. Munfik Februari = 4 nama unik (terikat 3 + umum 1)',r.komponen.munfik[1]===4,r.komponen.munfik[1]);
   cek('C. Mudhohi Maret = 1',r.komponen.mudhohi[2]===1,r.komponen.mudhohi[2]);
   cek('penyaluran Fakir Januari = Rp50.000 di tabel ashnaf',r.ashnaf.Fakir[0]===50000,r.ashnaf.Fakir[0]);
-  cek('program terikat dirinci per program',r.programTerikat['Step For Dream'][1]===70000&&r.programTerikat['Asy Syifa'][1]===90000,{a:r.programTerikat['Step For Dream'][1],b:r.programTerikat['Asy Syifa'][1]});
+  cek('program terikat dirinci per program, ejaan mirip disatukan',(function(){
+    var kunci=Object.keys(r.programTerikat).filter(function(k){return /^step for dream$/i.test(k);});
+    return kunci.length===1 && r.programTerikat[kunci[0]][1]===120000 && r.programTerikat['Asy Syifa'][1]===90000;
+  })(),r.programTerikat);
   cek('baris tahun lalu tidak ikut',r.penerimaan.zakatPerorangan[11].n===0,r.penerimaan.zakatPerorangan[11]);
 
   const rK=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'KLL Uji A'}]);
@@ -74,11 +80,11 @@ async function rpc(fn,args){
   cek('saringan kantor KLL Uji A: infak terikat Feb Rp90.000',rK.penerimaan.infakTerikat[1].n===90000,rK.penerimaan.infakTerikat[1]);
 
   const rB=await rpc('apiRekapMemanjang',[SU,{tahun:2026,bulanDari:2,bulanSampai:2}]);
-  cek('rentang bulan Feb saja: Januari kosong, Februari terisi',rB.penerimaan.zakatPerorangan[0].n===0&&rB.penerimaan.infakTerikat[1].n===160000,[rB.penerimaan.zakatPerorangan[0].n,rB.penerimaan.infakTerikat[1].n]);
+  cek('rentang bulan Feb saja: Januari kosong, Februari terisi',rB.penerimaan.zakatPerorangan[0].n===0&&rB.penerimaan.infakTerikat[1].n===210000,[rB.penerimaan.zakatPerorangan[0].n,rB.penerimaan.infakTerikat[1].n]);
 
   const rD=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'__daerah'}]);
-  cek('mode Daerah sendiri: zakat Jan Rp150.000 + badan Rp200.000 + fitrah Rp30.000, infak terikat hanya Rp70.000',
-    rD.penerimaan.zakatPerorangan[0].n===150000&&rD.penerimaan.zakatBadan[0].n===200000&&rD.penerimaan.zakatFitrah[0].n===30000&&rD.penerimaan.infakTerikat[1].n===70000,
+  cek('mode Daerah sendiri: zakat Jan Rp150.000 + badan Rp200.000 + fitrah Rp30.000, infak terikat hanya milik daerah',
+    rD.penerimaan.zakatPerorangan[0].n===150000&&rD.penerimaan.zakatBadan[0].n===200000&&rD.penerimaan.zakatFitrah[0].n===30000&&rD.penerimaan.infakTerikat[1].n===120000,
     [rD.penerimaan.zakatPerorangan[0].n,rD.penerimaan.zakatBadan[0].n,rD.penerimaan.zakatFitrah[0].n,rD.penerimaan.infakTerikat[1].n]);
   cek('mode Daerah sendiri: infak umum April hanya donatur daerah Rp15.000',rD.penerimaan.infakUmum[3].n===15000,rD.penerimaan.infakUmum[3]);
   const rKL=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'__kl'}]);
