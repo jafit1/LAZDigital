@@ -1656,9 +1656,56 @@ function _rekapProgramTerikat(r){
   if (!p) p = String(r.pilar || '').trim();
   return p || 'Lainnya';
 }
-/* Nama program sering ditulis beda-beda untuk hal yang sama: huruf besar/
-   kecil, tanda baca, atau akhiran s ("Step For Dream" vs "step for dreams").
-   Kunci penggabungannya dibuat seragam supaya tabel per program enak dibaca. */
+/* Nama baku program untuk Rekap Memanjang (pemilik, 7-8 Desember 2026).
+   Dicocokkan pada kunci yang sudah dinormalisasi (_rekapKunciProgram), jadi
+   huruf besar/kecil, tanda baca, dan akhiran s tidak berpengaruh.
+   Yang digabung hanya yang benar-benar satu peruntukan; program berbeda
+   (mis. Pengobatan Guru vs Peduli Guru) sengaja dibiarkan terpisah. */
+var REKAP_PROGRAM_ALIAS = {
+  'al quran': 'Mushaf Al Quran',
+  'al quran unit layanan': 'Mushaf Al Quran',
+  'alquran sumatera': 'Mushaf Al Quran',
+  'peduli guru': 'Peduli Guru',
+  'terikat peduli guru': 'Peduli Guru',
+  'trikat peduli guru': 'Peduli Guru',
+  'pendidikan (peduli guru)': 'Peduli Guru',
+  'dek hamzah': 'Kesehatan Dek Hamzah',
+  'kesehatan dek hamzah': 'Kesehatan Dek Hamzah',
+  'kesehatan deh hamzah': 'Kesehatan Dek Hamzah',
+  'pengobatan dek hamzah': 'Kesehatan Dek Hamzah',
+  'nusa tenggara timur': 'Gempa Nusa Tenggara Timur',
+  'gempa ntt': 'Gempa Nusa Tenggara Timur',
+  'bencana ntt': 'Gempa Nusa Tenggara Timur',
+  'kemanusiaan nusa tenggara timur': 'Gempa Nusa Tenggara Timur',
+  'ambulan': 'Ambulan',
+  'pengadaan ambulan': 'Ambulan',
+  'kesehatan (ambulan)': 'Ambulan',
+  'pengadaan mobil ambulan': 'Ambulan',
+  'mushola pdm': 'Rehab Mushola PDM Bantul',
+  'rehap mushola pdm bantul': 'Rehab Mushola PDM Bantul',
+  'kado ramadhan': 'Kado Ramadhan',
+  'kado rmadhan': 'Kado Ramadhan',
+  'kado ramdahan': 'Kado Ramadhan',
+  'kado ramadahan': 'Kado Ramadhan',
+  'air berih': 'Air Bersih',
+  'terika air bersih': 'Air Bersih',
+  'beasiswa mentarai': 'Beasiswa Mentari',
+  'gama surya': 'Gema Surya',
+  'sosia': 'Sosial',
+  'masjid ar fachrudin': 'Masjid Ar Fachrudin',
+  'pembangunan masjid ar fachrudin': 'Masjid Ar Fachrudin',
+  'sosial untuk pembagunan masjid ar fachrudin': 'Masjid Ar Fachrudin'
+};
+var REKAP_PROGRAM_POLA = [
+  [/asy\s+syifa/, 'Pembangunan Pondok Pesantren Asy Syifa']
+];
+function _rekapNamaProgramBaku(nama){
+  var s = String(nama || '').trim();
+  var k = _rekapKunciProgram(s);
+  if (REKAP_PROGRAM_ALIAS[k]) return REKAP_PROGRAM_ALIAS[k];
+  for (var i = 0; i < REKAP_PROGRAM_POLA.length; i++) if (REKAP_PROGRAM_POLA[i][0].test(k)) return REKAP_PROGRAM_POLA[i][1];
+  return s;
+}
 function _rekapKunciProgram(nama){
   return String(nama || '').toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -1728,7 +1775,7 @@ function apiRekapMemanjang(t, opsi){
       }
     }
     if (kat === 'infakTerikat') {
-      var prog = _rekapProgramTerikat(r);
+      var prog = _rekapNamaProgramBaku(_rekapProgramTerikat(r));
       var kunciProg = _rekapKunciProgram(prog) || 'lainnya';
       if (!programTerikat[kunciProg]) programTerikat[kunciProg] = { ejaan: {}, deret: _deret12() };
       var grupProg = programTerikat[kunciProg];

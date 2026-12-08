@@ -53,6 +53,14 @@ async function rpc(fn,args){
   await H({tanggal:'2026-02-04',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Pendidikan',program:'step for dreams',keterangan:'Infak Terikat step for dreams',jumlah:30000,metode:'Transfer Bank'});
   await H({tanggal:'2026-02-05',namaDonatur:'Donatur Z',jenisDana:'Infak',subJenis:'Infak Terikat',pilar:'Pendidikan',program:'Step for Dream',keterangan:'Infak Terikat Step for Dream',jumlah:20000,metode:'Transfer Bank'});
   await H({tanggal:'2026-03-01',namaDonatur:'Qurban Y',jenisDana:'Infak',subJenis:'Infak Umum',pilar:'Qurban',jumlah:120000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-10',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Ponpes Asy Syifa',jumlah:10000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-11',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Asy Syifa',jumlah:5000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-12',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Terikat Peduli Guru',jumlah:4000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-13',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'alquran sumatera',jumlah:3000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-14',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Al Quran Unit Layanan',jumlah:2000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-15',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Kado Rmadhan',jumlah:1000,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-16',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Pengadaan Mobil Ambulan',jumlah:800,metode:'Transfer Bank'});
+  await H({tanggal:'2026-04-17',namaDonatur:'Hamba Allah',jenisDana:'Infak',subJenis:'Infak Terikat',program:'Operasional Ambulanmu',jumlah:700,metode:'Transfer Bank'});
   await H({tanggal:'2026-04-01',namaDonatur:'KLL Uji A',jenisDana:'Infak',subJenis:'Infak Umum',jumlah:25000,metode:'Transfer Bank'});
   await H({tanggal:'2026-04-02',namaDonatur:'Donatur Daerah',jenisDana:'Infak',subJenis:'Infak Umum',jumlah:15000,metode:'Transfer Bank'});
   await H({tanggal:'2025-12-31',namaDonatur:'Tahun Lalu',jenisDana:'Zakat',subJenis:'Zakat Mal',jumlah:999000,metode:'Transfer Bank'});
@@ -71,8 +79,18 @@ async function rpc(fn,args){
   cek('penyaluran Fakir Januari = Rp50.000 di tabel ashnaf',r.ashnaf.Fakir[0]===50000,r.ashnaf.Fakir[0]);
   cek('program terikat dirinci per program, ejaan mirip disatukan',(function(){
     var kunci=Object.keys(r.programTerikat).filter(function(k){return /^step for dream$/i.test(k);});
-    return kunci.length===1 && r.programTerikat[kunci[0]][1]===120000 && r.programTerikat['Asy Syifa'][1]===90000;
+    return kunci.length===1 && r.programTerikat[kunci[0]][1]===120000;
   })(),r.programTerikat);
+  cek('nama program dibakukan: Asy Syifa, Peduli Guru, Mushaf Al Quran, Kado Ramadhan',
+    r.programTerikat['Pembangunan Pondok Pesantren Asy Syifa'][3]===15000&&
+    r.programTerikat['Peduli Guru'][3]===4000&&
+    r.programTerikat['Mushaf Al Quran'][3]===5000&&
+    r.programTerikat['Kado Ramadhan'][3]===1000&&
+    Object.keys(r.programTerikat).filter(function(k){return /asy syifa/i.test(k);}).length===1, r.programTerikat);
+  cek('ambulan digabung, operasional ambulan tetap sendiri',
+    r.programTerikat['Ambulan'][3]===800&&r.programTerikat['Operasional Ambulanmu'][3]===700,
+    {a:r.programTerikat['Ambulan']&&r.programTerikat['Ambulan'][3],b:r.programTerikat['Operasional Ambulanmu']&&r.programTerikat['Operasional Ambulanmu'][3]});
+  cek('kamus nama baku program dipakai mesin',/var REKAP_PROGRAM_ALIAS = \{/.test(engineTeks)&&/_rekapNamaProgramBaku\(_rekapProgramTerikat\(r\)\)/.test(engineTeks));
   cek('baris tahun lalu tidak ikut',r.penerimaan.zakatPerorangan[11].n===0,r.penerimaan.zakatPerorangan[11]);
 
   const rK=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'KLL Uji A'}]);
