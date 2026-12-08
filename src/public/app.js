@@ -2180,31 +2180,33 @@ function loadRekapMemanjang() {
     .catch(handleErr);
 }
 
-function rmKepala(namaKolom, dua) {
+function rmKepala(namaKolom, dua, dari, sampai) {
+  dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   var h = '<thead><tr><th class="rm-nama">' + namaKolom + '</th>';
-  for (var m = RM_DARI - 1; m < RM_SAMPAI; m++) h += '<th class="rm-bln" colspan="' + (dua ? 2 : 1) + '">' + RM_BLN[m] + '</th>';
+  for (var m = dari - 1; m < sampai; m++) h += '<th class="rm-bln" colspan="' + (dua ? 2 : 1) + '">' + RM_BLN[m] + '</th>';
   h += '</tr>';
   if (dua) {
     h += '<tr><th class="rm-nama"></th>';
-    for (var m2 = RM_DARI - 1; m2 < RM_SAMPAI; m2++) h += '<th class="rm-sub num">Rp</th><th class="rm-sub">jiwa</th>';
+    for (var m2 = dari - 1; m2 < sampai; m2++) h += '<th class="rm-sub num">Rp</th><th class="rm-sub">jiwa</th>';
     h += '</tr>';
   }
   return h + '</thead>';
 }
 
-function rmTabelA(d) {
-  var h = '<table class="rm-tabel">' + rmKepala('Komponen', true) + '<tbody>';
+function rmTabelA(d, dari, sampai) {
+  dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
+  var h = '<table class="rm-tabel">' + rmKepala('Komponen', true, dari, sampai) + '<tbody>';
   RM_BARIS.forEach(function (r) {
-    if (r.grup) { h += '<tr class="rm-grup"><td class="rm-nama">' + r.grup + '</td><td colspan="' + ((RM_SAMPAI - RM_DARI + 1) * 2) + '"></td></tr>'; return; }
+    if (r.grup) { h += '<tr class="rm-grup"><td class="rm-nama">' + r.grup + '</td><td colspan="' + ((sampai - dari + 1) * 2) + '"></td></tr>'; return; }
     h += '<tr><td class="rm-nama rm-anak">' + r.label + '</td>';
-    for (var m = RM_DARI - 1; m < RM_SAMPAI; m++) {
+    for (var m = dari - 1; m < sampai; m++) {
       var c = (d.penerimaan[r.k] || [])[m] || { n: 0, j: 0 };
       h += '<td class="num">' + rmUang(c.n) + '</td><td class="rm-jml">' + (c.j || '–') + '</td>';
     }
     h += '</tr>';
   });
   h += '<tr class="rm-total"><td class="rm-nama">TOTAL PENERIMAAN</td>';
-  for (var m3 = RM_DARI - 1; m3 < RM_SAMPAI; m3++) {
+  for (var m3 = dari - 1; m3 < sampai; m3++) {
     var tot = 0;
     RM_BARIS.forEach(function (r2) { if (!r2.k) return; var c2 = (d.penerimaan[r2.k] || [])[m3]; if (c2) tot += Number(c2.n) || 0; });
     h += '<td class="num">' + rmUang(tot) + '</td><td class="rm-jml"><b>' + (((d.komponen || {}).total || [])[m3] || '–') + '</b></td>';
@@ -2212,29 +2214,31 @@ function rmTabelA(d) {
   return h + '</tr></tbody></table>';
 }
 
-function rmTabelB(d) {
-  var h = '<table class="rm-tabel">' + rmKepala('Komponen', false) + '<tbody>';
+function rmTabelB(d, dari, sampai) {
+  dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
+  var h = '<table class="rm-tabel">' + rmKepala('Komponen', false, dari, sampai) + '<tbody>';
   RM_KOMPONEN.forEach(function (r) {
     h += '<tr class="' + (r.anak ? 'rm-anak1' : '') + '"><td class="rm-nama' + (r.anak ? ' rm-anak' : '') + '">' + r.label + '</td>';
-    for (var m = RM_DARI - 1; m < RM_SAMPAI; m++) h += '<td class="num">' + (((d.komponen || {})[r.k] || [])[m] || '–') + '</td>';
+    for (var m = dari - 1; m < sampai; m++) h += '<td class="num">' + (((d.komponen || {})[r.k] || [])[m] || '–') + '</td>';
     h += '</tr>';
   });
   h += '<tr class="rm-total"><td class="rm-nama">TOTAL</td>';
-  for (var m2 = RM_DARI - 1; m2 < RM_SAMPAI; m2++) h += '<td class="num">' + (((d.komponen || {}).total || [])[m2] || '–') + '</td>';
+  for (var m2 = dari - 1; m2 < sampai; m2++) h += '<td class="num">' + (((d.komponen || {}).total || [])[m2] || '–') + '</td>';
   return h + '</tr></tbody></table>';
 }
 
-function rmTabelC(d) {
+function rmTabelC(d, dari, sampai) {
+  dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   if (!d.ashnafBoleh) return '<div class="lap-empty">Perlu izin pentasyarufan untuk melihat tabel ini.</div>';
-  var h = '<table class="rm-tabel">' + rmKepala('Jenis Dana', false) + '<tbody>';
+  var h = '<table class="rm-tabel">' + rmKepala('Jenis Dana', false, dari, sampai) + '<tbody>';
   var daftar = ['Fakir', 'Miskin', 'Muallaf', 'Riqob', 'Ghorim', 'Sabilillah', 'Ibnu Sabil'];
   daftar.forEach(function (a) {
     h += '<tr class="rm-anak1"><td class="rm-nama rm-anak">' + a + '</td>';
-    for (var m = RM_DARI - 1; m < RM_SAMPAI; m++) h += '<td class="num">' + rmUang(((d.ashnaf || {})[a] || [])[m]) + '</td>';
+    for (var m = dari - 1; m < sampai; m++) h += '<td class="num">' + rmUang(((d.ashnaf || {})[a] || [])[m]) + '</td>';
     h += '</tr>';
   });
   h += '<tr class="rm-total"><td class="rm-nama">TOTAL</td>';
-  for (var m2 = RM_DARI - 1; m2 < RM_SAMPAI; m2++) {
+  for (var m2 = dari - 1; m2 < sampai; m2++) {
     var tot = 0;
     daftar.forEach(function (a2) { tot += Number(((d.ashnaf || {})[a2] || [])[m2]) || 0; });
     h += '<td class="num">' + rmUang(tot) + '</td>';
@@ -2242,14 +2246,15 @@ function rmTabelC(d) {
   return h + '</tr></tbody></table>';
 }
 
-function rmTabelD(d) {
+function rmTabelD(d, dari, sampai) {
+  dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   var prog = d.programTerikat || {};
   var nama = Object.keys(prog).sort(function (a, b) { return a.localeCompare(b); });
   if (!nama.length) return '<div class="lap-empty">Belum ada penerimaan infak dengan pembatasan pada periode ini.</div>';
-  var h = '<table class="rm-tabel">' + rmKepala('Program', false) + '<tbody>';
+  var h = '<table class="rm-tabel">' + rmKepala('Program', false, dari, sampai) + '<tbody>';
   nama.forEach(function (p) {
     h += '<tr class="rm-anak1"><td class="rm-nama rm-anak">' + esc(p) + '</td>';
-    for (var m = RM_DARI - 1; m < RM_SAMPAI; m++) h += '<td class="num">' + rmUang(prog[p][m]) + '</td>';
+    for (var m = dari - 1; m < sampai; m++) h += '<td class="num">' + rmUang(prog[p][m]) + '</td>';
     h += '</tr>';
   });
   return h + '</tbody></table>';
@@ -2279,6 +2284,26 @@ function unduhRekapMemanjang() {
   var periode = (d.bulanDari === d.bulanSampai)
     ? BULAN[d.bulanDari] + ' ' + d.tahun
     : BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
+  /* Enam bulan per halaman: 12 bulan sekaligus membuat huruf terlalu kecil
+     untuk dibaca di HP. Dengan 6 bulan, kolom tinggal separuh dan huruf bisa
+     hampir dua kali lebih besar. */
+  var perHal = 6, blok = '', pertama = true;
+  function potong(judul, ket, fn) {
+    for (var a = d.bulanDari; a <= d.bulanSampai; a += perHal) {
+      var z = Math.min(a + perHal - 1, d.bulanSampai);
+      var namaPeriode = (a === z) ? BULAN[a] : BULAN[a] + ' – ' + BULAN[z];
+      blok += '<div class="blok-hal">'
+        + (pertama ? '' : '<div class="jalan"><span>' + esc(kantorTeks) + '</span><span>' + namaPeriode + ' ' + d.tahun + '</span></div>')
+        + '<div class="sec-h">' + judul + '<span class="sec-n">' + namaPeriode + (ket ? ' · ' + ket : '') + '</span></div>'
+        + fn(d, a, z)
+        + '</div>';
+      pertama = false;
+    }
+  }
+  potong('A. Penerimaan per Jenis', 'rupiah · jumlah jiwa', rmTabelA);
+  potong('B. Komponen Muzaki / Munfik / Mudhohi', '', rmTabelB);
+  potong('C. Jenis Dana (Ashnaf)', '', rmTabelC);
+  potong('D. Infak Dengan Pembatasan — per Program', '', rmTabelD);
   var isi = '<header class="kop">'
     + '<div><div class="lembaga">Lazismu Daerah Bantul</div>'
     + '<div class="sub">Rekap Bulanan Penghimpunan</div></div>'
@@ -2288,50 +2313,51 @@ function unduhRekapMemanjang() {
     + (d.kantor ? '' : '<span class="ket">seluruh lembaga</span>') + '</div>'
     + '<div class="kanan"><span class="l">Periode</span><span class="p">' + periode + '</span></div>'
     + '</div>'
-    + '<div class="sec-h">A. Penerimaan per Jenis<span class="sec-n">rupiah · jumlah jiwa</span></div>' + rmTabelA(d)
-    + '<div class="sec-h">B. Komponen Muzaki / Munfik / Mudhohi</div>' + rmTabelB(d)
-    + '<div class="sec-h">C. Jenis Dana (Ashnaf)</div>' + rmTabelC(d)
-    + '<div class="sec-h">D. Infak Dengan Pembatasan — per Program</div>' + rmTabelD(d)
+    + blok
     + '<div class="kaki">Jumlah jiwa dihitung unik per nama donor per bulan. Sumber: buku besar Lazismu Daerah Bantul.</div>';
   var html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Bulanan ' + esc(kantorTeks) + ' ' + d.tahun + '</title><style>'
     + '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");'
     + '@page{size:A4 landscape;margin:10mm 9mm}'
     + '*{box-sizing:border-box}'
-    + 'body{font-family:"Inter","Segoe UI",Arial,sans-serif;font-size:7.6pt;line-height:1.35;color:#232329;margin:0;padding:0;'
+    + 'body{font-family:"Inter","Segoe UI",Arial,sans-serif;font-size:8.4pt;line-height:1.4;color:#232329;margin:0;padding:0;'
       + '-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '.kop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;'
       + 'border-bottom:1.2pt solid #232329;padding-bottom:5px}'
-    + '.lembaga{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:9pt;font-weight:800;'
+    + '.lembaga{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:9.5pt;font-weight:800;'
       + 'letter-spacing:1.2px;text-transform:uppercase}'
-    + '.sub{font-size:7.5pt;color:#7a8089}'
+    + '.sub{font-size:8pt;color:#7a8089}'
     + '.kop-kanan{white-space:nowrap}'
-    + '.lingkup{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:8px 0 6px}'
-    + '.lingkup .l{display:block;font-size:6.4pt;letter-spacing:1.1px;text-transform:uppercase;color:#9aa0a7;margin-bottom:1px}'
-    + '.lingkup .k{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:13.5pt;font-weight:800;letter-spacing:-.2px}'
-    + '.lingkup .ket{font-size:7.5pt;color:#9aa0a7;margin-left:6px}'
+    + '.lingkup{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:9px 0 8px}'
+    + '.lingkup .l{display:block;font-size:6.8pt;letter-spacing:1.1px;text-transform:uppercase;color:#9aa0a7;margin-bottom:1px}'
+    + '.lingkup .k{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:15pt;font-weight:800;letter-spacing:-.2px}'
+    + '.lingkup .ket{font-size:8pt;color:#9aa0a7;margin-left:6px}'
     + '.lingkup .kanan{text-align:right}'
-    + '.lingkup .p{font-size:9pt;font-weight:600;color:#3d4248}'
-    + '.sec-h{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:8.6pt;font-weight:700;'
-      + 'margin:12px 0 4px;break-after:avoid}'
-    + '.sec-n{font-family:"Inter",sans-serif;font-weight:400;font-size:6.8pt;color:#9aa0a7;margin-left:6px}'
-    + 'table.rm-tabel{border-collapse:collapse;width:100%;margin-bottom:2px;font-size:7.1pt}'
+    + '.lingkup .p{font-size:10pt;font-weight:600;color:#3d4248}'
+    + '.blok-hal + .blok-hal{break-before:page;page-break-before:always}'
+    + '.jalan{display:flex;justify-content:space-between;font-size:6.8pt;color:#9aa0a7;'
+      + 'text-transform:uppercase;letter-spacing:.9px;padding-bottom:3px;margin-bottom:8px;'
+      + 'border-bottom:.35pt solid #eceef1}'
+    + '.sec-h{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:9.6pt;font-weight:700;'
+      + 'margin:2px 0 5px;break-after:avoid}'
+    + '.sec-n{font-family:"Inter",sans-serif;font-weight:400;font-size:7.4pt;color:#9aa0a7;margin-left:7px}'
+    + 'table.rm-tabel{border-collapse:collapse;width:100%;margin-bottom:3px;font-size:8.7pt}'
     + 'table.rm-tabel thead{display:table-header-group}'
     + 'table.rm-tabel tr{break-inside:avoid}'
-    + 'table.rm-tabel th,table.rm-tabel td{padding:2.4px 4px;border:0;border-bottom:.35pt solid #eceef1;white-space:nowrap}'
-    + 'table.rm-tabel thead th{font-size:6.3pt;font-weight:600;color:#6b7178;letter-spacing:.3px;padding-top:0}'
+    + 'table.rm-tabel th,table.rm-tabel td{padding:3px 5px;border:0;border-bottom:.35pt solid #eceef1;white-space:nowrap}'
+    + 'table.rm-tabel thead th{font-size:7.2pt;font-weight:600;color:#6b7178;letter-spacing:.3px;padding-top:0}'
     + 'table.rm-tabel thead tr:first-child th{border-bottom:.6pt solid #c9ced5}'
-    + 'table.rm-tabel .rm-nama{text-align:left;min-width:38mm;color:#3d4248}'
+    + 'table.rm-tabel .rm-nama{text-align:left;min-width:42mm;color:#3d4248}'
     + 'table.rm-tabel .num{text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}'
     + 'table.rm-tabel .rm-bln{text-align:center;border-left:.35pt solid #eceef1;font-weight:700;'
       + 'color:#3d4248;text-transform:uppercase;letter-spacing:.5px}'
-    + 'table.rm-tabel .rm-sub{text-align:center;font-size:5.9pt;color:#9aa0a7;font-weight:400;text-transform:lowercase}'
-    + 'table.rm-tabel .rm-jml{text-align:right;color:#8a9099;font-size:6.3pt;border-right:.35pt solid #f2f3f5}'
-    + 'table.rm-tabel .rm-grup td{padding-top:7px;padding-bottom:2px;border-bottom:.35pt solid #d7dade;'
-      + 'font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:6.7pt;font-weight:700;'
+    + 'table.rm-tabel .rm-sub{text-align:center;font-size:6.6pt;color:#9aa0a7;font-weight:400;text-transform:lowercase}'
+    + 'table.rm-tabel .rm-jml{text-align:right;color:#8a9099;font-size:7pt;border-right:.35pt solid #f2f3f5}'
+    + 'table.rm-tabel .rm-grup td{padding-top:9px;padding-bottom:2px;border-bottom:.35pt solid #d7dade;'
+      + 'font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:7.3pt;font-weight:700;'
       + 'letter-spacing:1px;color:#5b6169;text-transform:uppercase}'
-    + 'table.rm-tabel .rm-anak{padding-left:9px}'
-    + 'table.rm-tabel .rm-total td{border-top:.7pt solid #232329;border-bottom:none;font-weight:700;padding-top:3.5px}'
-    + '.kaki{margin-top:10px;font-size:6.4pt;color:#9aa0a7}'
+    + 'table.rm-tabel .rm-anak{padding-left:10px}'
+    + 'table.rm-tabel .rm-total td{border-top:.7pt solid #232329;border-bottom:none;font-weight:700;padding-top:4px}'
+    + '.kaki{margin-top:10px;font-size:6.8pt;color:#9aa0a7}'
     + '@media print{.bar{display:none}}'
     + '.bar{text-align:center;margin:14px 0 24px}'
     + '.bar button{font:inherit;font-weight:700;font-size:10pt;background:#232329;color:#fff;border:none;'
