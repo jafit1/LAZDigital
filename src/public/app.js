@@ -2111,7 +2111,10 @@ var RM_BARIS = [
   { k: 'csr', label: 'CSR' },
   { k: 'fidyah', label: 'DSKL - Fidyah' },
   { k: 'qurban', label: 'DSKL - Qurban' },
-  { k: 'dsklLain', label: 'DSKL - Lainnya' }
+  { k: 'dsklLain', label: 'DSKL - Lainnya' },
+  { grup: 'LAINNYA' },
+  { k: 'amil', label: 'Penerimaan Amil' },
+  { k: 'wakaf', label: 'Penerimaan Wakaf' }
 ];
 var RM_KOMPONEN = [
   { k: 'muzaki', label: 'A. Muzaki', tebal: 1 },

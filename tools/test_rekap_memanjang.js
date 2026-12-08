@@ -13,7 +13,7 @@ function cek(n,c,i){if(c){ok++;console.log('  OK   |',n);}else{gagal++;console.l
 cek('endpoint memeriksa izin Penghimpunan dahulu',/function apiRekapMemanjang\(t, opsi\)\{\s*var u = _requirePerm\(t, 'penghimpunan', 'view'\)/.test(engineTeks));
 cek('tabel ashnaf hanya diisi bila berizin Pentasyarufan',/var bolehSalur = can\(u, 'pentasyarufan', 'view'\)/.test(engineTeks)&&/if \(ashnafBoleh\) \{/.test(engineTeks));
 cek('endpoint terdaftar di RPC',/REGISTRY\['apiRekapMemanjang'\]=apiRekapMemanjang/.test(engineTeks));
-cek('sembilan baris penerimaan sesuai daftar pemilik',/var REKAP_KAT = \['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain'\]/.test(engineTeks));
+cek('sebelas baris penerimaan: daftar pemilik + Amil & Wakaf',/var REKAP_KAT = \['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain','amil','wakaf'\]/.test(engineTeks));
 cek('jumlah jiwa memakai nama unik per bulan, bukan per transaksi',/namaKat\[kat\]\[m\]\[nama\] = 1/.test(engineTeks)&&/Object\.keys\(namaKat\[k\]\[i\]\)\.length/.test(engineTeks));
 cek('infak terikat dirinci per program dari keterangan jurnal',/function _rekapProgramTerikat\(r\)/.test(engineTeks)&&/jpPecahUraian\(String\(r\.keterangan/.test(engineTeks));
 cek('nama program disatukan: huruf, tanda baca, dan akhiran s',/function _rekapKunciProgram\(nama\)/.test(engineTeks)&&/w\.length >= 4 && \/s\$\/\.test\(w\)/.test(engineTeks));
@@ -43,6 +43,7 @@ async function rpc(fn,args){
   await rpc('apiSaveLayanan',[SU,{kode:'UJIA',nama:'Uji A',tipe:'KLL'}]);
 
   const H=async r=>rpc('apiSavePenghimpunan',[SU,r]);
+  await H({tanggal:'2026-01-09',namaDonatur:'Amil Masuk',jenisDana:'Amil',subJenis:'Amil',jumlah:12345,metode:'Transfer Bank'});
   await H({tanggal:'2026-01-05',namaDonatur:'Hamba Allah',jenisDana:'Zakat',subJenis:'Zakat Mal',jumlah:100000,metode:'Transfer Bank'});
   await H({tanggal:'2026-01-06',namaDonatur:'Hamba Allah',jenisDana:'Zakat',subJenis:'Zakat Mal',jumlah:50000,metode:'Transfer Bank'});
   await H({tanggal:'2026-01-07',namaDonatur:'PT Maju',jenisDana:'Zakat',subJenis:'Zakat Mal',tipeDonatur:'Lembaga/Perusahaan',jumlah:200000,metode:'Transfer Bank'});
@@ -92,6 +93,9 @@ async function rpc(fn,args){
     {a:r.programTerikat['Ambulan']&&r.programTerikat['Ambulan'][3],b:r.programTerikat['Operasional Ambulanmu']&&r.programTerikat['Operasional Ambulanmu'][3]});
   cek('kamus nama baku program dipakai mesin',/var REKAP_PROGRAM_ALIAS = \{/.test(engineTeks)&&/_rekapNamaProgramBaku\(_rekapProgramTerikat\(r\)\)/.test(engineTeks));
   cek('baris tahun lalu tidak ikut',r.penerimaan.zakatPerorangan[11].n===0,r.penerimaan.zakatPerorangan[11]);
+  cek('Amil punya baris sendiri dan tidak menambah jiwa donatur',r.penerimaan.amil[0].n===12345&&r.komponen.muzaki[0]===3,r.penerimaan.amil[0]);
+  cek('total seluruh bucket = Rp828.845 (tidak ada uang hilang)',(function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot===828845;})(),
+    (function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot;})());
 
   const rK=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'KLL Uji A'}]);
   cek('saringan kantor KLL Uji A: infak umu April hanya Rp25.000',rK.penerimaan.infakUmum[3].n===25000,rK.penerimaan.infakUmum[3]);

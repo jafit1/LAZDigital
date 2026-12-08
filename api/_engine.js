@@ -1606,7 +1606,7 @@ function apiDashboardTindakLanjut(t, filterMonth, filterHari){
    menyentuh nominal sengaja dipisah: A/B/D butuh penghimpunan.view,
    C (ashnaf penyaluran) butuh pentasyarufan.view juga.
    ============================================================ */
-var REKAP_KAT = ['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain'];
+var REKAP_KAT = ['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain','amil','wakaf'];
 var REKAP_ASHNAF = ['Fakir','Miskin','Muallaf','Riqob','Ghorim','Sabilillah','Ibnu Sabil'];
 
 function _rekapKategoriHimpun(r){
@@ -1624,7 +1624,10 @@ function _rekapKategoriHimpun(r){
   if (/terikat/.test(String(r.subJenis || '').toLowerCase())) return 'infakTerikat';
   if (/umum/.test(String(r.subJenis || '').toLowerCase())) return 'infakUmum';
   if (/infak|infaq|sedekah/.test(j)) return 'infakUmum';
-  if (/amil|wakaf/.test(j)) return '';             /* tidak punya baris di tabel pemilik */
+  /* Amil dan Wakaf punya baris sendiri: menjatuhkannya ke DSKL-Lainnya salah
+     arti, dan melewatinya membuat total rekap tidak sama dengan Dashboard. */
+  if (/amil/.test(j)) return 'amil';
+  if (/wakaf/.test(j)) return 'wakaf';
   return 'dsklLain';
 }
 function _rekapBadan(r){
@@ -1764,7 +1767,9 @@ function apiRekapMemanjang(t, opsi){
     var badan = _rekapBadan(r);
 
     penerimaan[kat][m].n += jml;
-    if (nama) {
+    /* Amil & Wakaf tetap masuk nominal (uangnya nyata) tetapi bukan "jiwa"
+       donatur, jadi tidak menambah hitungan muzaki/munfik/mudhohi. */
+    if (nama && kat !== 'amil' && kat !== 'wakaf') {
       namaKat[kat][m][nama] = 1;
       var ke = (kat === 'qurban') ? setMudhohi : (/^zakat/.test(kat) ? setMuzaki : setMunfik);
       ke[m][nama] = 1;
