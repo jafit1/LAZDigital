@@ -2161,7 +2161,7 @@ function renderMemanjangForm() {
     + '</div>';
   var acts = '<button class="btn btn-primary" onclick="loadRekapMemanjang()">Tampilkan</button>'
     + '<button class="btn" onclick="unduhRekapMemanjang()">' + SVG_ICONS.cetak + ' Unduh PDF</button>';
-  host.innerHTML = lapPanel('Rekap Memanjang Penghimpunan',
+  host.innerHTML = lapPanel('Rekap Bulanan Penghimpunan',
       'Nominal per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah muzaki / munfik / mudhohi. Bisa disaring satu KLL/ULL.',
       form, acts)
     + '<div id="rmHasil" class="lap-result"></div>';
@@ -2278,23 +2278,32 @@ function unduhRekapMemanjang() {
     : (d.kantor || 'Seluruh penghimpunan');
   var periode = BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
   var isi = '<div class="kop"><div><div class="lembaga">Lazismu Daerah Bantul</div>'
-    + '<div class="sub">Rekap Memanjang Penghimpunan</div></div>'
-    + '<div class="kop-kanan"><div class="judul">REKAP MEMANJANG</div>'
-    + '<div class="sub">' + esc(kantorTeks) + '</div><div class="sub">' + periode + '</div></div></div>'
+    + '<div class="sub">Rekap Bulanan Penghimpunan</div></div>'
+    + '<div class="kop-kanan"><div class="judul">REKAP BULANAN</div>'
+    + '<div class="sub">Periode ' + periode + '</div></div></div>'
+    + '<div class="lingkup"><span>Kantor</span><b>' + esc(kantorTeks) + '</b>'
+    + (d.kantor ? '' : ' <i>(seluruh lembaga)</i>') + '</div>'
     + '<div class="sec-h">A. Penerimaan per Jenis <span class="sec-n">Rp · jumlah jiwa</span></div>' + rmTabelA(d)
     + '<div class="sec-h">B. Komponen Muzaki / Munfik / Mudhohi</div>' + rmTabelB(d)
     + '<div class="sec-h">C. Jenis Dana (Ashnaf)</div>' + rmTabelC(d)
     + '<div class="sec-h">D. Infak Dengan Pembatasan — per Program</div>' + rmTabelD(d)
     + '<div class="kaki">Dicetak ' + new Date().toLocaleString('id-ID') + ' · jumlah jiwa dihitung unik per nama donor per bulan.</div>';
-  var html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Memanjang ' + esc(kantorTeks) + ' ' + d.tahun + '</title><style>'
+  var html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Bulanan ' + esc(kantorTeks) + ' ' + d.tahun + '</title><style>'
     + '@page{size:A4 landscape;margin:8mm}'
     + '*{box-sizing:border-box}body{font-family:"Segoe UI",Arial,sans-serif;font-size:8pt;color:#1b1f24;margin:0;padding:6mm}'
-    + '.kop{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5pt solid #1b1f24;padding-bottom:6px;margin-bottom:8px}'
+    + '.kop{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5pt solid #1b1f24;padding-bottom:5px;margin-bottom:6px}'
     + '.lembaga{font-size:12pt;font-weight:800}.sub{font-size:8pt;color:#5b6470}.kop-kanan{text-align:right}.judul{font-size:10pt;font-weight:800;letter-spacing:.8px}'
-    + '.sec-h{font-size:9pt;font-weight:800;margin:8px 0 3px;break-after:avoid}.sec-n{font-weight:500;font-size:7.5pt;color:#6b7480}'
+    + '.lingkup{margin:0 0 9px;padding:6px 10px;background:#f3f4f6;border-left:4pt solid #1b1f24;font-size:9.5pt}'
+    + '.lingkup span{text-transform:uppercase;letter-spacing:.6px;font-size:7.5pt;color:#5b6470;margin-right:6px}'
+    + '.lingkup b{font-weight:800;font-size:10.5pt}.lingkup i{color:#7a828c;font-size:8.5pt}'
+    + '.sec-h{font-size:9pt;font-weight:800;margin:10px 0 3px;padding-bottom:2px;border-bottom:.6pt solid #c9ced5;break-after:avoid}'
+    + '.sec-n{font-weight:500;font-size:7.5pt;color:#6b7480}'
     + 'table.rm-tabel{border-collapse:collapse;width:100%;margin-bottom:4px;font-size:7.3pt}'
+    + 'table.rm-tabel thead{display:table-header-group}'
+    + 'table.rm-tabel tr{break-inside:avoid}'
     + 'table.rm-tabel th,table.rm-tabel td{border-bottom:.4pt solid #e1e4e8;padding:2px 3px;white-space:nowrap}'
     + 'table.rm-tabel thead th{background:#f3f4f6;font-size:6.8pt;border-bottom:.8pt solid #1b1f24}'
+    + 'table.rm-tabel tbody tr:nth-child(even) td{background:#fafbfc}'
     + 'table.rm-tabel .rm-nama{text-align:left;min-width:34mm;font-weight:500}'
     + 'table.rm-tabel .num{text-align:right;font-variant-numeric:tabular-nums}'
     + 'table.rm-tabel .rm-bln{text-align:center;border-left:.4pt solid #d5d9de}'
@@ -2312,7 +2321,7 @@ function unduhRekapMemanjang() {
 }
 
 function renderLaporanShell(){
-  var tabs=[['himpun','Detail Penghimpunan'],['memanjang','Rekap Memanjang'],['salur','Detail Pentasyarufan'],
+  var tabs=[['himpun','Detail Penghimpunan'],['memanjang','Rekap Bulanan'],['salur','Detail Pentasyarufan'],
             ['harian','Cetak Harian'],['kwitansi','Cetak Kwitansi'],['a2','Formulir'],
             ['jurnal','Jurnal Penerimaan'],['closing','Closing Bulanan'],['broadcast','Broadcast WhatsApp']];
   var h='<div class="page-head"><div><h2>Laporan</h2><div class="desc">Rekap per kantor layanan, jurnal, dan broadcast</div></div></div>';

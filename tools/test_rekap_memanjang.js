@@ -18,9 +18,9 @@ cek('jumlah jiwa memakai nama unik per bulan, bukan per transaksi',/namaKat\[kat
 cek('infak terikat dirinci per program dari keterangan jurnal',/function _rekapProgramTerikat\(r\)/.test(engineTeks)&&/jpPecahUraian\(String\(r\.keterangan/.test(engineTeks));
 cek('nama program disatukan: huruf, tanda baca, dan akhiran s',/function _rekapKunciProgram\(nama\)/.test(engineTeks)&&/w\.length >= 4 && \/s\$\/\.test\(w\)/.test(engineTeks));
 cek('kantor disaring dengan resolusi layanan yang sama seperti laporan lain',/var namaK = resolveLayananName\(r, layanan, petaLayanan\)/.test(engineTeks));
-cek('tab Rekap Memanjang terpasang di menu Laporan',/\['memanjang','Rekap Memanjang'\]/.test(app)&&/else if\(LAP_TAB==='memanjang'\)renderMemanjangForm\(\)/.test(app));
+cek('tab Rekap Bulanan terpasang di menu Laporan',/\['memanjang','Rekap Bulanan'\]/.test(app)&&/else if\(LAP_TAB==='memanjang'\)renderMemanjangForm\(\)/.test(app));
 cek('layar memanggil endpoint dan menggambar empat tabel',/apiRekapMemanjang/.test(app)&&/function rmTabelA\(d\)/.test(app)&&/function rmTabelB\(d\)/.test(app)&&/function rmTabelC\(d\)/.test(app)&&/function rmTabelD\(d\)/.test(app));
-cek('PDF A4 melintang dibuat dari data yang sedang tampil',/function unduhRekapMemanjang\(\)/.test(app)&&/@page\{size:A4 landscape/.test(app));
+cek('PDF A4 melintang, lingkup kantor jelas di paling atas',/function unduhRekapMemanjang\(\)/.test(app)&&/@page\{size:A4 landscape/.test(app)&&/class="lingkup"><span>Kantor<\/span><b>/.test(app));
 cek('gaya tabel memanjang memakai tema aplikasi',/\.rm-tabel \.rm-nama\{[^}]*position:sticky/.test(css)&&/\.rm-kartu\{[^}]*var\(--glass-card\)/.test(css));
 cek('tabel bisa digeser dan scrollbar horizontalnya terlihat',/\.rm-geser\{[^}]*scrollbar-width:thin !important/.test(css)&&/min-width:max-content/.test(css));
 cek('pilihan kantor: seluruh, daerah sendiri, semua KL, lalu per kantor',/__daerah/.test(engineTeks)&&/__kl/.test(engineTeks)&&/Seluruh penghimpunan/.test(app)&&/Daerah sendiri/.test(app)&&/Semua KL \(KLL\/ULL\)/.test(app));
