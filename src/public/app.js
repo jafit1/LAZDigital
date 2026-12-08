@@ -2186,7 +2186,7 @@ function rmKepala(namaKolom, dua) {
   h += '</tr>';
   if (dua) {
     h += '<tr><th class="rm-nama"></th>';
-    for (var m2 = RM_DARI - 1; m2 < RM_SAMPAI; m2++) h += '<th class="rm-sub num">Nominal</th><th class="rm-sub">Jml</th>';
+    for (var m2 = RM_DARI - 1; m2 < RM_SAMPAI; m2++) h += '<th class="rm-sub num">Rp</th><th class="rm-sub">jiwa</th>';
     h += '</tr>';
   }
   return h + '</thead>';
@@ -2276,45 +2276,66 @@ function unduhRekapMemanjang() {
   var kantorTeks = d.kantor === '__daerah' ? 'Daerah'
     : d.kantor === '__kl' ? 'Semua KL (KLL/ULL)'
     : (d.kantor || 'Seluruh penghimpunan');
-  var periode = BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
-  var isi = '<div class="kop"><div><div class="lembaga">Lazismu Daerah Bantul</div>'
+  var periode = (d.bulanDari === d.bulanSampai)
+    ? BULAN[d.bulanDari] + ' ' + d.tahun
+    : BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
+  var isi = '<header class="kop">'
+    + '<div><div class="lembaga">Lazismu Daerah Bantul</div>'
     + '<div class="sub">Rekap Bulanan Penghimpunan</div></div>'
-    + '<div class="kop-kanan"><div class="judul">REKAP BULANAN</div>'
-    + '<div class="sub">Periode ' + periode + '</div></div></div>'
-    + '<div class="lingkup"><span>Kantor</span><b>' + esc(kantorTeks) + '</b>'
-    + (d.kantor ? '' : ' <i>(seluruh lembaga)</i>') + '</div>'
-    + '<div class="sec-h">A. Penerimaan per Jenis <span class="sec-n">Rp · jumlah jiwa</span></div>' + rmTabelA(d)
+    + '<div class="kop-kanan sub">Dicetak ' + new Date().toLocaleDateString('id-ID') + '</div></header>'
+    + '<div class="lingkup">'
+    + '<div><span class="l">Kantor</span><span class="k">' + esc(kantorTeks) + '</span>'
+    + (d.kantor ? '' : '<span class="ket">seluruh lembaga</span>') + '</div>'
+    + '<div class="kanan"><span class="l">Periode</span><span class="p">' + periode + '</span></div>'
+    + '</div>'
+    + '<div class="sec-h">A. Penerimaan per Jenis<span class="sec-n">rupiah · jumlah jiwa</span></div>' + rmTabelA(d)
     + '<div class="sec-h">B. Komponen Muzaki / Munfik / Mudhohi</div>' + rmTabelB(d)
     + '<div class="sec-h">C. Jenis Dana (Ashnaf)</div>' + rmTabelC(d)
     + '<div class="sec-h">D. Infak Dengan Pembatasan — per Program</div>' + rmTabelD(d)
-    + '<div class="kaki">Dicetak ' + new Date().toLocaleString('id-ID') + ' · jumlah jiwa dihitung unik per nama donor per bulan.</div>';
+    + '<div class="kaki">Jumlah jiwa dihitung unik per nama donor per bulan. Sumber: buku besar Lazismu Daerah Bantul.</div>';
   var html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Bulanan ' + esc(kantorTeks) + ' ' + d.tahun + '</title><style>'
-    + '@page{size:A4 landscape;margin:8mm}'
-    + '*{box-sizing:border-box}body{font-family:"Segoe UI",Arial,sans-serif;font-size:8pt;color:#1b1f24;margin:0;padding:6mm}'
-    + '.kop{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5pt solid #1b1f24;padding-bottom:5px;margin-bottom:6px}'
-    + '.lembaga{font-size:12pt;font-weight:800}.sub{font-size:8pt;color:#5b6470}.kop-kanan{text-align:right}.judul{font-size:10pt;font-weight:800;letter-spacing:.8px}'
-    + '.lingkup{margin:0 0 9px;padding:6px 10px;background:#f3f4f6;border-left:4pt solid #1b1f24;font-size:9.5pt}'
-    + '.lingkup span{text-transform:uppercase;letter-spacing:.6px;font-size:7.5pt;color:#5b6470;margin-right:6px}'
-    + '.lingkup b{font-weight:800;font-size:10.5pt}.lingkup i{color:#7a828c;font-size:8.5pt}'
-    + '.sec-h{font-size:9pt;font-weight:800;margin:10px 0 3px;padding-bottom:2px;border-bottom:.6pt solid #c9ced5;break-after:avoid}'
-    + '.sec-n{font-weight:500;font-size:7.5pt;color:#6b7480}'
-    + 'table.rm-tabel{border-collapse:collapse;width:100%;margin-bottom:4px;font-size:7.3pt}'
+    + '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");'
+    + '@page{size:A4 landscape;margin:10mm 9mm}'
+    + '*{box-sizing:border-box}'
+    + 'body{font-family:"Inter","Segoe UI",Arial,sans-serif;font-size:7.6pt;line-height:1.35;color:#232329;margin:0;padding:0;'
+      + '-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.kop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;'
+      + 'border-bottom:1.2pt solid #232329;padding-bottom:5px}'
+    + '.lembaga{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:9pt;font-weight:800;'
+      + 'letter-spacing:1.2px;text-transform:uppercase}'
+    + '.sub{font-size:7.5pt;color:#7a8089}'
+    + '.kop-kanan{white-space:nowrap}'
+    + '.lingkup{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:8px 0 6px}'
+    + '.lingkup .l{display:block;font-size:6.4pt;letter-spacing:1.1px;text-transform:uppercase;color:#9aa0a7;margin-bottom:1px}'
+    + '.lingkup .k{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:13.5pt;font-weight:800;letter-spacing:-.2px}'
+    + '.lingkup .ket{font-size:7.5pt;color:#9aa0a7;margin-left:6px}'
+    + '.lingkup .kanan{text-align:right}'
+    + '.lingkup .p{font-size:9pt;font-weight:600;color:#3d4248}'
+    + '.sec-h{font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:8.6pt;font-weight:700;'
+      + 'margin:12px 0 4px;break-after:avoid}'
+    + '.sec-n{font-family:"Inter",sans-serif;font-weight:400;font-size:6.8pt;color:#9aa0a7;margin-left:6px}'
+    + 'table.rm-tabel{border-collapse:collapse;width:100%;margin-bottom:2px;font-size:7.1pt}'
     + 'table.rm-tabel thead{display:table-header-group}'
     + 'table.rm-tabel tr{break-inside:avoid}'
-    + 'table.rm-tabel th,table.rm-tabel td{border-bottom:.4pt solid #e1e4e8;padding:2px 3px;white-space:nowrap}'
-    + 'table.rm-tabel thead th{background:#f3f4f6;font-size:6.8pt;border-bottom:.8pt solid #1b1f24}'
-    + 'table.rm-tabel tbody tr:nth-child(even) td{background:#fafbfc}'
-    + 'table.rm-tabel .rm-nama{text-align:left;min-width:34mm;font-weight:500}'
-    + 'table.rm-tabel .num{text-align:right;font-variant-numeric:tabular-nums}'
-    + 'table.rm-tabel .rm-bln{text-align:center;border-left:.4pt solid #d5d9de}'
-    + 'table.rm-tabel .rm-sub{text-align:center;font-size:6.4pt;color:#6b7480}'
-    + 'table.rm-tabel .rm-jml{text-align:right;color:#555;font-size:6.8pt;border-right:.4pt solid #e1e4e8}'
-    + 'table.rm-tabel .rm-grup td{background:#eceef2;font-weight:700}'
-    + 'table.rm-tabel .rm-anak{padding-left:10px}'
-    + 'table.rm-tabel .rm-total td{font-weight:800;border-top:.8pt solid #1b1f24;background:#f7f8fa}'
-    + '.kaki{margin-top:8px;font-size:6.8pt;color:#7a828c}'
+    + 'table.rm-tabel th,table.rm-tabel td{padding:2.4px 4px;border:0;border-bottom:.35pt solid #eceef1;white-space:nowrap}'
+    + 'table.rm-tabel thead th{font-size:6.3pt;font-weight:600;color:#6b7178;letter-spacing:.3px;padding-top:0}'
+    + 'table.rm-tabel thead tr:first-child th{border-bottom:.6pt solid #c9ced5}'
+    + 'table.rm-tabel .rm-nama{text-align:left;min-width:38mm;color:#3d4248}'
+    + 'table.rm-tabel .num{text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}'
+    + 'table.rm-tabel .rm-bln{text-align:center;border-left:.35pt solid #eceef1;font-weight:700;'
+      + 'color:#3d4248;text-transform:uppercase;letter-spacing:.5px}'
+    + 'table.rm-tabel .rm-sub{text-align:center;font-size:5.9pt;color:#9aa0a7;font-weight:400;text-transform:lowercase}'
+    + 'table.rm-tabel .rm-jml{text-align:right;color:#8a9099;font-size:6.3pt;border-right:.35pt solid #f2f3f5}'
+    + 'table.rm-tabel .rm-grup td{padding-top:7px;padding-bottom:2px;border-bottom:.35pt solid #d7dade;'
+      + 'font-family:"Plus Jakarta Sans","Inter",sans-serif;font-size:6.7pt;font-weight:700;'
+      + 'letter-spacing:1px;color:#5b6169;text-transform:uppercase}'
+    + 'table.rm-tabel .rm-anak{padding-left:9px}'
+    + 'table.rm-tabel .rm-total td{border-top:.7pt solid #232329;border-bottom:none;font-weight:700;padding-top:3.5px}'
+    + '.kaki{margin-top:10px;font-size:6.4pt;color:#9aa0a7}'
     + '@media print{.bar{display:none}}'
-    + '.bar{text-align:center;margin:14px 0 24px}.bar button{font:inherit;font-weight:700;font-size:10pt;background:#1b1f24;color:#fff;border:none;padding:9px 22px;border-radius:999px;cursor:pointer}'
+    + '.bar{text-align:center;margin:14px 0 24px}'
+    + '.bar button{font:inherit;font-weight:700;font-size:10pt;background:#232329;color:#fff;border:none;'
+      + 'padding:9px 22px;border-radius:8px;cursor:pointer}'
     + '</style></head><body>' + isi
     + '<div class="bar"><button onclick="window.print()">Cetak / Simpan PDF</button></div></body></html>';
   printDoc(html);
