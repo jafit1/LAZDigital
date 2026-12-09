@@ -2188,49 +2188,98 @@ function renderLapRekap(mode){
    (A4 melintang). Semua angkanya dari apiRekapMemanjang; layar ini
    tidak menghitung uang sendiri.
    ================================================================ */
+/* Dua mode, satu skema. RM_MODE cuma memilih tabel yang dibaca server dan
+   istilah yang dipakai layar; bentuk tabel, PDF, dan grafiknya sama persis
+   supaya tidak ada dua jalur gambar yang harus dirawat terpisah. */
+var RM_MODE = 'himpun';
 var RM_DATA = null, RM_TAHUN = 0, RM_KANTOR = '', RM_DARI = 1, RM_SAMPAI = 12;
 var RM_BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 var RM_BARIS = [
   { grup: 'ZAKAT' },
-  { k: 'zakatPerorangan', label: 'Penerimaan Zakat Perorangan' },
-  { k: 'zakatBadan', label: 'Penerimaan Zakat Perusahaan/Lembaga' },
-  { k: 'zakatFitrah', label: 'Penerimaan Zakat Fitrah' },
+  { k: 'zakatPerorangan', inti: 'Zakat Perorangan' },
+  { k: 'zakatBadan', inti: 'Zakat Perusahaan/Lembaga' },
+  { k: 'zakatFitrah', inti: 'Zakat Fitrah' },
   { grup: 'INFAK' },
-  { k: 'infakTerikat', label: 'Infak Dengan Pembatasan' },
-  { k: 'infakUmum', label: 'Infak Tanpa Pembatasan' },
-  { k: 'csr', label: 'CSR' },
-  { k: 'fidyah', label: 'DSKL - Fidyah' },
-  { k: 'qurban', label: 'DSKL - Qurban' },
-  { k: 'dsklLain', label: 'DSKL - Lainnya' },
+  { k: 'infakTerikat', inti: 'Infak Dengan Pembatasan' },
+  { k: 'infakUmum', inti: 'Infak Tanpa Pembatasan' },
+  { k: 'csr', inti: 'CSR' },
+  { k: 'fidyah', inti: 'DSKL - Fidyah' },
+  { k: 'qurban', inti: 'DSKL - Qurban' },
+  { k: 'dsklLain', inti: 'DSKL - Lainnya' },
   { grup: 'LAINNYA' },
-  { k: 'amil', label: 'Penerimaan Amil' },
-  { k: 'wakaf', label: 'Penerimaan Wakaf' }
+  { k: 'amil', inti: 'Amil' },
+  { k: 'wakaf', inti: 'Wakaf' }
 ];
 var RM_KOMPONEN = [
-  { k: 'muzaki', label: 'A. Muzaki', tebal: 1 },
-  { k: 'muzakiBadan', label: 'A.1. Muzaki Badan', anak: 1 },
-  { k: 'muzakiPerorangan', label: 'A.2. Muzaki Perorangan', anak: 1 },
-  { k: 'munfik', label: 'B. Munfik', tebal: 1 },
-  { k: 'munfikBadan', label: 'B.1. Munfik Badan', anak: 1 },
-  { k: 'munfikPerorangan', label: 'B.2. Munfik Perorangan', anak: 1 },
-  { k: 'mudhohi', label: 'C. Mudhohi / Shohibul', tebal: 1 },
-  { k: 'mudhohiRinci', label: 'C.1. Mudhohi', anak: 1 }
+  { k: 'muzaki', label: 'A. Muzaki', salur: 'A. Penerima Zakat', tebal: 1 },
+  { k: 'muzakiBadan', label: 'A.1. Muzaki Badan', salur: 'A.1. Badan / Lembaga', anak: 1 },
+  { k: 'muzakiPerorangan', label: 'A.2. Muzaki Perorangan', salur: 'A.2. Perorangan', anak: 1 },
+  { k: 'munfik', label: 'B. Munfik', salur: 'B. Penerima Infak', tebal: 1 },
+  { k: 'munfikBadan', label: 'B.1. Munfik Badan', salur: 'B.1. Badan / Lembaga', anak: 1 },
+  { k: 'munfikPerorangan', label: 'B.2. Munfik Perorangan', salur: 'B.2. Perorangan', anak: 1 },
+  { k: 'mudhohi', label: 'C. Mudhohi / Shohibul', salur: 'C. Penerima Qurban', tebal: 1 },
+  { k: 'mudhohiRinci', label: 'C.1. Mudhohi', salur: 'C.1. Penerima Qurban', anak: 1 }
 ];
 
+function rmSalur() { return RM_MODE === 'salur'; }
+/* Baris A memakai awalan yang berbeda. "Penyaluran Amil" terdengar seperti
+   membelanjakan uang amil, padahal yang dimaksud hak amil yang disalurkan,
+   jadi baris itu dibiarkan bernama "Hak Amil" di mode pentasyarufan. */
+function rmLabelBaris(r) {
+  if (rmSalur()) return r.k === 'amil' ? 'Penyaluran Hak Amil' : 'Penyaluran ' + r.inti;
+  return 'Penerimaan ' + r.inti;
+}
+function rmLabelKomponen(r) { return (rmSalur() && r.salur) ? r.salur : r.label; }
+function rmJudul() { return rmSalur() ? 'Rekap Bulanan Pentasyarufan' : 'Rekap Bulanan Penghimpunan'; }
+function rmTotalTeks() { return rmSalur() ? 'TOTAL PENYALURAN' : 'TOTAL PENERIMAAN'; }
+function rmSeluruhTeks() { return rmSalur() ? 'Seluruh penyaluran' : 'Seluruh penghimpunan'; }
+
 function rmUang(n) { return n ? Number(n).toLocaleString('id-ID') : '–'; }
+
+function rmSetMode(m) {
+  m = (m === 'salur') ? 'salur' : 'himpun';
+  if (m === 'salur' && !canDo('pentasyarufan', 'view')) return;
+  if (m === 'himpun' && !canDo('penghimpunan', 'view')) return;
+  if (m === RM_MODE) return;
+  RM_MODE = m;
+  /* Data lama tidak boleh nyangkut: kalau dibiarkan, tabel Pentasyarufan
+     sempat menampilkan angka Penghimpunan sebelum jawaban server datang.
+     Kalau tabelnya sedang tampil, mode baru langsung dimuatkan supaya
+     pengguna tidak perlu menekan Tampilkan lagi. */
+  var adaData = !!RM_DATA;
+  RM_DATA = null; RM_KANTOR = '';
+  renderMemanjangForm();
+  if (adaData) loadRekapMemanjang();
+}
+
+function rmSubmenu() {
+  var b = '';
+  function tombol(m, teks) {
+    return '<button class="rm-subtab' + (RM_MODE === m ? ' on' : '') + '" onclick="rmSetMode(\'' + m + '\')">' + teks + '</button>';
+  }
+  /* Tab yang tidak boleh dibuka tidak ditampilkan sama sekali. Akun yang
+     hanya punya izin pentasyarufan tetap bisa memakai halaman ini tanpa
+     melihat pintu yang akan menolaknya. */
+  if (canDo('penghimpunan', 'view')) b += tombol('himpun', 'Rekap Bulanan Penghimpunan');
+  if (canDo('pentasyarufan', 'view')) b += tombol('salur', 'Rekap Bulanan Pentasyarufan');
+  return '<div class="rm-subtabs">' + b + '</div>';
+}
 
 function renderMemanjangForm() {
   var host = el('lapBody');
   if (!host) return;
+  /* Akun yang cuma punya satu izin langsung dibawa ke mode yang bisa dibuka. */
+  if (RM_MODE === 'himpun' && !canDo('penghimpunan', 'view') && canDo('pentasyarufan', 'view')) RM_MODE = 'salur';
+  if (RM_MODE === 'salur' && !canDo('pentasyarufan', 'view') && canDo('penghimpunan', 'view')) RM_MODE = 'himpun';
   if (!RM_TAHUN) RM_TAHUN = new Date().getFullYear();
   if (!CACHE.layanan) {
-    host.innerHTML = '<div class="lap-empty">Memuat daftar kantor…</div>';
+    host.innerHTML = rmSubmenu() + '<div class="lap-empty">Memuat daftar kantor…</div>';
     gas('apiListLayanan')(TOKEN).then(function (l) { CACHE.layanan = l || []; renderMemanjangForm(); }).catch(handleErr);
     return;
   }
   var nowY = new Date().getFullYear(), yopt = '';
   for (var y = nowY + 1; y >= nowY - 4; y--) yopt += '<option ' + (y === RM_TAHUN ? 'selected' : '') + '>' + y + '</option>';
-  var kopt = '<option value=""' + (RM_KANTOR === '' ? ' selected' : '') + '>Seluruh penghimpunan</option>'
+  var kopt = '<option value=""' + (RM_KANTOR === '' ? ' selected' : '') + '>' + rmSeluruhTeks() + '</option>'
     + '<option value="__daerah"' + (RM_KANTOR === '__daerah' ? ' selected' : '') + '>Daerah sendiri</option>'
     + '<option value="__kl"' + (RM_KANTOR === '__kl' ? ' selected' : '') + '>Semua KL (KLL/ULL)</option>';
   (CACHE.layanan || []).forEach(function (l) {
@@ -2251,9 +2300,10 @@ function renderMemanjangForm() {
     + '</div>';
   var acts = '<button class="btn btn-primary" onclick="loadRekapMemanjang()">Tampilkan</button>'
     + '<button class="btn" onclick="unduhRekapMemanjang()">' + SVG_ICONS.cetak + ' Unduh PDF</button>';
-  host.innerHTML = lapPanel('Rekap Bulanan Penghimpunan',
-      'Nominal per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah muzaki / munfik / mudhohi. Bisa disaring satu KLL/ULL.',
-      form, acts)
+  var desc = rmSalur()
+    ? 'Nominal penyaluran per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah penerima. Sumbernya buku Pentasyarufan, kantor dibaca dari nama penerima atau program.'
+    : 'Nominal per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah muzaki / munfik / mudhohi. Bisa disaring satu KLL/ULL.';
+  host.innerHTML = rmSubmenu() + lapPanel(rmJudul(), desc, form, acts)
     + '<div id="rmHasil" class="lap-result"></div>';
   if (RM_DATA) rmRenderHasil();
 }
@@ -2265,7 +2315,7 @@ function loadRekapMemanjang() {
   if (el('rm_sampai')) RM_SAMPAI = Number(el('rm_sampai').value);
   var host = el('rmHasil');
   if (host) host.innerHTML = '<div class="lap-empty">Memuat rekapitulasi…</div>';
-  gas('apiRekapMemanjang')(TOKEN, { tahun: RM_TAHUN, kantor: RM_KANTOR, bulanDari: RM_DARI, bulanSampai: RM_SAMPAI })
+  gas('apiRekapMemanjang')(TOKEN, { tahun: RM_TAHUN, kantor: RM_KANTOR, bulanDari: RM_DARI, bulanSampai: RM_SAMPAI, mode: RM_MODE })
     .then(function (d) { RM_DATA = d; rmRenderHasil(); })
     .catch(handleErr);
 }
@@ -2288,14 +2338,14 @@ function rmTabelA(d, dari, sampai) {
   var h = '<table class="rm-tabel">' + rmKepala('Komponen', true, dari, sampai) + '<tbody>';
   RM_BARIS.forEach(function (r) {
     if (r.grup) { h += '<tr class="rm-grup"><td class="rm-nama">' + r.grup + '</td><td colspan="' + ((sampai - dari + 1) * 2) + '"></td></tr>'; return; }
-    h += '<tr><td class="rm-nama rm-anak">' + r.label + '</td>';
+    h += '<tr><td class="rm-nama rm-anak">' + rmLabelBaris(r) + '</td>';
     for (var m = dari - 1; m < sampai; m++) {
       var c = (d.penerimaan[r.k] || [])[m] || { n: 0, j: 0 };
       h += '<td class="num">' + rmUang(c.n) + '</td><td class="rm-jml">' + (c.j || '–') + '</td>';
     }
     h += '</tr>';
   });
-  h += '<tr class="rm-total"><td class="rm-nama">TOTAL PENERIMAAN</td>';
+  h += '<tr class="rm-total"><td class="rm-nama">' + rmTotalTeks() + '</td>';
   for (var m3 = dari - 1; m3 < sampai; m3++) {
     var tot = 0;
     RM_BARIS.forEach(function (r2) { if (!r2.k) return; var c2 = (d.penerimaan[r2.k] || [])[m3]; if (c2) tot += Number(c2.n) || 0; });
@@ -2308,7 +2358,7 @@ function rmTabelB(d, dari, sampai) {
   dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   var h = '<table class="rm-tabel">' + rmKepala('Komponen', false, dari, sampai) + '<tbody>';
   RM_KOMPONEN.forEach(function (r) {
-    h += '<tr class="' + (r.anak ? 'rm-anak1' : '') + '"><td class="rm-nama' + (r.anak ? ' rm-anak' : '') + '">' + r.label + '</td>';
+    h += '<tr class="' + (r.anak ? 'rm-anak1' : '') + '"><td class="rm-nama' + (r.anak ? ' rm-anak' : '') + '">' + rmLabelKomponen(r) + '</td>';
     for (var m = dari - 1; m < sampai; m++) h += '<td class="num">' + (((d.komponen || {})[r.k] || [])[m] || '–') + '</td>';
     h += '</tr>';
   });
@@ -2320,7 +2370,7 @@ function rmTabelB(d, dari, sampai) {
 function rmTabelC(d, dari, sampai) {
   dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   if (!d.ashnafBoleh) return '<div class="lap-empty">Perlu izin pentasyarufan untuk melihat tabel ini.</div>';
-  var h = '<table class="rm-tabel">' + rmKepala('Jenis Dana', false, dari, sampai) + '<tbody>';
+  var h = '<table class="rm-tabel">' + rmKepala(rmSalur() ? 'Ashnaf' : 'Jenis Dana', false, dari, sampai) + '<tbody>';
   var daftar = ['Fakir', 'Miskin', 'Muallaf', 'Riqob', 'Ghorim', 'Sabilillah', 'Ibnu Sabil'];
   daftar.forEach(function (a) {
     h += '<tr class="rm-anak1"><td class="rm-nama rm-anak">' + a + '</td>';
@@ -2340,7 +2390,9 @@ function rmTabelD(d, dari, sampai) {
   dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   var prog = d.programTerikat || {};
   var nama = Object.keys(prog).sort(function (a, b) { return a.localeCompare(b); });
-  if (!nama.length) return '<div class="lap-empty">Belum ada penerimaan infak dengan pembatasan pada periode ini.</div>';
+  if (!nama.length) return '<div class="lap-empty">' + (rmSalur()
+    ? 'Belum ada penyaluran pada periode ini.'
+    : 'Belum ada penerimaan infak dengan pembatasan pada periode ini.') + '</div>';
   var h = '<table class="rm-tabel">' + rmKepala('Program', false, dari, sampai) + '<tbody>';
   nama.forEach(function (p) {
     h += '<tr class="rm-anak1"><td class="rm-nama rm-anak">' + esc(p) + '</td>';
@@ -2355,22 +2407,101 @@ function rmKartu(judul, sub, isi) {
     + '<div class="rm-geser">' + isi + '</div></div>';
 }
 
+/* Deret total per bulan dipakai grafik. Dihitung dari angka yang sudah
+   dikirim server, bukan dari tabel DOM, supaya grafik tetap benar walau
+   tabel sedang digeser atau satu kartu disembunyikan. */
+function rmDeretTotal(d) {
+  var a = [];
+  for (var m = 0; m < 12; m++) {
+    var t = 0;
+    Object.keys(d.penerimaan || {}).forEach(function (k) {
+      var c = (d.penerimaan[k] || [])[m];
+      if (c) t += Number(c.n) || 0;
+    });
+    a.push(t);
+  }
+  return a;
+}
+
+function rmRupiah(n) {
+  return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+}
+
+function rmKartuGrafik(d) {
+  var dari = d.bulanDari || 1, sampai = d.bulanSampai || 12;
+  var deret = rmDeretTotal(d);
+  var max = 1;
+  for (var i = dari - 1; i < sampai; i++) if (deret[i] > max) max = deret[i];
+  var total = 0;
+  for (var j = dari - 1; j < sampai; j++) total += deret[j];
+  var n = sampai - dari + 1;
+  var W = 300, H = 172, padX = 10, padT = 12, padB = 26;
+  var tinggi = H - padT - padB;
+  function px(i) { return n === 1 ? (W / 2) : (padX + (i / (n - 1)) * (W - 2 * padX)); }
+  function py(v) { return padT + tinggi - (v / max) * tinggi; }
+  var pts = [];
+  for (var k = 0; k < n; k++) pts.push([px(k), py(deret[dari - 1 + k])]);
+  var garis = 'M' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' L');
+  var area = garis + ' L' + px(n - 1).toFixed(1) + ',' + (padT + tinggi) + ' L' + px(0).toFixed(1) + ',' + (padT + tinggi) + ' Z';
+  var grid = '';
+  for (var g = 0; g <= 3; g++) {
+    var gy = padT + (g / 3) * tinggi;
+    grid += '<line x1="' + padX + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padX) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(100,116,139,.14)" stroke-width="1"/>';
+  }
+  var label = '';
+  for (var b = 0; b < n; b++) {
+    label += '<text x="' + px(b).toFixed(1) + '" y="' + (H - 8) + '" font-size="8" fill="#94a3b8" text-anchor="middle">' + RM_BLN[dari - 1 + b] + '</text>';
+  }
+  var titik = pts.map(function (p) {
+    return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.4" fill="' + (rmSalur() ? '#0f9d76' : '#ea6a1e') + '"/>';
+  }).join('');
+  var warna = rmSalur() ? '#0f9d76' : '#ea6a1e';
+  var periode = dari === sampai ? RM_BLN[dari - 1] + ' ' + d.tahun : RM_BLN[dari - 1] + ' – ' + RM_BLN[sampai - 1] + ' ' + d.tahun;
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik ' + (rmSalur() ? 'penyaluran' : 'penghimpunan') + ' per bulan">'
+    + '<defs><linearGradient id="rmGrad" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0%" stop-color="' + warna + '" stop-opacity=".26"/>'
+    + '<stop offset="100%" stop-color="' + warna + '" stop-opacity="0"/>'
+    + '</linearGradient></defs>'
+    + grid
+    + '<path d="' + area + '" fill="url(#rmGrad)" stroke="none"/>'
+    + '<path d="' + garis + '" fill="none" stroke="' + warna + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'
+    + titik + label + '</svg>';
+  return '<div class="rm-sisi"><div class="rm-kartu rm-grafik-kartu">'
+    + '<div class="rm-kartu-h"><span class="t">Pertumbuhan ' + (rmSalur() ? 'Pentasyarufan' : 'Penghimpunan') + '</span>'
+    + '<span class="s">' + periode + '</span></div>'
+    + '<div class="rm-grafik-isi">'
+    + '<div class="rm-grafik-total">' + rmRupiah(total) + '</div>'
+    + '<div class="rm-grafik-sub">total ' + (rmSalur() ? 'penyaluran' : 'penerimaan') + ' · ' + n + ' bulan'
+    + ' · rata-rata ' + rmRupiah(total / n) + '</div>'
+    + svg + '</div></div></div>';
+}
+
 function rmRenderHasil() {
   var host = el('rmHasil');
   if (!host || !RM_DATA) return;
   var d = RM_DATA;
-  host.innerHTML = rmKartu('A. Penerimaan per Jenis', 'Rp · jumlah jiwa · geser ke kanan →', rmTabelA(d))
-    + rmKartu('B. Komponen Muzaki / Munfik / Mudhohi', 'jumlah jiwa unik per bulan', rmTabelB(d))
-    + rmKartu('C. Jenis Dana (Ashnaf)', 'penyaluran per ashnaf per bulan', rmTabelC(d))
-    + rmKartu('D. Infak Dengan Pembatasan — per Program', 'dibaca dari keterangan jurnal', rmTabelD(d));
+  var kartu = rmKartu('A. ' + (rmSalur() ? 'Penyaluran per Jenis' : 'Penerimaan per Jenis'),
+      rmSalur() ? 'Rp · jumlah penerima · geser ke kanan →' : 'Rp · jumlah jiwa · geser ke kanan →', rmTabelA(d))
+    + rmKartu('B. ' + (rmSalur() ? 'Penerima Zakat / Infak / Qurban' : 'Komponen Muzaki / Munfik / Mudhohi'),
+      'jumlah jiwa unik per bulan', rmTabelB(d))
+    + rmKartu('C. ' + (rmSalur() ? 'Ashnaf Penerima' : 'Jenis Dana (Ashnaf)'),
+      'penyaluran per ashnaf per bulan', rmTabelC(d))
+    + rmKartu('D. ' + (rmSalur() ? 'Penyaluran per Program' : 'Infak Dengan Pembatasan — per Program'),
+      rmSalur() ? 'dibaca dari kolom program jurnal' : 'dibaca dari keterangan jurnal', rmTabelD(d));
+  /* Tabel di kiri, grafik pertumbuhan di kanan. Di layar sempit grafik
+     turun ke bawah supaya tabel tidak terhimpit jadi beberapa kolom. */
+  host.innerHTML = '<div class="rm-layout"><div class="rm-utama">' + kartu + '</div>'
+    + rmKartuGrafik(d) + '</div>';
 }
 
 function unduhRekapMemanjang() {
   if (!RM_DATA) return toast('Tampilkan rekapitulasinya dulu, baru diunduh.', true);
   var d = RM_DATA;
+  var mode = d.mode || RM_MODE;
+  var salur = mode === 'salur';
   var kantorTeks = d.kantor === '__daerah' ? 'Daerah'
     : d.kantor === '__kl' ? 'Semua KL (KLL/ULL)'
-    : (d.kantor || 'Seluruh penghimpunan');
+    : (d.kantor || (salur ? 'Seluruh penyaluran' : 'Seluruh penghimpunan'));
   var periode = (d.bulanDari === d.bulanSampai)
     ? BULAN[d.bulanDari] + ' ' + d.tahun
     : BULAN[d.bulanDari] + ' – ' + BULAN[d.bulanSampai] + ' ' + d.tahun;
@@ -2390,13 +2521,13 @@ function unduhRekapMemanjang() {
       pertama = false;
     }
   }
-  potong('A. Penerimaan per Jenis', 'rupiah · jumlah jiwa', rmTabelA);
-  potong('B. Komponen Muzaki / Munfik / Mudhohi', '', rmTabelB);
-  potong('C. Jenis Dana (Ashnaf)', '', rmTabelC);
-  potong('D. Infak Dengan Pembatasan — per Program', '', rmTabelD);
+  potong('A. ' + (salur ? 'Penyaluran per Jenis' : 'Penerimaan per Jenis'), 'rupiah · jumlah jiwa', rmTabelA);
+  potong('B. ' + (salur ? 'Penerima Zakat / Infak / Qurban' : 'Komponen Muzaki / Munfik / Mudhohi'), '', rmTabelB);
+  potong('C. ' + (salur ? 'Ashnaf Penerima' : 'Jenis Dana (Ashnaf)'), '', rmTabelC);
+  potong('D. ' + (salur ? 'Penyaluran per Program' : 'Infak Dengan Pembatasan — per Program'), '', rmTabelD);
   var isi = '<header class="kop">'
     + '<div><div class="lembaga">Lazismu Daerah Bantul</div>'
-    + '<div class="sub">Rekap Bulanan Penghimpunan</div></div>'
+    + '<div class="sub">Rekap Bulanan ' + (salur ? 'Pentasyarufan' : 'Penghimpunan') + '</div></div>'
     + '<div class="kop-kanan sub">Dicetak ' + new Date().toLocaleDateString('id-ID') + '</div></header>'
     + '<div class="lingkup">'
     + '<div><span class="l">Kantor</span><span class="k">' + esc(kantorTeks) + '</span>'
@@ -2404,7 +2535,8 @@ function unduhRekapMemanjang() {
     + '<div class="kanan"><span class="l">Periode</span><span class="p">' + periode + '</span></div>'
     + '</div>'
     + blok
-    + '<div class="kaki">Jumlah jiwa dihitung unik per nama donor per bulan. Sumber: buku besar Lazismu Daerah Bantul.</div>';
+    + '<div class="kaki">Jumlah jiwa dihitung unik per nama ' + (salur ? 'penerima' : 'donor')
+    + ' per bulan. Sumber: buku besar Lazismu Daerah Bantul.</div>';
   var html = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Rekap Bulanan ' + esc(kantorTeks) + ' ' + d.tahun + '</title><style>'
     + '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");'
     + '@page{size:A4 landscape;margin:10mm 9mm}'

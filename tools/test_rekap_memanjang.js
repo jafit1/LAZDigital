@@ -10,8 +10,12 @@ let ok=0,gagal=0;
 function cek(n,c,i){if(c){ok++;console.log('  OK   |',n);}else{gagal++;console.log('  GAGAL|',n,i!==undefined?'-> '+JSON.stringify(i):'');}}
 
 /* ---------- Uji bentuk ---------- */
-cek('endpoint memeriksa izin Penghimpunan dahulu',/function apiRekapMemanjang\(t, opsi\)\{\s*var u = _requirePerm\(t, 'penghimpunan', 'view'\)/.test(engineTeks));
-cek('tabel ashnaf hanya diisi bila berizin Pentasyarufan',/var bolehSalur = can\(u, 'pentasyarufan', 'view'\)/.test(engineTeks)&&/if \(ashnafBoleh\) \{/.test(engineTeks));
+cek('endpoint memeriksa izin modul yang sedang dibaca (bawaan Penghimpunan)',
+  /var mode = \(String\(opsi\.mode \|\| ''\) === 'salur'\) \? 'salur' : 'himpun'/.test(engineTeks)
+  && /_requirePerm\(t, mode === 'salur' \? 'pentasyarufan' : 'penghimpunan', 'view'\)/.test(engineTeks));
+cek('tabel ashnaf penghimpunan hanya diisi bila berizin Pentasyarufan',
+  /var bolehSalur = \(mode === 'salur'\) \|\| can\(u, 'pentasyarufan', 'view'\)/.test(engineTeks)
+  && /if \(ashnafBoleh\) \{/.test(engineTeks));
 cek('endpoint terdaftar di RPC',/REGISTRY\['apiRekapMemanjang'\]=apiRekapMemanjang/.test(engineTeks));
 cek('sebelas baris penerimaan: daftar pemilik + Amil & Wakaf',/var REKAP_KAT = \['zakatPerorangan','zakatBadan','zakatFitrah','infakTerikat','infakUmum','csr','fidyah','qurban','dsklLain','amil','wakaf'\]/.test(engineTeks));
 cek('jumlah jiwa memakai nama unik per bulan, bukan per transaksi',/namaKat\[kat\]\[m\]\[nama\] = 1/.test(engineTeks)&&/Object\.keys\(namaKat\[k\]\[i\]\)\.length/.test(engineTeks));

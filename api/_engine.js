@@ -1741,15 +1741,50 @@ function _rekapKunciProgram(nama){
 }
 function _deret12(isi){ var a = []; for (var i = 0; i < 12; i++) a.push(isi ? isi(i) : 0); return a; }
 
+/* Penggolong PENGELUARAN untuk Rekap Bulanan Pentasyarufan. Kuncinya sengaja
+   memakai REKAP_KAT yang sama persis dengan penghimpunan supaya layar, PDF,
+   dan grafik memakai satu skema. Yang menentukan barisnya `sumberDana`, lalu
+   program/keterangan sebagai pelengkap: pentasyarufan tidak punya subJenis
+   seperti penghimpunan, dan kolom layananId juga tidak ada, jadi kantor hanya
+   bisa dibaca dari nama penerima (lihat resolveLayananName). */
+function _rekapBadanSalur(r){
+  var t = _norm([r.namaPenerima, r.program, r.keterangan].join(' '));
+  return /\b(kll|ull|kl|ul)\b|kantor layanan|unit layanan|badan|lembaga|perusahaan|instansi|yayasan|masjid|sekolah|pondok|panti|klinik|rumah sakit/.test(t);
+}
+function _rekapKategoriSalur(r){
+  var sd = _norm(r.sumberDana), ket = _norm(r.keterangan), prog = _norm(r.program);
+  var blob = sd + ' ' + prog + ' ' + ket;
+  if (/zakat/.test(sd) || (!sd && /zakat/.test(prog + ' ' + ket))) {
+    if (/fitrah/.test(blob)) return 'zakatFitrah';
+    return _rekapBadanSalur(r) ? 'zakatBadan' : 'zakatPerorangan';
+  }
+  if (/fidyah/.test(blob)) return 'fidyah';
+  if (/qurban|kurban/.test(blob)) return 'qurban';
+  if (/\bcsr\b/.test(blob)) return 'csr';
+  if (/amil/.test(sd)) return 'amil';
+  if (/wakaf/.test(sd)) return 'wakaf';
+  if (/terikat|pembatasan/.test(blob)) return 'infakTerikat';
+  if (/tanpa pembatasan|infak umum|infaq umum/.test(blob)) return 'infakUmum';
+  if (/infak|infaq|sedekah/.test(sd)) {
+    /* Program bernama = dana terikat. Tanpa program, uangnya umum. */
+    return prog ? 'infakTerikat' : 'infakUmum';
+  }
+  return 'dsklLain';
+}
+
 function apiRekapMemanjang(t, opsi){
-  var u = _requirePerm(t, 'penghimpunan', 'view');
   opsi = opsi || {};
+  /* Satu endpoint, dua tabel. Izinnya mengikuti tabel yang dibaca: akun yang
+     hanya boleh melihat penghimpunan tidak boleh membaca angka penyaluran,
+     dan sebaliknya. */
+  var mode = (String(opsi.mode || '') === 'salur') ? 'salur' : 'himpun';
+  var u = _requirePerm(t, mode === 'salur' ? 'pentasyarufan' : 'penghimpunan', 'view');
   var tahun = String(opsi.tahun || new Date().getFullYear());
   var kantor = String(opsi.kantor || '').trim();
   var dari = Math.max(1, Math.min(12, parseInt(opsi.bulanDari, 10) || 1));
   var sampai = Math.max(1, Math.min(12, parseInt(opsi.bulanSampai, 10) || 12));
   if (dari > sampai) { var tukar = dari; dari = sampai; sampai = tukar; }
-  var bolehSalur = can(u, 'pentasyarufan', 'view');
+  var bolehSalur = (mode === 'salur') || can(u, 'pentasyarufan', 'view');
 
   var layanan = readAll(SHEETS.LAYANAN) || [];
   var petaLayanan = {};
@@ -1767,6 +1802,106 @@ function apiRekapMemanjang(t, opsi){
     if (String(tgl || '').slice(0, 4) !== tahun) return -1;
     var m = _rekapBulanIdx(tgl);
     return (m >= dari - 1 && m <= sampai - 1) ? m : -1;
+  }
+
+  /* ---------------------------------------------------------------
+     MODE PENTASYARUFAN
+     ---------------------------------------------------------------
+     Bentuk jawabannya dibikin sama persis dengan mode penghimpunan
+     (penerimaan, komponen, ashnaf, programTerikat) supaya layar dan PDF
+     tidak punya dua jalur gambar. Artinya:
+       penerimaan      = penyaluran per jenis dana (kunci REKAP_KAT)
+       komponen        = jumlah PENERIMA unik (zakat / infak / qurban)
+       ashnaf          = penyaluran per ashnaf
+       programTerikat  = penyaluran per program
+     --------------------------------------------------------------- */
+  if (mode === 'salur') {
+    var keluar = {}, namaSalur = {};
+    REKAP_KAT.forEach(function(k){
+      keluar[k] = _deret12(function(){ return { n: 0, j: 0 }; });
+      namaSalur[k] = _deret12(function(){ return {}; });
+    });
+    var setZakat = _deret12(function(){ return {}; }), setZakatBadan = _deret12(function(){ return {}; });
+    var setInfak = _deret12(function(){ return {}; }), setInfakBadan = _deret12(function(){ return {}; });
+    var setQurban = _deret12(function(){ return {}; }), setSemuaSalur = _deret12(function(){ return {}; });
+    var programSalur = {};
+    var ashnafSalur = {};
+    REKAP_ASHNAF.forEach(function(a){ ashnafSalur[a] = _deret12(); });
+
+    (readAll(SHEETS.PENTASYARUFAN) || []).forEach(function(r){
+      if (!r) return;
+      var m = bulanDipakai(r.tanggal);
+      if (m < 0 || !cocokKantor(r)) return;
+      var jml = Number(r.jumlah) || 0;
+      var kat = _rekapKategoriSalur(r);
+
+      keluar[kat][m].n += jml;
+
+      /* Nama kantor ("KLL Kota Contoh") tetap dihitung sebagai penerima
+         berbentuk lembaga, tetapi bukan dua orang berbeda. */
+      var nama = _norm(String(r.namaPenerima || '').trim());
+      if (nama && kat !== 'amil' && kat !== 'wakaf') {
+        namaSalur[kat][m][nama] = 1;
+        var ke = (kat === 'qurban') ? setQurban : (/^zakat/.test(kat) ? setZakat : setInfak);
+        ke[m][nama] = 1;
+        setSemuaSalur[m][nama] = 1;
+        if (_rekapBadanSalur(r)) {
+          if (/^zakat/.test(kat)) setZakatBadan[m][nama] = 1;
+          else if (kat !== 'qurban') setInfakBadan[m][nama] = 1;
+        }
+      }
+
+      /* Program penyaluran. Nama program dipakai apa adanya lebih dulu;
+         keterangan hanya jadi cadangan kalau kolom program kosong. */
+      var progMentah = String(r.program || '').trim();
+      var prog = progMentah ? _rekapNamaProgramBaku(progMentah) : '';
+      if (!prog) {
+        var dariKet = _rekapProgramTerikat(r);
+        prog = (dariKet && dariKet !== 'Lainnya') ? _rekapNamaProgramBaku(dariKet) : '';
+      }
+      if (prog) {
+        var kunciProg = _rekapKunciProgram(prog) || 'lainnya';
+        if (!programSalur[kunciProg]) programSalur[kunciProg] = { ejaan: {}, deret: _deret12() };
+        var grupProg = programSalur[kunciProg];
+        grupProg.ejaan[prog] = (grupProg.ejaan[prog] || 0) + 1;
+        grupProg.deret[m] += jml;
+      }
+
+      var a = _rekapAshnafPendek(r.ashnaf);
+      if (a && ashnafSalur[a]) ashnafSalur[a][m] += jml;
+    });
+
+    REKAP_KAT.forEach(function(k){
+      for (var i = 0; i < 12; i++) keluar[k][i].j = Object.keys(namaSalur[k][i]).length;
+    });
+    function hitungSalur(setArr){ return _deret12(function(i){ return Object.keys(setArr[i]).length; }); }
+    function selisihSalur(total, badan){ return _deret12(function(i){ return Math.max(0, total[i] - badan[i]); }); }
+    var muzakiS = hitungSalur(setZakat), muzakiBadanS = hitungSalur(setZakatBadan);
+    var munfikS = hitungSalur(setInfak), munfikBadanS = hitungSalur(setInfakBadan);
+    var mudhohiS = hitungSalur(setQurban);
+    var komponenSalur = {
+      muzaki: muzakiS, muzakiBadan: muzakiBadanS, muzakiPerorangan: selisihSalur(muzakiS, muzakiBadanS),
+      munfik: munfikS, munfikBadan: munfikBadanS, munfikPerorangan: selisihSalur(munfikS, munfikBadanS),
+      mudhohi: mudhohiS, mudhohiRinci: mudhohiS,
+      total: hitungSalur(setSemuaSalur)
+    };
+
+    var programKeluarSalur = {};
+    Object.keys(programSalur).forEach(function(k){
+      var g = programSalur[k], label = '', maks = -1;
+      Object.keys(g.ejaan).forEach(function(e){
+        if (g.ejaan[e] > maks || (g.ejaan[e] === maks && e < label)) { maks = g.ejaan[e]; label = e; }
+      });
+      if (programKeluarSalur[label]) label = label + ' (' + k + ')';
+      programKeluarSalur[label] = g.deret;
+    });
+
+    return {
+      mode: mode, tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
+      penerimaan: keluar, komponen: komponenSalur,
+      ashnaf: ashnafSalur, ashnafBoleh: true,
+      programTerikat: programKeluarSalur
+    };
   }
 
   var penerimaan = {}, namaKat = {};
@@ -1853,7 +1988,7 @@ function apiRekapMemanjang(t, opsi){
   });
 
   return {
-    tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
+    mode: mode, tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
     penerimaan: penerimaan, komponen: komponen,
     ashnaf: ashnaf, ashnafBoleh: ashnafBoleh,
     programTerikat: programTerikatKeluar
