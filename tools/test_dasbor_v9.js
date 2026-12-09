@@ -8,11 +8,13 @@
  *    berbagi satu baris di bawahnya.
  *  - Grafik tren pindah ke selebar konten dan berada paling atas di antara
  *    kartu-kartu, bukan 62% di samping kartu lain.
- *  - Button Dock berisi empat menu nyata: catat penghimpunan, catat
- *    pentasyarufan, surat, pengajuan (uiverse.io/mithun2003/friendly-mayfly-77).
+ *  - Button Dock berisi tiga menu nyata: catat penghimpunan, catat
+ *    pentasyarufan, surat (uiverse.io/mithun2003/friendly-mayfly-77).
+ *    Diperbarui 9 Desember 2026 (dasbor v10): Pengajuan keluar dari dock
+ *    karena sudah punya butir menu di Administrasi, sesuai gambar acuan.
  *  - Sakelar tema berbentuk sakelar geser (uiverse.io/Voxybuns/horrible-shrimp-47),
  *    bukan ikon bulat lagi.
- *  - Menu kiri dikelompokkan saat dilebarkan (Ikhtisar, Transaksi, Kas & Saldo,
+ *  - Menu kiri dikelompokkan saat dilebarkan (Transaksi, Kas & Saldo,
  *    Program & Konten, Administrasi).
  *
  *   node tools/test_dasbor_v9.js
@@ -58,12 +60,12 @@ cek('Komputer 1280: grafik tren selebar konten', tren && tren.lebar >= lebarGrid
 cek('Komputer 1280: grafik tren paling atas di antara kartu', tren && tren.atas === atasTren,
   kom.wc.slice(0, 3).map((w) => [w.judul, w.atas]));
 
-cek('Komputer 1280: Button Dock berisi empat tombol', kom.dock.length === 4, kom.dock.map((d) => d.judul));
+cek('Komputer 1280: Button Dock berisi tiga tombol', kom.dock.length === 3, kom.dock.map((d) => d.judul));
 const judulDock = kom.dock.map((d) => d.judul).join(' | ');
-cek('Komputer 1280: dock memuat menu nyata (catat himpun, catat salur, surat, pengajuan)',
-  kom.dock.length === 4 && /Penghimpunan/i.test(judulDock) && /Pentasyarufan/i.test(judulDock) && /Surat/i.test(judulDock) && /Pengajuan/i.test(judulDock), judulDock);
+cek('Komputer 1280: dock memuat menu nyata (catat himpun, catat salur, surat)',
+  kom.dock.length === 3 && /Penghimpunan/i.test(judulDock) && /Pentasyarufan/i.test(judulDock) && /Surat/i.test(judulDock), judulDock);
 cek('Komputer 1280: tombol dock benar-benar tampil', kom.dock.every((d) => d.lebar > 0), kom.dock);
-cek('Komputer 1280: tombol dock kotak dan sebaris', kom.dock.length === 4 && new Set(kom.dock.map((d) => d.atas)).size === 1 && Math.abs(kom.dock[0].lebar - kom.dock[0].tinggi) <= 2,
+cek('Komputer 1280: tombol dock kotak dan sebaris', kom.dock.length === 3 && new Set(kom.dock.map((d) => d.atas)).size === 1 && Math.abs(kom.dock[0].lebar - kom.dock[0].tinggi) <= 2,
   kom.dock.map((d) => [d.lebar, d.tinggi]));
 
 cek('Komputer 1280: sakelar tema berbentuk sakelar geser', !!kom.saklar && kom.saklar.lebar >= 50 && kom.saklar.lebar > kom.saklar.tinggi,
@@ -83,7 +85,7 @@ cek('HP 390: dua kartu pendukung berbagi satu baris',
   hpDon && hpRapb && Math.abs(hpDon.atas - hpRapb.atas) <= 4 && hpDon.lebar < 250 && hpRapb.lebar < 250,
   hpDon && hpRapb && [hpDon.atas, hpRapb.atas, hpDon.lebar, hpRapb.lebar]);
 cek('HP 390: dock dan sakelar tema disembunyikan supaya kepala dasbor lega',
-  hp.dock.length === 4 && hp.dock.every((d) => d.lebar === 0), hp.dock);
+  hp.dock.length === 3 && hp.dock.every((d) => d.lebar === 0), hp.dock);
 cek('HP 390: tanpa geser samping', hp.scrollW <= 391, hp.scrollW);
 
 console.log('\ntest_dasbor_v9.js  ' + ok + '/' + (ok + gagal) + (gagal ? '  ADA YANG GAGAL' : '  SEMUA LULUS'));

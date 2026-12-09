@@ -102,6 +102,18 @@ function _rpcCall(fn,args,retried){
   return document.getElementById(id);
 }
 function rp(n){return 'Rp '+(Number(n)||0).toLocaleString('id-ID');}
+/* Angka pendek untuk kartu dan sumbu grafik: "Rp 1,24 M", "Rp 723 jt".
+   Angka penuh dipakai di judul (title) supaya tidak ada yang hilang. */
+function ringkasAngka(n){
+  var x=Number(n)||0, neg=x<0?'-':'', a=Math.abs(x);
+  function f(v,suf){ var s=(Math.round(v*10)/10).toFixed(1).replace('.',',').replace(/,0$/,''); return neg+s+' '+suf; }
+  if(a>=1e12)return f(a/1e12,'T');
+  if(a>=1e9)return f(a/1e9,'M');
+  if(a>=1e6)return f(a/1e6,'jt');
+  if(a>=1e3)return f(a/1e3,'rb');
+  return neg+Math.round(a).toLocaleString('id-ID');
+}
+function rpRingkas(n){ return 'Rp '+ringkasAngka(n); }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 /* fdate dipanggil sekali per baris tabel. toLocaleDateString membuat pemformat tanggal baru tiap panggilan; di 15 ribu baris itu saja sekitar 1 detik.
    Tanggalnya sendiri hanya beberapa ratus nilai berbeda, jadi hasilnya diingat. */
@@ -153,25 +165,29 @@ var NAV_ICONS={
    Pengelompokan hanya digambar kalau urutan menu masih bawaan: setelah pemilik
    menyusun sendiri, sebuah judul grup bisa muncul dua kali dan itu menyesatkan. */
 var MENU=[
-  {id:'dashboard',label:'Dashboard',ic:NAV_ICONS.dashboard,mod:'dashboard',grup:'Ikhtisar'},
+  /* Susunan mengikuti gambar acuan pemilik (9 Desember 2026): Log Aktivitas
+     pindah ke Transaksi, Surat dan Pengajuan pindah ke Administrasi. Judul
+     "Ikhtisar" dihapus karena gambar tidak memisahkan Dashboard dari grup
+     pertama. */
+  {id:'dashboard',label:'Dashboard',ic:NAV_ICONS.dashboard,mod:'dashboard'},
   {id:'penghimpunan',label:'Penghimpunan',ic:NAV_ICONS.penghimpunan,mod:'penghimpunan',grup:'Transaksi'},
   {id:'pentasyarufan',label:'Pentasyarufan',ic:NAV_ICONS.pentasyarufan,mod:'pentasyarufan',grup:'Transaksi'},
   {id:'donatur',label:'Donatur',ic:NAV_ICONS.donatur,mod:'penghimpunan',grup:'Transaksi'},
   {id:'laporan',label:'Laporan',ic:NAV_ICONS.laporan,mod:'laporan',grup:'Transaksi'},
-  {id:'pengajuan',label:'Pengajuan',ic:NAV_ICONS.pengajuan,mod:'pengajuan',url:'/pengajuan.html',grup:'Transaksi'},
+  {id:'log',label:'Log Aktivitas',ic:NAV_ICONS.log,mod:'log',grup:'Transaksi'},
   {id:'saldo',label:'Saldo Kas & Bank',ic:NAV_ICONS.saldo,mod:'saldo',grup:'Kas & Saldo'},
   {id:'kll',label:'Saldo KLL & ULL',ic:NAV_ICONS.kll,mod:'saldokll',grup:'Kas & Saldo'},
   {id:'saldoDaerahRinci',label:'Saldo Daerah Bantul (Rinci)',ic:NAV_ICONS.saldoDaerahRinci,mod:'saldoDaerahRinci',grup:'Kas & Saldo'},
   {id:'saldoKantorRinci',label:'Saldo KLL & ULL (Rinci)',ic:NAV_ICONS.saldoKantorRinci,mod:'saldoKantorRinci',grup:'Kas & Saldo'},
-  {id:'broadcast',label:'Broadcast',ic:NAV_ICONS.broadcast,mod:'broadcast',url:'/blast.html',grup:'Program & Konten'},
   {id:'fundraising',label:'Fundraising',ic:NAV_ICONS.fundraising,mod:'fundraising',url:'/fund.html',grup:'Program & Konten'},
-  {id:'ai',label:'AI Asisten',ic:NAV_ICONS.ai,mod:'ai',url:'/ai.html',grup:'Program & Konten'},
+  {id:'broadcast',label:'Broadcast',ic:NAV_ICONS.broadcast,mod:'broadcast',url:'/blast.html',grup:'Program & Konten'},
   {id:'media',label:'Media & Desain',ic:NAV_ICONS.media,mod:'media',url:'/media.html',grup:'Program & Konten'},
+  {id:'ai',label:'AI Asisten',ic:NAV_ICONS.ai,mod:'ai',url:'/ai.html',grup:'Program & Konten'},
+  {id:'surat',label:'Surat',ic:NAV_ICONS.surat,mod:'surat',url:'/surat.html',grup:'Administrasi'},
+  {id:'pengajuan',label:'Pengajuan',ic:NAV_ICONS.pengajuan,mod:'pengajuan',url:'/pengajuan.html',grup:'Administrasi'},
   {id:'users',label:'Manajemen User',ic:NAV_ICONS.users,mod:'users',grup:'Administrasi'},
   {id:'settings',label:'Pengaturan',ic:NAV_ICONS.settings,mod:'settings',grup:'Administrasi'},
-  {id:'kodeAksesKL',label:'Kode Akses KL',ic:NAV_ICONS.kodeAksesKL,mod:'settings',grup:'Administrasi'},
-  {id:'surat',label:'Surat',ic:NAV_ICONS.surat,mod:'surat',url:'/surat.html',grup:'Administrasi'},
-  {id:'log',label:'Log Aktivitas',ic:NAV_ICONS.log,mod:'log',grup:'Administrasi'}
+  {id:'kodeAksesKL',label:'Kode Akses KL',ic:NAV_ICONS.kodeAksesKL,mod:'settings',grup:'Administrasi'}
 ];
 /* Kembarannya can() di api/_engine.js, termasuk jembatan MODUL_ASAL-nya.
    Izin 'dashboard' dulu membuka tiga menu sekaligus; sekarang Saldo Kas &
@@ -408,6 +424,10 @@ function _urutMenu(daftar, urutan){
 function _menuBoleh(m){ return !m.mod||canDo(m.mod,'view'); }
 function menuTerlihat(){ return _urutMenu(MENU, urutanMenuSaya()).filter(_menuBoleh); }
 var IKON_ATUR_MENU=navIcon('<path d="M8 4v16"/><path d="M5 7l3-3 3 3"/><path d="M16 20V4"/><path d="M13 17l3 3 3-3"/>');
+/* Link Harian dulu hanya ikon di kepala dasbor. Di kepala baru (mengikuti
+   gambar acuan) tempatnya dipakai tombol aksi, jadi pintunya pindah ke sini:
+   menu kiri tetap satu-satunya tempat yang selalu terlihat di semua layar. */
+var IKON_LINK_HARIAN_NAV=navIcon('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>');
 function gambarNav(){
   var nav=el('nav'); if(!nav) return;
   var aktif=(nav.querySelector('.tn-item.active')||{}).id||'';
@@ -429,6 +449,17 @@ function gambarNav(){
     if(d.id===aktif) d.classList.add('active');
     nav.appendChild(d);
   });
+  /* Link Harian ditaruh SEBELUM tombol Atur urutan: tombol itu harus tetap
+     menjadi anak terakhir bilah (diuji test_tampilan_kll_menu), dan id-nya
+     sengaja tidak berawalan nav_ supaya tidak ikut terbaca sebagai butir
+     menu yang bisa diurutkan (urutanNav memakai nav_*). */
+  if(canDo('dashboard','view')){
+    var lh=document.createElement('button');lh.type='button';lh.className='tn-item tn-atur';lh.id='linkHarianNav';
+    lh.title='Link Harian (donatur dan KLL/ULL)';lh.setAttribute('aria-label','Link Harian (donatur dan KLL/ULL)');
+    lh.innerHTML='<span class="ic">'+IKON_LINK_HARIAN_NAV+'</span><span class="tn-tip">Link Harian</span>';
+    lh.onclick=openLinkHarian;
+    nav.appendChild(lh);
+  }
   var a=document.createElement('button');a.type='button';a.className='tn-item tn-atur';a.id='nav_atur_urutan';
   a.title='Atur urutan menu';a.setAttribute('aria-label','Atur urutan menu');
   a.innerHTML='<span class="ic">'+IKON_ATUR_MENU+'</span><span class="tn-tip">Atur urutan menu</span>';
@@ -785,6 +816,37 @@ el('modalBg').addEventListener('click',function(e){if(e.target===el('modalBg'))c
 
 /* ============ DASHBOARD ============ */
 function _dashR(){ var r = window.DASH_RENTANG || {}; return { dari:r.dari||'', sampai:r.sampai||'' }; }
+/* Preset periode di kepala dasbor (gambar acuan pemilik, 9 Desember 2026).
+   Nilainya disimpan sebagai jumlah hari, bukan label, supaya tombol yang
+   menyala bisa dihitung ulang dari tanggal hari ini setiap kali dasbor
+   dibuka dan tidak ada tombol yang berbohong setelah sebulan. */
+var DASH_PRESET_HARI = { '30':'30 hari', '90':'3 bulan', '180':'6 bulan', '365':'1 tahun' };
+function dashPresetTersimpan(){
+  try{ var v = String(localStorage.getItem('lz_dash_preset') || ''); return DASH_PRESET_HARI[v] ? v : ''; }
+  catch(e){ return ''; }
+}
+function simpanDashPreset(v){
+  try{ if (v) localStorage.setItem('lz_dash_preset', String(v)); else localStorage.removeItem('lz_dash_preset'); }
+  catch(e){}
+}
+function dashRentangHari(hari){
+  var n = Number(hari) || 0;
+  if (!n) return null;
+  /* Tanggal WIB, bukan UTC: antara pukul 00.00 dan 07.00 WIB tanggal UTC masih
+     kemarin dan preset "30 hari" akan meleset sehari. */
+  var kini = new Date(Date.now() + 7 * 3600e3);
+  var sampai = kini.toISOString().slice(0, 10);
+  var dari = new Date(kini.getTime() - (n - 1) * 864e5).toISOString().slice(0, 10);
+  return { dari: dari, sampai: sampai };
+}
+function dashPreset(hari){
+  simpanDashPreset(hari);
+  window.DASH_RENTANG = dashRentangHari(hari);
+  window.DASH_SELECTED_MONTH = 'Semua';
+  window.DASH_SELECTED_PEKAN = 'Semua';
+  window.DASH_SELECTED_HARI = 'Semua';
+  viewDashboard();
+}
 function viewDashboard(){
   if (typeof window.DASH_SELECTED_MONTH === 'undefined') {
     window.DASH_SELECTED_MONTH = getCurrentMonthString();
@@ -796,6 +858,14 @@ function viewDashboard(){
   if (monthEl) window.DASH_SELECTED_MONTH = monthEl.value;
   if (pekanEl) window.DASH_SELECTED_PEKAN = pekanEl.value;
   if (_RT['dash_rt']) window.DASH_RENTANG = rentangNilai('dash_rt');
+  /* Preset periode yang terakhir dipilih dipulihkan saat dasbor dibuka,
+     supaya pilihan 3/6/12 bulan tidak hilang begitu halaman dimuat ulang.
+     Bulan & pekan sengaja tidak diubah: rentang yang aktif sudah mengalahkan
+     keduanya di mesin (buildDashboard). */
+  if (!window.DASH_RENTANG && !_RT['dash_rt']) {
+    var ph = dashPresetTersimpan();
+    if (ph) window.DASH_RENTANG = dashRentangHari(ph);
+  }
 
   Promise.all([
     gas('apiDashboard')(TOKEN, window.DASH_SELECTED_MONTH, window.DASH_SELECTED_PEKAN, dashArgHari()),
@@ -822,6 +892,9 @@ function applyDashFilter(){
   window.DASH_SELECTED_MONTH = monthEl ? monthEl.value : 'Semua';
   window.DASH_SELECTED_PEKAN = pekanEl ? pekanEl.value : 'Semua';
   if (_RT['dash_rt']) window.DASH_RENTANG = rentangNilai('dash_rt');
+  /* Memilih bulan/pekan membatalkan preset: kalau tidak, tombol preset tetap
+     menyala padahal angkanya sudah bukan rentang preset itu. */
+  simpanDashPreset('');
   viewDashboard();
 }
 /* Memilih rentang membuat saringan bulan & minggu tidak lagi relevan,
@@ -830,6 +903,7 @@ function dashSetRentang(a, b){
   window.DASH_RENTANG = { dari:a, sampai:b };
   if (a && b){ window.DASH_SELECTED_MONTH = 'Semua'; window.DASH_SELECTED_PEKAN = 'Semua'; }
   window.DASH_SELECTED_HARI = 'Semua';
+  simpanDashPreset('');
   viewDashboard();
 }
 function resetDashFilter(){
@@ -837,6 +911,7 @@ function resetDashFilter(){
   window.DASH_SELECTED_PEKAN = 'Semua';
   window.DASH_SELECTED_HARI = 'Semua';
   window.DASH_RENTANG = null;
+  simpanDashPreset('');
   viewDashboard();
 }
 /* ===== SATU CHIP UNTUK SELURUH PERIODE =====
@@ -3559,19 +3634,30 @@ var SVG_ICONS = {
 /* ===== DASHBOARD v7 RENDER (Tremor / Stripe Style) ===== */
 var WIDGETS={
   rekening:{t:'Tunai & Non Tunai',dot:'#0ea5e9'},
-  tren:{t:'Tren Arus Dana',dot:'#ea6a1e'},
-  jenis:{t:'Komposisi Jenis Dana',dot:'#f7931e'},
+  tren:{t:'Tren Arus Dana',dot:'#ea6a1e',sub:'Penghimpunan dan pentasyarufan per bulan'},
+  jenis:{t:'Sebaran Dana',dot:'#ea6a1e'},
   pilar:{t:'Pilar Program',dot:'#10b981'},
   bank:{t:'Bank & Kas',dot:'#f43f5e'},
   ashnaf:{t:'Penyaluran Berdasarkan Ashnaf',dot:'#8b5cf6'},
-  program:{t:'Sebaran Dana',dot:'#3b82f6'},
+  program:{t:'Penerimaan per Layanan',dot:'#3b82f6'},
   fundraising:{t:'Capaian Fundraising',dot:'#ec4899'},
   activity:{t:'Aktivitas Transaksi Terakhir',dot:'#059669'},
   rhimpun:{t:'Penghimpunan Terbaru',dot:'#10b981'},
   rtasyaruf:{t:'Pentasyarufan Terbaru',dot:'#ec4899'},
   rapb:{t:'Target & Realisasi RAPB 2026',dot:'#ea6a1e'},
-  kll:{t:'Monitoring Kantor Layanan',dot:'#f59e0b'}
+  kll:{t:'Kantor Layanan',dot:'#f59e0b'}
 };
+/* Keterangan kecil di bawah judul kartu. Untuk Kantor Layanan isinya
+   bergantung pada data yang benar-benar ada: saldo kalau akun berhak
+   (payload membawa d.saldoLayanan), setoran kalau tidak — supaya angka
+   setoran tidak pernah terbaca sebagai saldo. */
+function widgetSub(id,d){
+  if(id==='tren')return WIDGETS.tren.sub;
+  if(id==='jenis')return 'Penerimaan dan penyaluran dana periode ini';
+  if(id==='kll')return (d&&d.saldoLayanan)?'Saldo per kantor layanan':'Setoran per kantor layanan periode ini';
+  if(id==='program')return 'Dana masuk per kantor layanan';
+  return '';
+}
 function dashGreeting(){var h=new Date().getHours();return h<11?'Selamat pagi':h<15?'Selamat siang':h<19?'Selamat sore':'Selamat malam';}
 
 /* ===== KALIMAT SAMBUTAN DASHBOARD (bisa diatur di Pengaturan) =====
@@ -3616,18 +3702,37 @@ function kpiSpark(series,key){
   return '<svg class="kpi-v2-spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".25"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#'+gid+')"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 }
 
-/* Kartu KPI: label, nominal, dan grafik mini. Keterangan kecil di bawah
-   nominal (badge tren "% MoM" dan jumlah transaksi) sudah dihilangkan.
+/* Kartu KPI: label, nominal, keterangan kecil, bar realisasi, dan grafik mini.
    `data-peran` membedakan dua arus dana (utama) dari dua kartu pendukung
    (kecil). Ukurannya diatur CSS, bukan di sini, supaya proporsi bisa diuji
-   lewat getBoundingClientRect (permintaan pemilik, 9 Desember 2026). */
-function kpiCardV2(key,label,val,icon,accentColor,sparkHtml){
+   lewat getBoundingClientRect (permintaan pemilik, 9 Desember 2026).
+
+   Rev. 10 (gambar acuan pemilik): tiap kartu menyebut target atau porsinya
+   sendiri, punya bar, dan di mode Atur Layout punya pengatur lebar kolom.
+   Angka target tetap dari RAPB; tidak ada angka contoh yang dipalsukan. */
+function kpiCardV2(key,label,val,icon,accentColor,sparkHtml,opsi){
+  opsi=opsi||{};
   var peran=(key==='himpun'||key==='tasyaruf')?'utama':'kecil';
+  var sub=opsi.sub?'<div class="kpi-v2-sub">'+esc(opsi.sub)+'</div>':'';
+  var meta=opsi.meta?'<div class="kpi-v2-meta">'+opsi.meta+'</div>':'';
+  /* '' bukan null: nilai kosong yang digabung ke HTML akan tercetak sebagai
+     kata "null" di bawah keterangan kartu. */
+  var bar='';
+  if(opsi.bar!=null){
+    var lebarBar=Math.max(0,Math.min(100,Number(opsi.bar)||0));
+    bar='<div class="kpi-v2-bar" role="img" aria-label="Realisasi '+lebarBar+' persen"><span style="width:'+lebarBar+'%"></span></div>';
+  }
+  var lebar=window.DASH_EDIT?('<div class="kpi-lebar" onclick="event.stopPropagation()">'
+    +'<span>Lebar</span>'
+    +'<button type="button" title="Sempitkan kolom" aria-label="Sempitkan kolom '+esc(label)+'" onclick="event.stopPropagation();dashKpiLebar(\''+key+'\',-1)">&minus;</button>'
+    +'<b>'+(getKpiW()[key]||1)+'</b>'
+    +'<button type="button" title="Lebarkan kolom" aria-label="Lebarkan kolom '+esc(label)+'" onclick="event.stopPropagation();dashKpiLebar(\''+key+'\',1)">+</button></div>'):'';
   return '<div class="kpi-v2" data-kpi="'+key+'" data-peran="'+peran+'" style="--kpi-accent:'+accentColor+'" onclick="openDashDetail(\''+key+'\')">'+
     '<div class="kpi-v2-top"><div class="kpi-v2-label">'+label+'</div>'+
     '<div class="kpi-v2-icon" style="background:'+accentColor+'">'+icon+'</div></div>'+
     '<div class="kpi-v2-value">'+val+'</div>'+
-    '<div class="kpi-v2-bottom">'+(sparkHtml||'')+'</div></div>';
+    sub+meta+bar+
+    '<div class="kpi-v2-bottom">'+(sparkHtml||'')+'</div>'+lebar+'</div>';
 }
 
 function renderDonutChart(obj){
@@ -3659,7 +3764,14 @@ function renderDonutChart(obj){
     '<div class="donut-legend">'+legends+'</div></div>';
 }
 
-function areaChart(series){
+/* Keterangan grafik tren. Dulu selalu di bawah bidang gambar; sejak kartu
+   punya kepala dua baris (gambar acuan pemilik), keterangannya pindah ke
+   kepala kartu supaya bidang gambar dapat tinggi penuh. Fungsi ini dipakai
+   kepala kartu, sedangkan detail modal tetap memakai areaChart bawaan. */
+function areaLegend(){
+  return '<div class="wc-leg"><span><i style="background:#ea6a1e"></i>Penghimpunan</span><span><i style="background:#3b82f6"></i>Pentasyarufan</span></div>';
+}
+function areaChart(series, denganLegenda){
   if(!series||!series.length)return '<div class="muted" style="padding:30px 0;text-align:center">Belum ada data.</div>';
   var W=720,H=200,pad=8,n=series.length;
   var all=series.reduce(function(a,s){return Math.max(a,s.himpun,s.tasyaruf);},0)||1;
@@ -3677,7 +3789,7 @@ function areaChart(series){
     '<path d="'+t.line+'" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'+
     '<path d="'+h.line+'" fill="none" stroke="#ea6a1e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'+
     labels+'</svg></div>'+
-    '<div class="legend"><span><i style="background:#ea6a1e"></i>Penghimpunan</span><span><i style="background:#3b82f6"></i>Pentasyarufan</span></div>';
+    (denganLegenda===false?'':'<div class="legend"><span><i style="background:#ea6a1e"></i>Penghimpunan</span><span><i style="background:#3b82f6"></i>Pentasyarufan</span></div>');
 }
 function barsWidget(obj){
   var k=Object.keys(obj||{});if(!k.length)return '<div class="muted" style="padding:18px 0;text-align:center">Belum ada data.</div>';
@@ -3843,37 +3955,6 @@ function setDashLayananMode(mode) {
   var host = document.querySelector('.wc[data-id="program"] .wc-b');
   if (host) { host.innerHTML = layananWidget(window.DASH || {}); host.classList.remove('swap-in'); void host.offsetWidth; host.classList.add('swap-in'); }
   else renderDashboard(window.DASH);
-}
-
-/* ===== MONITORING KANTOR LAYANAN (Opsi 10; keputusan pemilik, 25 Nov 2026) =====
-   Setoran per kantor pada periode terpilih, dari d.detailLayanan — sumber yang
-   sama dengan hitungan dasbor, tanpa panggilan tambahan. "Penghimpunan Daerah"
-   bukan kantor sehingga tidak ikut. Status LPJ sengaja belum ditampilkan:
-   angka Belum LPJ masih menunggu koreksi kredit UMP tanpa nama kantor
-   (Rp536,3 juta) dan 147 baris LPJ DATA yang belum bertanggal. */
-function monitoringKllWidget(d){
-  var det=d.detailLayanan||{};var rows=[];
-  Object.keys(det).forEach(function(k){
-    if(k===LAYANAN_DAERAH)return;
-    var v=(det[k]&&det[k].himpun)||{};
-    if((v.total||0)>0||(v.n||0)>0)rows.push({nama:k,total:v.total||0,n:v.n||0});
-  });
-  if(!rows.length)return '<div class="muted" style="padding:18px 0;text-align:center">Belum ada setoran kantor pada periode ini.</div>';
-  rows.sort(function(a,b){return b.total-a.total||a.nama.localeCompare(b.nama);});
-  var tot=rows.reduce(function(s,r){return s+r.total;},0)||1;
-  var maks=rows[0].total||1;
-  var list=rows.slice(0,7).map(function(r){
-    var w=Math.round(r.total/maks*100);
-    var pct=Math.round(r.total/tot*100);
-    return '<div class="lrow baris-klik" onclick="go(\'kll\')" role="button" tabindex="0" title="Klik untuk Saldo KLL &amp; ULL">'+
-      '<div class="lav" style="background:'+avColor(r.nama)+'">'+(r.nama.trim()[0]||'?').toUpperCase()+'</div>'+
-      '<div class="lmain"><div class="lnm">'+esc(r.nama)+'</div>'+
-      '<div class="kll-bar-track"><span style="width:'+w+'%"></span></div></div>'+
-      '<div class="lamt">'+rp(r.total)+'<span class="kll-pct">'+pct+'%</span></div></div>';
-  }).join('');
-  var lain=rows.length-7;
-  return list+(lain>0?'<div class="muted" style="font-size:11.5px;text-align:center;padding:6px 0 0">+'+lain+' kantor lain pada periode ini</div>':'')+
-    '<button class="lay-more" onclick="go(\'kll\')">Saldo per kantor layanan &rarr;</button>';
 }
 
 /* Aturan penentuan KLL/ULL — HARUS sama persis dengan resolveLayananName()
@@ -4881,10 +4962,104 @@ function saSimpan(){
   gas('apiSaveSaldoAwal')(TOKEN, SA_TAHUN, baris).then(function(r){ toast('Saldo awal '+r.tahun+' tersimpan ('+r.jumlah+' akun)'); CACHE.dash=null; viewSaldoAwal(); }).catch(handleErr);
 }
 
+/* ===== SEBARAN DANA (gambar acuan pemilik, 9 Desember 2026) =====
+   Tab Penerimaan memakai byJenis, tab Penyaluran memakai byAshnaf. Keduanya
+   sudah ada di payload dasbor, jadi tidak ada permintaan tambahan. Baris
+   dibatasi empat teratas; sisanya digabung menjadi "Lainnya" supaya nominal
+   dan porsinya tetap utuh, bukan dipotong.
+   45% di tengah donat adalah porsi irisan terbesar, bukan angka contoh. */
+function _sebaranBaris(obj, warna){
+  var kunci=Object.keys(obj||{}).filter(function(k){return (Number(obj[k])||0)>0;});
+  kunci.sort(function(a,b){return (obj[b]||0)-(obj[a]||0);});
+  var total=kunci.reduce(function(s,k){return s+(Number(obj[k])||0);},0)||1;
+  var baris=kunci.slice(0,4).map(function(k,i){return {nama:k,nilai:Number(obj[k])||0,warna:warna[i%warna.length]};});
+  if(kunci.length>4){
+    var sisa=kunci.slice(4).reduce(function(s,k){return s+(Number(obj[k])||0);},0);
+    baris.push({nama:'Lainnya',nilai:sisa,warna:'#94a3b8'});
+  }
+  return {baris:baris,total:total};
+}
+function sebaranDanaWidget(d){
+  var mode=window.DASH_SEBARAN_MODE||'himpun';
+  var obj=(mode==='himpun'?d.byJenis:d.byAshnaf)||{};
+  var tab='<div class="sebaran-tabs" role="tablist" aria-label="Jenis sebaran">'
+    +'<button type="button" role="tab" aria-selected="'+(mode==='himpun')+'" class="sebaran-tab'+(mode==='himpun'?' on':'')+'" onclick="setDashSebaranMode(\'himpun\')">Penerimaan</button>'
+    +'<button type="button" role="tab" aria-selected="'+(mode==='salur')+'" class="sebaran-tab'+(mode==='salur'?' on':'')+'" onclick="setDashSebaranMode(\'salur\')">Penyaluran</button>'
+    +'</div>';
+  var s=_sebaranBaris(obj,['#ea6a1e','#3b82f6','#f59e0b','#10b981','#8b5cf6']);
+  if(!s.baris.length)return tab+'<div class="muted" style="padding:22px 0;text-align:center;font-size:13px">Belum ada data pada periode ini.</div>';
+  var teratas=s.baris[0], porsiTeratas=Math.round(teratas.nilai/s.total*100);
+  var R=44,cx=52,cy=52,sw=13,circ=2*Math.PI*R,offset=0,paths='';
+  s.baris.forEach(function(b){
+    var panjang=b.nilai/s.total*circ, sisa=circ-panjang;
+    paths+='<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="none" stroke="'+b.warna+'" stroke-width="'+sw+'" '
+      +'stroke-dasharray="'+panjang.toFixed(2)+' '+sisa.toFixed(2)+'" stroke-dashoffset="-'+offset.toFixed(2)+'" '
+      +'style="transform:rotate(-90deg);transform-origin:center"/>';
+    offset+=panjang;
+  });
+  var rows=s.baris.map(function(b){
+    var pct=Math.round(b.nilai/s.total*100);
+    return '<tr><td><span class="sebaran-titik" style="background:'+b.warna+'"></span>'+esc(b.nama)+'</td>'
+      +'<td class="num" title="'+esc(rp(b.nilai))+'">'+rpRingkas(b.nilai)+'</td>'
+      +'<td class="num sebaran-porsi">'+pct+'%</td></tr>';
+  }).join('');
+  var donat='<div class="sebaran-donut" aria-label="Porsi '+esc(teratas.nama)+' '+porsiTeratas+' persen">'
+    +'<svg viewBox="0 0 104 104" role="img">'+paths+'</svg>'
+    +'<div class="sebaran-donut-tengah"><b>'+porsiTeratas+'%</b><span>'+esc(teratas.nama)+'</span></div></div>';
+  return tab
+    +'<div class="sebaran-isi">'
+    +'<table class="sebaran-tabel"><thead><tr><th>POR DANA</th><th class="num">NOMINAL</th><th class="num">PORSI</th></tr></thead><tbody>'+rows+'</tbody></table>'
+    +donat+'</div>';
+}
+function setDashSebaranMode(mode){
+  window.DASH_SEBARAN_MODE=mode;
+  var host=document.querySelector('.wc[data-id="jenis"] .wc-b');
+  if(host){host.innerHTML=sebaranDanaWidget(window.DASH||{});host.classList.remove('swap-in');void host.offsetWidth;host.classList.add('swap-in');}
+  else renderDashboard(window.DASH);
+}
+
+/* ===== KANTOR LAYANAN =====
+   Kalau akun berhak atas Saldo KLL & ULL, payload dasbor membawa
+   d.saldoLayanan dan kartu ini menampilkan saldo berjalan per kantor.
+   Kalau tidak, yang ditampilkan setoran periode ini (data yang sama dengan
+   widget Monitoring lama) dan judul kolomnya berubah menjadi SETORAN —
+   supaya angka setoran tidak terbaca sebagai saldo. */
+function saldoKllWidget(d){
+  var saldo=d.saldoLayanan;
+  var baris=[], judul='SETORAN', total=0, ket='';
+  if(saldo&&saldo.daftar&&saldo.daftar.length){
+    judul='SALDO';
+    baris=saldo.daftar.map(function(x){return {nama:x.nama,nilai:Number(x.saldo)||0};});
+    baris.sort(function(a,b){return b.nilai-a.nilai;});
+    total=Number(saldo.total)||baris.reduce(function(s,x){return s+(x.nilai>0?x.nilai:0);},0);
+    ket=(saldo.jumlah||baris.length)+' kantor';
+  } else {
+    var det=d.detailLayanan||{};
+    Object.keys(det).forEach(function(k){
+      if(k===LAYANAN_DAERAH)return;
+      var v=(det[k]&&det[k].himpun)||{};
+      if((Number(v.total)||0)>0)baris.push({nama:k,nilai:Number(v.total)||0});
+    });
+    baris.sort(function(a,b){return b.nilai-a.nilai;});
+    total=baris.reduce(function(s,x){return s+x.nilai;},0);
+  }
+  if(!baris.length)return '<div class="muted" style="padding:22px 0;text-align:center;font-size:13px">Belum ada saldo kantor yang bisa ditampilkan.</div>';
+  var rows=baris.slice(0,6).map(function(x){
+    var porsi=total?Math.round(Math.max(0,x.nilai)/total*100):0;
+    return '<tr onclick="go(\'kll\')" title="Buka Saldo KLL &amp; ULL"><td><b>'+esc(x.nama)+'</b></td>'
+      +'<td class="num" title="'+esc(rp(x.nilai))+'">'+rpRingkas(x.nilai)+'</td>'
+      +'<td class="num"><span class="kantor-porsi"><span style="width:'+porsi+'%"></span></span>'+porsi+'%</td></tr>';
+  }).join('');
+  var sisa=baris.length-6;
+  return '<table class="kantor-tabel"><thead><tr><th>KANTOR</th><th class="num">'+judul+'</th><th class="num">PORSI</th></tr></thead><tbody>'+rows+'</tbody></table>'
+    +(sisa>0?'<div class="kantor-lain">+' + sisa + ' kantor lain</div>':'')
+    +(ket?'<div class="kantor-kaki">'+esc(ket)+' &middot; total '+esc(rpRingkas(total))+'</div>':'');
+}
+
 function widgetBody(id,d){
   if(id==='rekening')return rekeningWidget(d.byRekening);
-  if(id==='tren')return areaChart(d.series);
-  if(id==='jenis')return renderDonutChart(d.byJenis);
+  if(id==='tren')return areaChart(d.series,false);
+  if(id==='jenis')return sebaranDanaWidget(d);
   if(id==='pilar')return barsWidget(d.byPilar);
   if(id==='bank')return barsWidget(d.byBank);
   if(id==='ashnaf')return barsWidget(d.byAshnaf);
@@ -4892,7 +5067,7 @@ function widgetBody(id,d){
   if(id==='fundraising')return barsWidget(d.byFundraising);
   if(id==='activity')return activityFeedWidget(d);
   if(id==='rapb')return renderRAPBWidget(d.rapb);
-  if(id==='kll')return monitoringKllWidget(d);
+  if(id==='kll')return saldoKllWidget(d);
   if(id==='rhimpun')return listWidget(d.recentHimpun,'himpun');
   if(id==='rtasyaruf')return listWidget(d.recentTasyaruf,'tasyaruf');
   return '';
@@ -5016,13 +5191,14 @@ function renderDashboard(d){
   var dashIkon=function(id,judul,svg,klik,aktif){
     return '<button type="button" class="dh-quick-btn dh-ikon dh-sekali'+(aktif?' primary':'')+'" id="'+id+'" onclick="'+klik+'" title="'+judul+'" aria-label="'+judul+'">'+ikon18(svg)+'</button>';
   };
-  /* Button Dock: empat menu nyata. Dock menggantikan dua tombol catat lama,
-     jadi tidak ada aksi yang hilang, hanya dikumpulkan. */
+  /* Button Dock: aksi nyata di kepala dasbor. Mengikuti gambar acuan pemilik
+     (9 Desember 2026) isinya tiga: catat penghimpunan, catat pentasyarufan,
+     dan surat. Pengajuan tidak ikut lagi karena sudah punya butir menu sendiri
+     di Administrasi; menaruhnya di kepala membuat gambar tidak lagi sama. */
   var aksiDockIsi=[];
   if(canDo('penghimpunan','add'))aksiDockIsi.push({judul:'Catat Penghimpunan',kelas:'utama',ic:SVG_ICONS.arrowUp,klik:"go('penghimpunan');setTimeout(openModalAddPenghimpunan,200)"});
   if(canDo('pentasyarufan','add'))aksiDockIsi.push({judul:'Catat Pentasyarufan',kelas:'salur',ic:SVG_ICONS.arrowDown,klik:"go('pentasyarufan');setTimeout(openModalAddPentasyarufan,200)"});
   if(canDo('surat','view'))aksiDockIsi.push({judul:'Surat',kelas:'',ic:NAV_ICONS.surat,klik:"location.href='/surat.html'"});
-  if(canDo('pengajuan','view'))aksiDockIsi.push({judul:'Pengajuan',kelas:'',ic:NAV_ICONS.pengajuan,klik:"location.href='/pengajuan.html'"});
   var aksiDock=aksiDockIsi.length?'<div class="dh-dock dh-sekali" role="group" aria-label="Aksi cepat">'+aksiDockIsi.map(function(b){
     return '<button type="button" class="dh-dock-btn '+b.kelas+'" onclick="'+b.klik+'" title="'+b.judul+'" aria-label="'+b.judul+'">'+ikon18(b.ic)+'</button>';
   }).join('')+'</div>':'';
@@ -5063,6 +5239,20 @@ function renderDashboard(d){
   var _dr = (d.selectedRentang && d.selectedRentang.dari && d.selectedRentang.sampai) ? d.selectedRentang : null;
   var periodePanel = dashPeriodePanel(d, dropdownOptions, _dr);
 
+  /* Segmen periode dari gambar acuan: satu baris tombol, satu menyala.
+     Yang menyala dihitung dari pilihan tersimpan (jumlah hari), bukan dari
+     label yang bisa basi. Di HP segmen ini disembunyikan dan chip periode
+     yang mengambil alih — lima tombol tidak muat di 390 px. */
+  var presetAktif = dashPresetTersimpan();
+  var periodeSeg = '<div class="dh-seg" role="tablist" aria-label="Pilih periode">'
+    + Object.keys(DASH_PRESET_HARI).map(function(hari){
+        var on = presetAktif === hari;
+        return '<button type="button" role="tab" class="dh-seg-opsi'+(on?' on':'')+'"'
+          + ' aria-selected="'+(on?'true':'false')+'" onclick="dashPreset(\''+hari+'\')">'
+          + DASH_PRESET_HARI[hari] + '</button>';
+      }).join('')
+    + '</div>';
+
   // Clean minimal header replacing heavy orange hero
   var hero='<div class="dh">' +
     '<div class="dh-content">' +
@@ -5070,7 +5260,7 @@ function renderDashboard(d){
         '<div class="dh-greeting"><div class="dh-hi">'+esc(salamRender((SETTINGS&&SETTINGS.salamJudul)||SALAM_DEFAULT,{nama:nm}))+'</div>'+
         '<div class="dh-sub">'+esc(salamSub(today))+'</div></div>'+
         '<div class="dh-acts">' +
-          '<div class="dh-act-row">' + aksiDock + periodeChip + '<span class="dh-pisah" aria-hidden="true"></span>' + menuBtn + temaBtn + '</div>' +
+          '<div class="dh-act-row">' + periodeSeg + aksiDock + periodeChip + '<span class="dh-pisah" aria-hidden="true"></span>' + menuBtn + temaBtn + '</div>' +
         '</div>' +
       '</div>' +
       periodePanel +
@@ -5084,33 +5274,56 @@ function renderDashboard(d){
      Angkanya tetap bisa dilihat lewat menu Saldo Kas & Bank, dan widget
      Bank & Kas / Tunai & Non Tunai bisa dinyalakan lagi dari Atur Layout. */
 
-  /* EMPAT KPI ala Opsi 10 (mockup rekomendasi-dashboard.html): Penghimpunan,
-     Pentasyarufan, Donatur & Mustahik, dan Target RAPB sebagai persentase
-     (pemilik, 25 Nov 2026). Kartu saldo tetap ditunda — angka saldo web masih
-     memakai lampiran dan belum benar. Bila data RAPB tidak tersedia (server
-     gagal / target kosong), baris kembali menjadi tiga kartu (.is-tiga). */
-  var rapbPct='';
+  /* EMPAT KPI ala gambar acuan (pemilik, 9 Desember 2026): dua arus dana
+     dengan target, bar realisasi, dan grafik mini; dua kartu pendukung dengan
+     porsinya sendiri. Semua angka berasal dari payload dasbor dan RAPB yang
+     sudah ada — tidak ada angka contoh. Bila RAPB tidak tersedia, baris
+     kembali menjadi tiga kartu (.is-tiga). */
+  var _tt=0,_tr=0,_tpos=0;
   if(d.rapb&&d.rapb.targetHimpun){
-    var _tt=0,_tr=0;
     Object.keys(d.rapb.targetHimpun).forEach(function(k){_tt+=d.rapb.targetHimpun[k]||0;_tr+=(d.rapb.realisasiHimpun&&d.rapb.realisasiHimpun[k])||0;});
-    if(_tt>0)rapbPct=Math.round(_tr/_tt*100)+'%';
+    _tpos=Object.keys(d.rapb.targetHimpun).length;
   }
-  var kpis='<div class="kpis-v2'+(rapbPct?'':' is-tiga')+'">'+
-    kpiCardV2('himpun','Total Penghimpunan',rp(d.totalHimpun),SVG_ICONS.arrowUp,'#ea6a1e',kpiSpark(d.series,'himpun'))+
-    kpiCardV2('tasyaruf','Total Pentasyarufan',rp(d.totalTasyaruf),SVG_ICONS.arrowDown,'#3b82f6',kpiSpark(d.series,'tasyaruf'))+
-    kpiCardV2('donatur','Donatur & Mustahik',totalPeople,SVG_ICONS.users,'#8b5cf6','')+
-    (rapbPct?kpiCardV2('rapb','Target RAPB '+((d.rapb&&d.rapb.year)||new Date().getFullYear()),rapbPct,SVG_ICONS.target,'#9333ea',''):'')+
-    '</div>';
+  var rapbPct=_tt>0?Math.round(_tr/_tt*100)+'%':'';
+  var pctHimpun=_tt>0?Math.min(100,(_tr/_tt)*100):0;
+  var _penerimaan=Number(d.totalHimpun)||0, _salur=Number(d.totalTasyaruf)||0;
+  var pctSalur=_penerimaan>0?(_salur/_penerimaan*100):0;
+  var kpiCards=[
+    kpiCardV2('himpun','Total Penghimpunan',rp(d.totalHimpun),SVG_ICONS.arrowUp,'#ea6a1e',kpiSpark(d.series,'himpun'),{
+      sub:'Dari target '+(rapbPct?rpRingkas(_tt):'belum ditetapkan'),
+      meta:rapbPct?('Realisasi '+Math.round(pctHimpun)+'% dari target'):'Target RAPB belum diisi',
+      bar:rapbPct?pctHimpun:null
+    }),
+    kpiCardV2('tasyaruf','Total Pentasyarufan',rp(d.totalTasyaruf),SVG_ICONS.arrowDown,'#3b82f6',kpiSpark(d.series,'tasyaruf'),{
+      sub:'Dari penerimaan '+rpRingkas(_penerimaan),
+      meta:'Tersalur '+Math.round(pctSalur)+'% dari penerimaan',
+      bar:Math.min(100,pctSalur)
+    }),
+    kpiCardV2('donatur','Donatur & Mustahik',totalPeople,SVG_ICONS.users,'#8b5cf6','',{
+      sub:(Number(d.jumlahDonatur)||0).toLocaleString('id-ID')+' donatur tercatat',
+      meta:(Number(d.jumlahMustahik)||0).toLocaleString('id-ID')+' mustahik terlayani'
+    })
+  ];
+  var kpiKeys=['himpun','tasyaruf','donatur'];
+  if(rapbPct){
+    kpiCards.push(kpiCardV2('rapb','Target RAPB '+((d.rapb&&d.rapb.year)||new Date().getFullYear()),rapbPct,SVG_ICONS.target,'#9333ea','',{
+      sub:'Target '+rpRingkas(_tt),
+      meta:'Realisasi '+rapbPct+' dari '+_tpos+' pos',
+      bar:pctHimpun
+    }));
+    kpiKeys.push('rapb');
+  }
+  var _kw=getKpiW();
+  var kpis='<div class="kpis-v2 kpis-atur'+(rapbPct?'':' is-tiga')+'" style="--kpi-cols:'+
+    kpiKeys.map(function(k){return (_kw[k]||1)+'fr';}).join(' ')+'">'+kpiCards.join('')+'</div>';
 
   var tindak=window.DASH_EDIT?'':dashTindakLanjut(d);
-  var hint=window.DASH_EDIT?'<div class="edit-hint"><b>Mode Atur Layout Aktif</b> — Tarik <b>tepi atau sudut</b> kartu untuk mengubah lebar dan tinggi ke segala arah — klik ganda pada pegangan untuk mengembalikan ukuran asal. Seret header kartu (<b>⋮⋮</b>) untuk menyusun posisi, dan <b>✕</b> untuk menyembunyikan.</div>':'';
+  var hint=window.DASH_EDIT?'<div class="edit-hint"><b>Mode Atur Layout Aktif</b> — Tarik <b>tepi atau sudut</b> kartu untuk mengubah lebar dan tinggi ke segala arah — klik ganda pada pegangan untuk mengembalikan ukuran asal. Seret header kartu (<b>⋮⋮</b>) untuk menyusun posisi, dan <b>✕</b> untuk menyembunyikan. Lebar tiap kolom kartu angka diatur dengan tombol &minus; / + di kartu itu.</div>':'';
 
-  /* Berat grid (revisi 9 Desember 2026): grafik tren kini selebar konten dan
-     langsung di bawah empat kartu angka, sesuai permintaan pemilik. Sesudah
-     itu barisnya berpasangan 38/62 dan diakhiri satu kartu penuh, jadi tidak
-     ada lubang: pilar+kll, sebaran+jenis, empat kartu seperempat, aktivitas,
-     RAPB. */
-  var ASYM={tren:'full',kll:'large',activity:'full',pilar:'med',program:'large',jenis:'med',ashnaf:'kuart',rapb:'full',bank:'med',rekening:'med',fundraising:'kuart',rhimpun:'kuart',rtasyaruf:'kuart'};
+  /* Berat grid (revisi 10, gambar acuan pemilik): grafik tren selebar konten
+     di paling atas, lalu Sebaran Dana dan Kantor Layanan berdampingan 50/50,
+     sesudah itu pasangan 38/62, empat kartu seperempat, dan RAPB penuh. */
+  var ASYM={tren:'full',jenis:'half',kll:'half',activity:'full',pilar:'med',program:'large',ashnaf:'kuart',rapb:'full',bank:'half',rekening:'half',fundraising:'kuart',rhimpun:'kuart',rtasyaruf:'kuart'};
   var cells=lay.order.filter(function(id){return WIDGETS[id]&&(!lay.vis||lay.vis[id]!==false);}).filter(function(id){return id!=='rapb'||(d.rapb&&d.rapb.targetHimpun);}).map(function(id){
     var w=WIDGETS[id];
     var sz=(lay.size&&lay.size[id])||'md';
@@ -5140,8 +5353,11 @@ function renderDashboard(d){
     // pegangan resize (8 arah) dipasang oleh wireDashResize()
     var dragHandle = window.DASH_EDIT ? '<span class="drag-handle" title="Tarik untuk memindahkan posisi">' + SVG_ICONS.grip + '</span>' : '';
 
+    var wsub=widgetSub(id,d);
+    var wleg=(id==='tren')?areaLegend():'';
     return '<div class="wc" data-asym="'+asymWeight+'" data-size="'+sz+'" data-height="'+hz+'" data-id="'+id+'"'+resizedAttr+' style="'+dimStyle+'" draggable="'+(window.DASH_EDIT?'true':'false')+'">'+
-      '<div class="wc-h"><div class="wc-t">'+dragHandle+'<span class="dot" style="background:'+w.dot+'"></span>'+w.t+'</div>'+ctr+'</div>'+
+      '<div class="wc-h"><div class="wc-kepala"><div class="wc-t">'+dragHandle+'<span class="dot" style="background:'+w.dot+'"></span>'+w.t+'</div>'+
+      (wsub?'<div class="wc-sub">'+esc(wsub)+'</div>':'')+'</div>'+wleg+ctr+'</div>'+
       '<div class="wc-b">'+widgetBody(id,d)+'</div></div>';
   }).join('');
 
@@ -5247,16 +5463,17 @@ function dashSempit(){ try{ return window.matchMedia('(max-width:1023px)').match
 /* Memutar layar atau mengubah lebar jendela melewati 1024 px: dasbor digambar ulang agar ukuran tersimpan dipakai atau dilepas. */
 (function(){ try{ var mq=window.matchMedia('(max-width:1023px)'); var f=function(){ if(window.DASH && document.getElementById('dgrid') && !window.DASH_EDIT) renderDashboard(window.DASH); }; if(mq.addEventListener) mq.addEventListener('change',f); }catch(e){} })();
 function getDashLayout(){
-  /* Revisi 9 Desember 2026: grafik tren dipindah ke paling atas dan dibuat
-     selebar konten, jadi generasi tata naik ke VER 4. Tata tersimpan generasi
-     lama DIBIARKAN pergi sekali (keputusan pemilik: tata baru berlaku untuk
-     semua), lalu Atur Layout bekerja normal di atasnya. */
-  var VER=4;
+  /* Revisi 10 (gambar acuan pemilik, 9 Desember 2026): Sebaran Dana dan
+     Kantor Layanan berdampingan 50/50 tepat di bawah grafik, jadi generasi
+     tata naik ke VER 5. Tata tersimpan generasi lama DIBIARKAN pergi sekali
+     (keputusan pemilik: tata baru berlaku untuk semua), lalu Atur Layout
+     bekerja normal di atasnya. */
+  var VER=5;
   var def={
     ver:VER,
-    order:['tren','pilar','kll','program','jenis','ashnaf','fundraising','rhimpun','rtasyaruf','activity','rapb','bank','rekening'],
+    order:['tren','jenis','kll','pilar','program','ashnaf','fundraising','rhimpun','rtasyaruf','activity','rapb','bank','rekening'],
     vis:{bank:false,rekening:false},
-    size:{rekening:'med',tren:'full',rapb:'full',jenis:'md',activity:'lg',pilar:'md',bank:'md',ashnaf:'md',program:'md',fundraising:'md',rhimpun:'md',rtasyaruf:'md',kll:'lg'},
+    size:{rekening:'med',tren:'full',rapb:'full',jenis:'md',activity:'lg',pilar:'md',bank:'md',ashnaf:'md',program:'md',fundraising:'md',rhimpun:'md',rtasyaruf:'md',kll:'md'},
     height:{kll:'sm'},
     dimensions:{}
   };
@@ -5274,6 +5491,24 @@ function getDashLayout(){
     }
   }catch(e){}
   return def;
+}
+/* Lebar kolom kartu angka (permintaan pemilik: tiap kolom bisa diatur).
+   Bobot 1-4 disimpan sebagai fr pada grid, jadi angkanya tetap sebanding
+   tanpa menghitung piksel, dan tata HP di bawah 1101 px tidak tersentuh
+   karena aturan itu mengabaikan fr ini. */
+function getKpiW(){
+  var def={himpun:2,tasyaruf:2,donatur:1,rapb:1};
+  try{
+    var s=JSON.parse(localStorage.getItem('lz_kpi_w')||'{}')||{};
+    Object.keys(def).forEach(function(k){ var v=Number(s[k]); if(v>=1&&v<=4) def[k]=Math.round(v); });
+  }catch(e){}
+  return def;
+}
+function dashKpiLebar(key,delta){
+  var w=getKpiW();
+  w[key]=Math.max(1,Math.min(4,(Number(w[key])||1)+delta));
+  try{ localStorage.setItem('lz_kpi_w',JSON.stringify(w)); }catch(e){}
+  renderDashboard(window.DASH);
 }
 function saveDashLayout(lay){
   try{localStorage.setItem('laz_dashlayout',JSON.stringify(lay));}catch(e){} 
@@ -12919,3 +13154,56 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') tutupMenuAkun(); });
 window.addEventListener('resize',function(){ if(!menuAkunHp()) tutupMenuAkun(); });
+
+/* ===== LEBAR MENU KIRI YANG BISA DIATUR =====
+   Permintaan pemilik (9 Desember 2026): lebar tiap kolom dan menu bisa
+   diatur. Bilah menu memakai SATU variabel --u-sisi untuk lebar, jarak isi,
+   dan lebar label, jadi mengubah variabelnya sudah cukup — tidak ada angka
+   lain yang harus ikut diingat. Pegangan ada di tepi kanan bilah; klik ganda
+   mengembalikan lebar bawaan. Nilai disimpan di lz_nav_w (bukan di layout
+   dasbor) supaya ikut terbawa ke semua halaman, bukan cuma dasbor. */
+(function(){
+  try{
+    var MIN=200, MAKS=420;
+    var pasang=function(w){ document.documentElement.style.setProperty('--u-sisi', Math.round(w)+'px'); };
+    var baca=function(){
+      try{ var v=parseFloat(localStorage.getItem('lz_nav_w')||''); return (v>=MIN&&v<=MAKS)?v:0; }catch(e){ return 0; }
+    };
+    var simpan=function(w){
+      try{ if(w) localStorage.setItem('lz_nav_w',String(Math.round(w))); else localStorage.removeItem('lz_nav_w'); }catch(e){}
+    };
+    var awal=baca(); if(awal) pasang(awal);
+    window.lzPasangNavW=pasang;
+    var h=document.getElementById('tnResize');
+    if(!h) return;
+    var app=document.getElementById('appView');
+    var geser=function(ev){
+      if(window.matchMedia('(max-width:1023px)').matches) return;
+      if(app && app.classList.contains('collapsed')) return;
+      ev.preventDefault();
+      try{ h.setPointerCapture(ev.pointerId); }catch(e){}
+      var kiri=(document.getElementById('topnav')||h).getBoundingClientRect().left;
+      var jalan=function(e){
+        var w=Math.max(MIN,Math.min(MAKS,e.clientX-kiri));
+        pasang(w);
+      };
+      var lepas=function(){
+        h.removeEventListener('pointermove',jalan);
+        h.removeEventListener('pointerup',lepas);
+        h.removeEventListener('pointercancel',lepas);
+        var w=(document.getElementById('topnav')||h).getBoundingClientRect().width;
+        simpan(w);
+      };
+      h.addEventListener('pointermove',jalan);
+      h.addEventListener('pointerup',lepas);
+      h.addEventListener('pointercancel',lepas);
+    };
+    h.addEventListener('pointerdown',geser);
+    h.addEventListener('dblclick',function(){ pasang(226); simpan(0); });
+    h.addEventListener('keydown',function(e){
+      var w=(document.getElementById('topnav')||h).getBoundingClientRect().width;
+      if(e.key==='ArrowLeft'){ e.preventDefault(); pasang(Math.max(MIN,w-12)); simpan(Math.max(MIN,w-12)); }
+      if(e.key==='ArrowRight'){ e.preventDefault(); pasang(Math.min(MAKS,w+12)); simpan(Math.min(MAKS,w+12)); }
+    });
+  }catch(e){}
+})();

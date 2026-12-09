@@ -81,6 +81,22 @@
     return window.innerWidth >= LEBAR_BILAH_SAMPING;
   }
 
+  /* --- lebar bilah pilihan pemilik --------------------------------- */
+  /* Lebar bilah bisa ditarik dari dasbor (kunci lz_nav_w, lihat app.js).
+     Tanpa baris ini, pindah ke Surat atau Broadcast mengembalikan panel ke
+     angka media query dan panelnya melompat di depan mata. Batas 200-420 px
+     sama dengan pengatur di dasbor; nilai di luar itu diabaikan supaya angka
+     rusak di localStorage tidak membuat panel selebar layar. */
+  function pasangLebarTersimpan() {
+    try {
+      var v = parseFloat(localStorage.getItem('lz_nav_w') || '');
+      if (v >= 200 && v <= 420) {
+        document.documentElement.style.setProperty('--u-sisi', Math.round(v) + 'px');
+      }
+    } catch (e) { /* mode privat: pakai lebar bawaan */ }
+  }
+  pasangLebarTersimpan();
+
   /* --- sumbu logo -------------------------------------------------- */
   /* Logo harus jatuh di SUMBU YANG SAMA dengan ikon menu di bawahnya: tengah
      rel saat ciut, tengah panel saat dibuka. Dulu jaraknya dihitung dari

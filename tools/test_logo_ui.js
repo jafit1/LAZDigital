@@ -239,7 +239,7 @@ const server = http.createServer(async (req, res) => {
       tumpang: chip.left < rh.right && rh.width > 0 && chip.left < rh.left + hi.scrollWidth,
       salamPx: parseFloat(getComputedStyle(hi).fontSize), salamBaris: Math.round(rh.height / parseFloat(getComputedStyle(hi).lineHeight)) };
   });
-  cek('HP: Button Dock (empat tombol catat dan menu) tidak tampil di kepala dasbor', hpKepala.catat.length === 4 && hpKepala.catat.every((w) => w === 0), hpKepala);
+  cek('HP: Button Dock (tiga tombol aksi) tidak tampil di kepala dasbor', hpKepala.catat.length === 3 && hpKepala.catat.every((w) => w === 0), hpKepala);
   cek('HP: chip periode tetap ada, sebaris dengan salam di kanan atas', hpKepala.chipLebar > 0 && hpKepala.selisihAtas <= 12 && hpKepala.chipKanan <= hpKepala.layar, hpKepala);
   cek('HP: salam diperkecil dan tetap satu baris di samping chip', hpKepala.salamPx <= 20 && hpKepala.salamBaris === 1, hpKepala);
   await p.click('.user-chip');
@@ -294,6 +294,25 @@ const server = http.createServer(async (req, res) => {
   await pm.goto(A + '/surat.html', { waitUntil: 'domcontentloaded' });
   await pm.waitForFunction(() => document.querySelectorAll('#brandBox .lz-logo-svg .lzm-main path').length === 22, null, { timeout: 8000 }).catch(() => {});
   cek('halaman modul (Surat): logo SVG terisi', (await pm.evaluate(() => document.querySelectorAll('#brandBox .lz-logo-svg .lzm-main path').length)) === 22);
+
+  /* Lebar bilah yang ditarik pemilik dari dasbor (lz_nav_w) harus ikut ke
+     halaman modul. Dulu hanya app.js yang membacanya, jadi membuka Surat
+     mengembalikan panel ke 212 px dan lebarnya melompat. */
+  await pm.evaluate(() => { try { localStorage.setItem('lz_nav_w', '320'); } catch (e) {} });
+  await pm.reload({ waitUntil: 'domcontentloaded' });
+  const lebarModul = await pm.evaluate(() => {
+    /* Tanpa sesi, #appView masih berkelas hidden dan lebarnya 0. Bilahnya
+       sendiri yang diukur, jadi kelas itu dilepas dulu di sini. */
+    const app = document.getElementById('appView');
+    if (app) app.classList.remove('hidden');
+    return {
+      sisi: getComputedStyle(document.documentElement).getPropertyValue('--u-sisi').trim(),
+      bilah: Math.round(document.getElementById('topnav').getBoundingClientRect().width),
+    };
+  });
+  cek('halaman modul (Surat): lebar menu mengikuti tarikan di dasbor (320 px)',
+    Math.abs(lebarModul.bilah - 320) <= 2 && lebarModul.sisi === '320px', lebarModul);
+  await pm.evaluate(() => { try { localStorage.removeItem('lz_nav_w'); } catch (e) {} });
   await ctx7.close();
 
   console.log('\n=== G. TIDAK ADA GALAT JS ===');

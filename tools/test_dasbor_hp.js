@@ -11,7 +11,7 @@
 'use strict';
 const { spawnSync } = require('child_process');
 const path = require('path');
-const LAY = JSON.stringify({ ver: 4, order: ['tren', 'pilar', 'kll', 'program', 'rekening', 'jenis', 'activity', 'ashnaf', 'rapb', 'fundraising', 'rhimpun', 'rtasyaruf', 'bank'], vis: { bank: false }, size: {}, height: {}, dimensions: { rekening: { pct: 60, height: 300 } } });
+const LAY = JSON.stringify({ ver: 5, order: ['tren', 'jenis', 'kll', 'pilar', 'program', 'rekening', 'ashnaf', 'activity', 'rapb', 'fundraising', 'rhimpun', 'rtasyaruf', 'bank'], vis: { bank: false }, size: {}, height: {}, dimensions: { rekening: { pct: 60, height: 300 } } });
 function potret(lebar) {
   const r = spawnSync(process.execPath, [path.join(__dirname, 'potret_dasbor_hp.js'), String(lebar), require('os').tmpdir()], { env: Object.assign({}, process.env, { LZ_LAY: LAY }), encoding: 'utf8', timeout: 90000 });
   if (r.status === 2) { console.log('Playwright belum ada, dilewati.'); process.exit(2); }

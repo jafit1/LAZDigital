@@ -88,9 +88,11 @@ cek('styles.css: aturan 4 kolom .kpis-v2 mengecualikan .saldo-kpi dan .is-tiga',
 cek('styles.css: .kpis-v2.is-tiga mendefinisikan 3 kolom minmax(0,...) di layar lebar',
   /\.kpis-v2\.is-tiga\s*\{[^}]*grid-template-columns\s*:[^}]*minmax\(0\s*,/.test(cssBersih));
 /* Opsi 10 (25 November 2026): dashboard utama 4 kartu — kelasnya .kpis-v2 polos,
-   dan .is-tiga tinggal jalan cadangan bila data RAPB tak tersedia. */
+   dan .is-tiga tinggal jalan cadangan bila data RAPB tak tersedia.
+   Diperbarui 9 Desember 2026 (dasbor v10): lebar kolom bisa diatur, jadi
+   kelasnya .kpis-v2 kpis-atur; kelas bersyarat .is-tiga tetap sama. */
 cek('app.js: dashboard utama memakai .kpis-v2 dengan kelas bersyarat (4 kartu, cadangan .is-tiga)',
-  /var kpis='<div class="kpis-v2'\+\(rapbPct\?'':' is-tiga'\)/.test(app));
+  /var kpis='<div class="kpis-v2 kpis-atur'\+\(rapbPct\?'':' is-tiga'\)/.test(app));
 cek('saldo-kl.html: kartu Belum LPJ tetap disembunyikan (tidak aktif)',
   !/\+kartu\(\s*['"]Belum LPJ['"]/.test(saldoKl));
 cek('saldo-kl.html: .kl-stat pada >= 720px memakai repeat(auto-fit, minmax(180px, 1fr)) bukan 4 kolom kaku',

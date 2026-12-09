@@ -1557,7 +1557,30 @@ function buildDashboard(filterMonth, filterPekan, filterHari){
 }
 function mk(d){try{return Utilities.formatDate(new Date(d),TZ,'yyyy-MM');}catch(e){return 'NA';}}
 function uniq(rows,k){var s={};rows.forEach(function(r){if(r[k])s[String(r[k]).toLowerCase()]=1;});return Object.keys(s).length;}
-function apiDashboard(t, filterMonth, filterPekan, filterHari){ _requirePerm(t,'dashboard','view'); return buildDashboard(filterMonth, filterPekan, filterHari); }
+function apiDashboard(t, filterMonth, filterPekan, filterHari){
+  var u = _requirePerm(t,'dashboard','view');
+  var d = buildDashboard(filterMonth, filterPekan, filterHari);
+  /* Saldo per kantor layanan untuk kartu "Kantor Layanan". Dihitung di sini
+     (bukan panggilan kedua dari peramban) supaya dasbor tetap satu permintaan,
+     dan hanya disertakan bila akun berhak melihat Saldo KLL & ULL — angka
+     saldo tidak boleh ikut terkirim ke akun yang tidak berizin. */
+  if (can(u, 'saldokll', 'view')) {
+    try {
+      var sampai = _hariIni();
+      if (d.selectedRentang && d.selectedRentang.sampai) sampai = d.selectedRentang.sampai;
+      else if (d.selectedMonth && d.selectedMonth !== 'Semua') sampai = _akhirBulan(d.selectedMonth);
+      var s = hitungSaldoLayanan(sampai, '');
+      var kantor = (s.daftar || []).filter(function(x){ return x.tipe !== 'Daerah'; });
+      d.saldoLayanan = {
+        tanggal: s.tanggal,
+        jumlah: kantor.length,
+        total: (s.totalKll && s.totalKll.sisaSaldo) || 0,
+        daftar: kantor.map(function(x){ return { nama: x.layanan, tipe: x.tipe, saldo: x.sisaSaldo || 0 }; })
+      };
+    } catch (e) { d.saldoLayanan = null; }
+  }
+  return d;
+}
 function apiDashboardTindakLanjut(t, filterMonth, filterHari){
   var u = _requirePerm(t, 'dashboard', 'view');
   if (!can(u, 'penghimpunan', 'view')) return { jumlah:0, perKantor:{} };

@@ -1713,13 +1713,10 @@ img, video { max-width: 100%; height: auto; }
     flex-basis:100% !important;width:100% !important;min-width:0 !important;
   }
 }
-/* Kartu monitoring dijamin punya tubuh: 7 kantor + tombol rincian. */
+/* Kartu Kantor Layanan tetap punya tubuh walau hanya tiga kantor yang punya
+   saldo: judul kolom butuh ruang, dan kartu setinggi baris judul terbaca
+   seperti kartu yang gagal memuat. */
 .dgrid .wc[data-id="kll"]{min-height:240px}
-.kll-bar-track{height:5px;border-radius:99px;background:var(--surface2);margin-top:5px;overflow:hidden}
-.kll-bar-track span{display:block;height:100%;border-radius:99px;background:var(--accent);opacity:.75}
-.kll-pct{display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-top:1px}
-html[data-theme="dark"] .kll-bar-track{background:rgba(255,255,255,.08)}
-html[data-theme="dark"] .kll-pct{color:#94a3b8}
 
 /* Lipatan HP: .hp-lipat dipasang JS hanya di bawah 1024 px dan di luar mode
    Atur Layout. Kartu non-inti tinggal baris judul; menekan judulnya membuka
@@ -7496,3 +7493,166 @@ html[data-theme="dark"] .dh-saklar-kenop{transform:translateX(14px)}
 }
 .app:not(.collapsed) .tn-grup:first-child{padding-top:0}
 
+
+/* ================================================================
+   DASBOR v10 (gambar acuan pemilik, 9 Desember 2026)
+
+   Bagian ini menimpa v9 secara sengaja diletakkan paling akhir: semua
+   aturan lama yang bertabrakan memakai !important, jadi yang menang
+   harus lebih spesifik atau datang belakangan.
+   ================================================================ */
+
+/* ---------- 1. LEBAR MENU YANG BISA DIATUR ----------
+   Satu variabel --u-sisi dipakai lebar bilah, jarak isi, dan lebar label
+   (lihat bagian 51), jadi pegangan ini hanya perlu mengubah variabel itu. */
+.tn-resize{display:none}
+@media (min-width:1024px){
+  .app:not(.collapsed) .tn-resize{
+    display:block;position:absolute;top:12px;bottom:12px;right:0;width:10px;
+    border-radius:6px;background:transparent;cursor:col-resize;z-index:6;
+    touch-action:none;
+  }
+  .app:not(.collapsed) .tn-resize:hover,
+  .app:not(.collapsed) .tn-resize:active{background:var(--accent-soft2)}
+  .app.collapsed .tn-resize{display:none}
+}
+
+/* ---------- 2. SEGMEN PERIODE DI KEPALA ----------
+   Lima tombol tidak muat di 390 px; di sana chip periode yang mengambil
+   alih, jadi segmennya disembunyikan (bukan dihapus dari DOM). */
+.dh-seg{
+  display:inline-flex;align-items:center;gap:2px;padding:3px;
+  border-radius:11px;background:var(--surface2,#f4eeea);border:1px solid var(--border);
+}
+.dh-seg-opsi{
+  border:0;background:transparent;padding:6px 10px;border-radius:8px;
+  font-size:11.5px;font-weight:700;color:var(--text2);cursor:pointer;white-space:nowrap;
+  transition:background .16s ease,color .16s ease;
+}
+.dh-seg-opsi:hover{color:var(--accent-d)}
+.dh-seg-opsi.on{
+  background:var(--accent);color:#fff;
+  box-shadow:0 6px 14px -8px rgba(var(--accent-rgb),.9);
+}
+html[data-theme="dark"] .dh-seg-opsi.on{color:#231A17}
+@media (max-width:1100px){ .dh-seg{display:none} }
+
+/* ---------- 3. LEBAR KOLOM KARTU ANGKA ----------
+   Bobot 1-4 dari pengatur di mode Atur Layout, dipasang sebagai fr. Aturan
+   ini hanya berlaku >=1101 px; tata HP dua kolom di bawahnya tidak tersentuh. */
+@media (min-width:1101px){
+  .dash-wrap .kpis-v2.kpis-atur:not(.kpi-media):not(.kpi-surat):not(.is-lima):not(.is-tiga):not(.saldo-kpi){
+    grid-template-columns:var(--kpi-cols,2fr 2fr 1fr 1fr) !important;
+  }
+}
+
+/* Grafik mini kartu arus dana digambar sebagai GARIS saja, tanpa bidang isi.
+   Bidang isi setinggi 44 px selebar 230 px dengan opacity .25 di atas kartu
+   coral terbaca sebagai panel putih yang tidak ada di gambar acuan (terukur
+   230x44 px mulai 23 px dari tepi kiri kartu). Garisnya diputihkan karena
+   coral di atas coral tidak terlihat. */
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-spark path[fill^="url"]{display:none}
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-spark path[fill="none"]{stroke:#fff}
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-spark{filter:none !important;opacity:1}
+
+/* ---------- 4. ISI KARTU ANGKA ---------- */
+.kpi-v2-sub{font-size:12px;font-weight:600;color:var(--text2);margin-top:3px;line-height:1.3}
+.kpi-v2-meta{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.kpi-v2-bar{height:6px;border-radius:99px;background:rgba(120,95,85,.14);margin-top:10px;overflow:hidden}
+.kpi-v2-bar span{display:block;height:100%;border-radius:99px;background:var(--kpi-accent,var(--accent));transition:width .5s cubic-bezier(.22,.7,.2,1)}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-value{margin-bottom:6px}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-sub{font-size:11.5px}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-meta{font-size:11px}
+/* Kartu Penghimpunan berlatar coral penuh: teks kecil dan bar harus terang. */
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-sub,
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-meta{color:rgba(255,255,255,.9)}
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-bar{background:rgba(255,255,255,.28)}
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"] .kpi-v2-bar span{background:#fff}
+.kpi-lebar{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--muted)}
+.kpi-lebar button{
+  width:22px;height:22px;border-radius:7px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text2);cursor:pointer;line-height:1;font-size:13px;
+}
+.kpi-lebar button:hover{border-color:var(--accent-soft2);color:var(--accent-d)}
+.kpi-lebar b{min-width:12px;text-align:center;color:var(--text);font-size:12px}
+.dash-edit .kpi-v2{cursor:default}
+
+/* ---------- 5. KEPALA KARTU DUA BARIS ----------
+   Judul + keterangan kecil di kiri, keterangan grafik di kanan. */
+.dgrid .wc-h{align-items:flex-start}
+.dgrid .wc-kepala{min-width:0;flex:1 1 auto}
+.dgrid .wc-sub{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.35}
+.dgrid .wc-leg{
+  display:flex;align-items:center;gap:14px;font-size:12px;color:var(--muted);
+  margin-left:auto;flex:none;
+}
+.dgrid .wc-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+@media (max-width:640px){ .dgrid .wc-leg{display:none} }
+
+/* ---------- 6. BARIS 50/50 ----------
+   Sebaran Dana dan Kantor Layanan sama lebar. 50%-10px supaya dua kartu
+   ditambah satu gap 16 px pas 100%. */
+.dgrid .wc[data-asym="half"]{flex:1 1 calc(50% - 10px) !important}
+@media (max-width:1023px){
+  .dgrid .wc[data-asym="half"]{flex-basis:100% !important;width:100% !important;min-width:0 !important}
+}
+
+/* ---------- 7. SEBARAN DANA ---------- */
+.sebaran-tabs{
+  display:inline-flex;gap:2px;padding:3px;border-radius:10px;
+  background:var(--surface2,#f4eeea);border:1px solid var(--border);margin-bottom:12px;
+}
+.sebaran-tab{
+  border:0;background:transparent;padding:5px 10px;border-radius:7px;
+  font-size:11.5px;font-weight:700;color:var(--text2);cursor:pointer;
+}
+.sebaran-tab.on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(70,45,35,.1)}
+.sebaran-isi{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.sebaran-tabel{flex:1 1 200px;min-width:160px;font-size:12.5px;border-collapse:collapse}.sebaran-tabel th{font-size:10px;letter-spacing:.06em;color:var(--muted);text-align:left;padding:4px 6px;font-weight:800}
+.sebaran-tabel td{padding:7px 6px;border-top:1px solid var(--border2)}
+.sebaran-tabel .num{text-align:right;white-space:nowrap}
+.sebaran-titik{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:7px;vertical-align:middle}
+.sebaran-porsi{font-weight:700}
+.sebaran-donut{position:relative;width:110px;height:110px;flex:none;margin-left:auto}
+.sebaran-donut svg{width:100%;height:100%;display:block}
+.sebaran-donut-tengah{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;pointer-events:none;
+}
+.sebaran-donut-tengah b{font-family:var(--head);font-size:18px;color:var(--text);line-height:1.1}
+.sebaran-donut-tengah span{font-size:9.5px;color:var(--muted);max-width:72px;line-height:1.15}
+@media (max-width:520px){
+  .sebaran-donut{width:96px;height:96px}
+  .sebaran-isi{gap:12px}
+}
+
+/* ---------- 8. KANTOR LAYANAN ---------- */
+.kantor-tabel{width:100%;border-collapse:collapse;font-size:12.5px}
+.kantor-tabel th{font-size:10px;letter-spacing:.06em;color:var(--muted);text-align:left;padding:4px 6px;font-weight:800}
+.kantor-tabel td{padding:7px 6px;border-top:1px solid var(--border2)}
+.kantor-tabel .num{text-align:right;white-space:nowrap}
+.kantor-tabel tbody tr{cursor:pointer}
+.kantor-tabel tbody tr:hover td{background:var(--accent-soft)}
+.kantor-porsi{
+  display:inline-block;width:52px;height:5px;border-radius:99px;
+  background:rgba(120,95,85,.14);vertical-align:middle;margin-right:6px;overflow:hidden;
+}
+.kantor-porsi span{display:block;height:100%;background:var(--accent);border-radius:99px}
+.kantor-kaki,.kantor-lain{font-size:10.5px;color:var(--muted);margin-top:8px}
+/* Tabel di dalam kartu dasbor TIDAK boleh memakai min-width 540 px milik
+   tabel halaman (media query layar sempit di bagian 15): di kartu 370 px
+   tabel itu meluber 170 px dan menutupi isi kartu sebelahnya. */
+.dgrid .wc-b .kantor-tabel,
+.dgrid .wc-b .sebaran-tabel{min-width:0 !important;width:100%;table-layout:fixed}
+.dgrid .wc-b .kantor-tabel th,
+.dgrid .wc-b .kantor-tabel td,
+.dgrid .wc-b .sebaran-tabel th,
+.dgrid .wc-b .sebaran-tabel td{padding:7px 4px !important;white-space:normal}
+.dgrid .wc-b .kantor-tabel .num,
+.dgrid .wc-b .sebaran-tabel .num{text-align:right;white-space:nowrap}
+.dgrid .wc-b .kantor-tabel th:nth-child(1),.dgrid .wc-b .kantor-tabel td:nth-child(1){width:42%}
+.dgrid .wc-b .kantor-tabel th:nth-child(2),.dgrid .wc-b .kantor-tabel td:nth-child(2){width:30%}
+.dgrid .wc-b .kantor-tabel th:nth-child(3),.dgrid .wc-b .kantor-tabel td:nth-child(3){width:28%}
+.dgrid .wc-b .sebaran-tabel th:nth-child(1),.dgrid .wc-b .sebaran-tabel td:nth-child(1){width:46%}
+.dgrid .wc-b .sebaran-tabel th:nth-child(2),.dgrid .wc-b .sebaran-tabel td:nth-child(2){width:32%}
+.dgrid .wc-b .sebaran-tabel th:nth-child(3),.dgrid .wc-b .sebaran-tabel td:nth-child(3){width:22%}

@@ -55,8 +55,11 @@ const srv = http.createServer(async (req, res) => {
       /* Sidebar terbuka (label ikut tampil) seperti pengguna yang melebarkan
          menu. Bawaannya ciut, jadi tanpa ini judul grup tidak terukur. */
       if (x.navLebar) localStorage.setItem('sidebar_collapsed', 'false');
+      if (x.navW) localStorage.setItem('lz_nav_w', x.navW);
+      if (x.kpiW) localStorage.setItem('lz_kpi_w', x.kpiW);
+      if (x.preset) localStorage.setItem('lz_dash_preset', x.preset);
     } catch (_) {}
-  }, { t: TOKEN, tema, lay: process.env.LZ_LAY || '', navLebar: process.env.LZ_NAV_LEBAR === '1' });
+  }, { t: TOKEN, tema, lay: process.env.LZ_LAY || '', navLebar: process.env.LZ_NAV_LEBAR === '1', navW: process.env.LZ_NAV_W || '', kpiW: process.env.LZ_KPI_W || '', preset: process.env.LZ_PRESET || '' });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('GALAT', String(e).slice(0, 160)));
   await p.goto(A + '/', { waitUntil: 'domcontentloaded' });
@@ -83,22 +86,58 @@ const srv = http.createServer(async (req, res) => {
    * memasangnya ulang saat pemuatan selesai dan foto menangkap tirainya. */
   await p.addStyleTag({ content: '*, *::before, *::after{animation:none !important;transition:none !important;filter:none !important} .lz-muat,#boot,.lz.lz--full{display:none !important}' });
   await p.waitForTimeout(400);
+  /* Mode Atur Layout untuk menguji pengatur lebar kolom KPI. */
+  if (process.env.LZ_EDIT === '1') {
+    await p.click('#dashEditBtn');
+    await p.waitForTimeout(600);
+  }
   const u = await p.evaluate(() => ({
     lebarLayar: innerWidth, scrollW: document.documentElement.scrollWidth,
     wc: [...document.querySelectorAll('.dgrid .wc')].map((w) => {
       const r = w.getBoundingClientRect();
       const luber = [...w.querySelectorAll('*')].filter((e) => { if (e.ownerSVGElement) return false; const q = e.getBoundingClientRect(); return q.width > 0 && (q.right > r.right + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth > 0 && !(e.children && e.children.length)); }).slice(0, 3).map((e) => (typeof e.className === 'string' && e.className) ? e.className : e.tagName);
       const b = w.querySelector('.wc-b');
-      return { judul: (w.querySelector('.wc-t') || {}).textContent, kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height), isiTampil: !!b && getComputedStyle(b).display !== 'none', luber };
+      const sub = w.querySelector('.wc-sub'), leg = w.querySelector('.wc-leg');
+      return {
+        judul: (w.querySelector('.wc-t') || {}).textContent, sub: sub ? sub.textContent.trim() : '',
+        leg: leg ? leg.textContent.trim() : '', legKanan: leg ? Math.round(leg.getBoundingClientRect().right) : 0,
+        kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height),
+        isiTampil: !!b && getComputedStyle(b).display !== 'none', luber,
+        tabel: w.querySelectorAll('table tbody tr').length,
+        donut: w.querySelectorAll('.sebaran-donut svg').length,
+        tab: [...w.querySelectorAll('.sebaran-tab')].map((e) => ({ teks: e.textContent.trim(), on: e.classList.contains('on') })),
+      };
     }),
-    kpi: [...document.querySelectorAll('.kpis-v2 .kpi-v2')].map((k) => { const r = k.getBoundingClientRect(); return { label: (k.querySelector('.kpi-v2-label') || {}).textContent, kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; }),
-    /* Dock aksi cepat di kepala dasbor: empat tombol menu nyata. */
+    kpi: [...document.querySelectorAll('.kpis-v2 .kpi-v2')].map((k) => {
+      const r = k.getBoundingClientRect();
+      const bar = k.querySelector('.kpi-v2-bar'), isi = k.querySelector('.kpi-v2-bar span');
+      return {
+        label: (k.querySelector('.kpi-v2-label') || {}).textContent,
+        sub: (k.querySelector('.kpi-v2-sub') || {}).textContent || '',
+        meta: (k.querySelector('.kpi-v2-meta') || {}).textContent || '',
+        bar: bar && isi && bar.getBoundingClientRect().width ? Math.round(isi.getBoundingClientRect().width / bar.getBoundingClientRect().width * 100) : null,
+        stepper: !!k.querySelector('.kpi-lebar'),
+        teks: k.innerText.replace(/\s+/g, ' ').trim(),
+        spark: (() => { const s = k.querySelector('.kpi-v2-spark'); if (!s) return null; const q = s.getBoundingClientRect(); return { lebar: Math.round(q.width), tinggi: Math.round(q.height) }; })(),
+        /* Berapa bidang isi yang benar-benar tergambar di grafik mini. Kartu
+           arus dana harus 0: yang tergambar hanya garis. */
+        sparkIsi: (() => { const s = k.querySelector('.kpi-v2-spark'); if (!s) return null; return [...s.querySelectorAll('path')].filter((e) => { const f = getComputedStyle(e).fill; return f !== 'none' && getComputedStyle(e).display !== 'none'; }).length; })(),
+        kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height),
+      };
+    }),
+    /* Aksi cepat di kepala dasbor: tombol menu nyata. */
     dock: [...document.querySelectorAll('.dh-dock button')].map((b) => { const r = b.getBoundingClientRect(); return { judul: b.getAttribute('title') || b.getAttribute('aria-label') || '', kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; }),
+    periode: {
+      opsi: [...document.querySelectorAll('.dh-seg-opsi')].map((e) => ({ teks: e.textContent.trim(), on: e.classList.contains('on'), lebar: Math.round(e.getBoundingClientRect().width) })),
+      chip: (() => { const e = document.getElementById('dashPeriodeBtn'); if (!e) return null; const r = e.getBoundingClientRect(); return { kiri: Math.round(r.left), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; })(),
+      teks: (() => { const e = document.querySelector('.dh-periode-teks'); return e ? e.textContent.trim() : ''; })(),
+    },
     saklar: (() => { const e = document.querySelector('.dh-saklar'); if (!e) return null; const r = e.getBoundingClientRect(); return { lebar: Math.round(r.width), tinggi: Math.round(r.height) }; })(),
     /* Grup menu kiri hanya terukur saat sidebar dilebarkan (judulnya
        disembunyikan saat ciut, bukan dihapus dari DOM). */
     nav: {
       lebar: (() => { const e = document.getElementById('topnav'); return e ? Math.round(e.getBoundingClientRect().width) : 0; })(),
+      handle: !!document.getElementById('tnResize'),
       grup: [...document.querySelectorAll('.tn-grup')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map((e) => e.textContent.trim()),
       item: [...document.querySelectorAll('.tn-item')].map((e) => (e.querySelector('.tn-tip') || {}).textContent || ''),
     },
