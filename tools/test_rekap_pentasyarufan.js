@@ -78,8 +78,9 @@ cek('submenu Pentasyarufan hanya muncul bila akun berhak melihat pentasyarufan',
 cek('grafik pertumbuhan digambar di kanan panel saringan, bukan di kanan tabel',
   /function rmKartuGrafik\(/.test(app) && /Pertumbuhan /.test(app)
   && /class="rm-atas"/.test(app) && /id="rmGrafikSlot" class="rm-sisi"/.test(app));
-cek('gaya dua kolom dan penumpukan HP ada di styles.css',
-  /\.rm-atas\{[^}]*grid-template-columns:minmax\(0,1fr\) 320px/.test(css)
+cek('gaya dua kolom, panel ringkas, dan penumpukan HP ada di styles.css',
+  /\.rm-atas\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(340px,48%\)[^}]*align-items:stretch/.test(css)
+  && /\.rm-atas \.lap-panel\{[^}]*height:100%/.test(css)
   && /@media \(max-width:1100px\)\{\.rm-atas\{grid-template-columns:minmax\(0,1fr\)/.test(css));
 cek('uji tercatat di pelari utama', /test_rekap_pentasyarufan\.js/.test(runner));
 
@@ -304,12 +305,15 @@ async function siapkanDB() {
     cek('total periode pada grafik terisi', /[1-9]/.test(isi.angka), isi.angka);
 
     const posisi = await page.evaluate(() => {
-      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width) }; };
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
       return { panel: r('.rm-atas .lap-panel'), sisi: r('.rm-sisi'), tabel: r('#rmHasil .rm-kartu') };
     });
     cek('di 1280 grafik berada di SEBELAH KANAN panel saringan', posisi.panel && posisi.sisi
       && posisi.sisi.l >= posisi.panel.r && posisi.sisi.w >= 260,
       posisi);
+    cek('panel saringan dan kartu grafik sama tinggi', posisi.panel && posisi.sisi
+      && Math.abs(posisi.panel.h - posisi.sisi.h) <= 2,
+      [posisi.panel && posisi.panel.h, posisi.sisi && posisi.sisi.h]);
     cek('tabel di bawahnya memakai lebar penuh, lebih lebar dari grafik',
       posisi.tabel && posisi.sisi && posisi.tabel.w > posisi.sisi.w
       && posisi.tabel.t >= Math.max(posisi.panel.b, posisi.sisi.b) - 1,

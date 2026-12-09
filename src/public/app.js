@@ -2293,10 +2293,10 @@ function renderMemanjangForm() {
     return o;
   };
   var form = '<div class="fgrid">'
-    + fld(3, 'Kantor', '<select id="rm_kantor">' + kopt + '</select>')
-    + fld(2, 'Tahun', '<select id="rm_tahun">' + yopt + '</select>')
-    + fld(2, 'Dari Bulan', '<select id="rm_dari">' + mopt(RM_DARI) + '</select>')
-    + fld(2, 'Sampai Bulan', '<select id="rm_sampai">' + mopt(RM_SAMPAI) + '</select>')
+    + fld(12, 'Kantor', '<select id="rm_kantor">' + kopt + '</select>')
+    + fld(4, 'Tahun', '<select id="rm_tahun">' + yopt + '</select>')
+    + fld(4, 'Dari Bulan', '<select id="rm_dari">' + mopt(RM_DARI) + '</select>')
+    + fld(4, 'Sampai Bulan', '<select id="rm_sampai">' + mopt(RM_SAMPAI) + '</select>')
     + '</div>';
   var acts = '<button class="btn btn-primary" onclick="loadRekapMemanjang()">Tampilkan</button>'
     + '<button class="btn" onclick="unduhRekapMemanjang()">' + SVG_ICONS.cetak + ' Unduh PDF</button>';
@@ -2433,12 +2433,13 @@ function rmRupiah(n) {
   return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 }
 
-/* Ringkasan angka untuk label sumbu grafik: "10,3 miliar" jauh lebih
-   terbaca daripada "10.338.812.398" di lebar 46 px. */
+/* Ringkasan angka untuk label sumbu grafik. Satuan Indonesia dipakai apa
+   adanya (M = miliar, jt = juta, rb = ribu): label harus muat di 50 px
+   tanpa mengecilkan huruf sampai tak terbaca. */
 function rmRingkas(n) {
   n = Number(n) || 0;
-  if (n >= 1e9) return (Math.round(n / 1e8) / 10).toLocaleString('id-ID') + ' miliar';
-  if (n >= 1e6) return (Math.round(n / 1e5) / 10).toLocaleString('id-ID') + ' juta';
+  if (n >= 1e9) return (Math.round(n / 1e8) / 10).toLocaleString('id-ID') + ' M';
+  if (n >= 1e6) return (Math.round(n / 1e5) / 10).toLocaleString('id-ID') + ' jt';
   if (n >= 1e3) return Math.round(n / 1e3).toLocaleString('id-ID') + ' rb';
   return String(Math.round(n));
 }
@@ -2468,7 +2469,10 @@ function rmKartuGrafik(d) {
     if (v > maks) { maks = v; liMaks = i; }
   }
   var skala = Math.max(maks, 1);
-  var W = 320, H = 186, kiri = 50, kanan = 10, atas = 14, bawah = 26;
+  /* Lebar 460 sengaja jauh lebih lebar dari tinggi 130: kartu grafik kini
+     memakai kolom lebar di kanan panel saringan, dan bentuk melebar
+     membuat tingginya tidak menjulang melewati panel. */
+  var W = 460, H = 130, kiri = 50, kanan = 10, atas = 12, bawah = 24;
   var pw = W - kiri - kanan, ph = H - atas - bawah;
   function px(i) { return n === 1 ? (kiri + pw / 2) : (kiri + (i / (n - 1)) * pw); }
   function py(v) { return atas + ph - (v / skala) * ph; }
@@ -2486,7 +2490,7 @@ function rmKartuGrafik(d) {
       + '" stroke="rgba(100,116,139,' + (g === 3 ? '.2' : '.1') + ')" stroke-width="1"/>';
   }
   var sumbu = '<text class="rm-sumbu" x="' + (kiri - 7) + '" y="' + (atas + 4)
-      + '" text-anchor="end">' + rmRingkas(skala) + '</text>'
+      + '" text-anchor="end">Rp ' + rmRingkas(skala) + '</text>'
     + '<text class="rm-sumbu" x="' + (kiri - 7) + '" y="' + (atas + ph + 3) + '" text-anchor="end">0</text>';
 
   var label = '';
@@ -2523,15 +2527,14 @@ function rmKartuGrafik(d) {
   var periode = dari === sampai
     ? RM_BLN[dari - 1] + ' ' + d.tahun
     : RM_BLN[dari - 1] + ' – ' + RM_BLN[sampai - 1] + ' ' + d.tahun;
-  return '<div class="rm-kartu rm-grafik-kartu" style="--graf-warna:' + warna + '">'
+  return '<div class="rm-kartu rm-grafik-kartu">'
     + '<div class="rm-kartu-h"><span class="t">Pertumbuhan ' + (rmSalur() ? 'Pentasyarufan' : 'Penghimpunan') + '</span>'
     + '<span class="s">' + periode + '</span></div>'
     + '<div class="rm-grafik-isi">'
     + '<div class="rm-grafik-total">' + rmRupiah(total) + '</div>'
     + '<div class="rm-grafik-sub">total ' + (rmSalur() ? 'penyaluran' : 'penerimaan') + ' · rata-rata '
-    + rmRupiah(total / n) + ' per bulan</div>'
+    + rmRupiah(total / n) + ' per bulan · tertinggi ' + RM_BLN[dari - 1 + liMaks] + ' ' + rmRupiah(maks) + '</div>'
     + svg
-    + '<div class="rm-grafik-kaki">Tertinggi ' + RM_BLN[dari - 1 + liMaks] + ' · ' + rmRupiah(maks) + '</div>'
     + '</div></div>';
 }
 

@@ -2742,14 +2742,20 @@ html[data-theme="dark"] .rm-subtabs{background:rgba(255,255,255,.04)}
 .rm-subtab:hover{color:var(--text)}
 .rm-subtab.on{background:var(--grad-accent);color:#fff;box-shadow:0 8px 18px -12px rgba(var(--accent-rgb),.9)}
 
-/* Panel saringan di kiri, grafik pertumbuhan di kanan. Grafik dulu menempel
-   di kanan TABEL dan memakan 320 px, sehingga tabel terhimpit; sekarang
-   tabel di bawahnya memakai lebar penuh. */
-.rm-atas{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+/* Panel saringan di kiri, grafik pertumbuhan di kanan. Panel dibuat ringkas
+   (Kantor satu baris penuh, tiga pemilih di bawahnya) supaya lebarnya bisa
+   dikecilkan; sisa lebar diberikan ke grafik, dan kedua kartu ditarik sama
+   tinggi. Dulu grafik menempel di kanan TABEL dan memakan 320 px sehingga
+   tabel terhimpit. */
+.rm-atas{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,48%);gap:16px;align-items:stretch}
 .rm-atas > *{min-width:0}
-.rm-atas .lap-panel{max-width:none}
-.rm-sisi{min-width:0}
-.rm-sisi .rm-kartu{margin:0}
+.rm-atas .lap-panel{max-width:none;height:100%;display:flex;flex-direction:column}
+.rm-atas .lap-panel-h{padding:13px 18px 11px}
+.rm-atas .lap-panel-b{flex:1;padding:12px 18px 4px}
+.rm-atas .lap-panel-a{padding:12px 18px}
+.rm-atas .fgrid{gap:12px 12px}
+.rm-sisi{min-width:0;display:flex}
+.rm-sisi .rm-kartu{margin:0;width:100%}
 .rm-grafik-isi{padding:12px 16px 14px}
 .rm-grafik-total{font-family:var(--head);font-size:22px;font-weight:800;letter-spacing:-.025em;color:var(--text)}
 .rm-grafik-sub{font-size:11px;color:var(--muted);margin:2px 0 6px;line-height:1.45}
@@ -2757,9 +2763,6 @@ html[data-theme="dark"] .rm-subtabs{background:rgba(255,255,255,.04)}
 .rm-sisi svg text{font-family:var(--sans)}
 .rm-sisi svg .rm-bln{font-size:8px;fill:var(--muted);letter-spacing:.2px}
 .rm-sisi svg .rm-sumbu{font-size:7.5px;fill:var(--muted)}
-.rm-grafik-kaki{margin-top:10px;padding-top:9px;border-top:1px solid var(--border2);
-  font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.rm-grafik-kaki::before{content:'';width:7px;height:7px;border-radius:99px;background:var(--graf-warna,var(--accent));flex:none}
 .rm-grafik-kosong{border-style:dashed;background:transparent;box-shadow:none}
 .rm-grafik-kosong .rm-grafik-isi{padding:26px 16px}
 @media (min-width:1101px){.rm-sisi{position:sticky;top:12px}}
