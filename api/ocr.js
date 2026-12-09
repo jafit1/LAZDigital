@@ -26,6 +26,10 @@ const rpc = require('./rpc.js');
 const PENYEDIA = String(process.env.OCR_PENYEDIA || 'gemini').toLowerCase().trim();
 const KUNCI = String(process.env.OCR_API_KEY || '').trim();
 
+/* Gerbang lain yang berbicara protokol OpenAI (mis. Token Harbor) cukup
+   ditunjuk lewat OCR_BASE_URL; tanpa isian, tetap ke api.openai.com. */
+const DASAR_OPENAI = String(process.env.OCR_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+
 /* Sengaja memakai ALIAS "-latest", bukan nomor versi. Model bernomor punya masa
    pensiun: ia tetap terdaftar di ListModels tetapi panggilannya mulai dibalas
    404, dan fitur ini mati diam-diam sampai ada yang menyadarinya. Alias selalu
@@ -330,7 +334,7 @@ async function panggilGemini(model, b64, mime, prompt) {
 }
 
 async function panggilOpenAI(model, b64, mime, prompt) {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const res = await fetch(DASAR_OPENAI + '/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KUNCI },
     body: JSON.stringify({
@@ -459,7 +463,7 @@ async function ujiSatuModel(model) {
 /* ─── Daftar model yang benar-benar didukung kunci ini ─── */
 async function daftarModelPenyedia() {
   if (PENYEDIA === 'openai') {
-    const res = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + KUNCI } });
+    const res = await fetch(DASAR_OPENAI + '/models', { headers: { Authorization: 'Bearer ' + KUNCI } });
     const j = await res.json().catch(function () { return null; });
     if (!res.ok) throw galatPenyedia(res.status, j, '(daftar)');
     return ((j && j.data) || []).map(function (m) { return String(m.id); }).sort();
