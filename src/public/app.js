@@ -2303,7 +2303,11 @@ function renderMemanjangForm() {
   var desc = rmSalur()
     ? 'Nominal penyaluran per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah penerima. Sumbernya buku Pentasyarufan, kantor dibaca dari nama penerima atau program.'
     : 'Nominal per bulan memanjang ke kanan; kolom kecil di sebelahnya berisi jumlah muzaki / munfik / mudhohi. Bisa disaring satu KLL/ULL.';
-  host.innerHTML = rmSubmenu() + lapPanel(rmJudul(), desc, form, acts)
+  host.innerHTML = rmSubmenu()
+    + '<div class="rm-atas">'
+    + lapPanel(rmJudul(), desc, form, acts)
+    + '<div id="rmGrafikSlot" class="rm-sisi">' + (RM_DATA ? '' : rmGrafikKosong()) + '</div>'
+    + '</div>'
     + '<div id="rmHasil" class="lap-result"></div>';
   if (RM_DATA) rmRenderHasil();
 }
@@ -2424,56 +2428,118 @@ function rmDeretTotal(d) {
 }
 
 function rmRupiah(n) {
-  return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+  /* Dibulatkan ke rupiah penuh: pecahan sen membuat angka panjang dan
+     sulit dibaca, apalagi di kartu grafik. */
+  return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+}
+
+/* Ringkasan angka untuk label sumbu grafik: "10,3 miliar" jauh lebih
+   terbaca daripada "10.338.812.398" di lebar 46 px. */
+function rmRingkas(n) {
+  n = Number(n) || 0;
+  if (n >= 1e9) return (Math.round(n / 1e8) / 10).toLocaleString('id-ID') + ' miliar';
+  if (n >= 1e6) return (Math.round(n / 1e5) / 10).toLocaleString('id-ID') + ' juta';
+  if (n >= 1e3) return Math.round(n / 1e3).toLocaleString('id-ID') + ' rb';
+  return String(Math.round(n));
+}
+
+/* Garis halus tanpa lonjakan: titik kendali ditaruh mendatar di tengah dua
+   titik, jadi kurva tidak pernah melewati nilai terendah/tertinggi aslinya
+   (penting untuk angka uang, kurva yang melewati nol akan bohong). */
+function rmHalus(pts) {
+  if (!pts.length) return '';
+  var d = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+  for (var i = 1; i < pts.length; i++) {
+    var a = pts[i - 1], b = pts[i], mx = ((a[0] + b[0]) / 2).toFixed(1);
+    d += ' C' + mx + ',' + a[1].toFixed(1) + ' ' + mx + ',' + b[1].toFixed(1)
+      + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1);
+  }
+  return d;
 }
 
 function rmKartuGrafik(d) {
   var dari = d.bulanDari || 1, sampai = d.bulanSampai || 12;
   var deret = rmDeretTotal(d);
-  var max = 1;
-  for (var i = dari - 1; i < sampai; i++) if (deret[i] > max) max = deret[i];
-  var total = 0;
-  for (var j = dari - 1; j < sampai; j++) total += deret[j];
   var n = sampai - dari + 1;
-  var W = 300, H = 172, padX = 10, padT = 12, padB = 26;
-  var tinggi = H - padT - padB;
-  function px(i) { return n === 1 ? (W / 2) : (padX + (i / (n - 1)) * (W - 2 * padX)); }
-  function py(v) { return padT + tinggi - (v / max) * tinggi; }
+  var maks = 0, liMaks = 0, total = 0;
+  for (var i = 0; i < n; i++) {
+    var v = deret[dari - 1 + i];
+    total += v;
+    if (v > maks) { maks = v; liMaks = i; }
+  }
+  var skala = Math.max(maks, 1);
+  var W = 320, H = 186, kiri = 50, kanan = 10, atas = 14, bawah = 26;
+  var pw = W - kiri - kanan, ph = H - atas - bawah;
+  function px(i) { return n === 1 ? (kiri + pw / 2) : (kiri + (i / (n - 1)) * pw); }
+  function py(v) { return atas + ph - (v / skala) * ph; }
   var pts = [];
   for (var k = 0; k < n; k++) pts.push([px(k), py(deret[dari - 1 + k])]);
-  var garis = 'M' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' L');
-  var area = garis + ' L' + px(n - 1).toFixed(1) + ',' + (padT + tinggi) + ' L' + px(0).toFixed(1) + ',' + (padT + tinggi) + ' Z';
+  var garis = rmHalus(pts);
+  var dasar = (atas + ph).toFixed(1);
+  var area = garis + ' L' + px(n - 1).toFixed(1) + ',' + dasar + ' L' + px(0).toFixed(1) + ',' + dasar + ' Z';
+  var warna = rmSalur() ? '#0f9d76' : '#ea6a1e';
+
   var grid = '';
   for (var g = 0; g <= 3; g++) {
-    var gy = padT + (g / 3) * tinggi;
-    grid += '<line x1="' + padX + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padX) + '" y2="' + gy.toFixed(1) + '" stroke="rgba(100,116,139,.14)" stroke-width="1"/>';
+    var gy = (atas + (g / 3) * ph).toFixed(1);
+    grid += '<line x1="' + kiri + '" y1="' + gy + '" x2="' + (W - kanan) + '" y2="' + gy
+      + '" stroke="rgba(100,116,139,' + (g === 3 ? '.2' : '.1') + ')" stroke-width="1"/>';
   }
+  var sumbu = '<text class="rm-sumbu" x="' + (kiri - 7) + '" y="' + (atas + 4)
+      + '" text-anchor="end">' + rmRingkas(skala) + '</text>'
+    + '<text class="rm-sumbu" x="' + (kiri - 7) + '" y="' + (atas + ph + 3) + '" text-anchor="end">0</text>';
+
   var label = '';
   for (var b = 0; b < n; b++) {
-    label += '<text x="' + px(b).toFixed(1) + '" y="' + (H - 8) + '" font-size="8" fill="#94a3b8" text-anchor="middle">' + RM_BLN[dari - 1 + b] + '</text>';
+    label += '<text class="rm-bln" x="' + px(b).toFixed(1) + '" y="' + (H - 8)
+      + '" text-anchor="middle">' + RM_BLN[dari - 1 + b] + '</text>';
   }
-  var titik = pts.map(function (p) {
-    return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.4" fill="' + (rmSalur() ? '#0f9d76' : '#ea6a1e') + '"/>';
+  var titik = pts.map(function (p, idx) {
+    return idx === liMaks ? ''
+      : '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="1.9" fill="' + warna
+        + '" stroke="#fff" stroke-width="1"/>';
   }).join('');
-  var warna = rmSalur() ? '#0f9d76' : '#ea6a1e';
-  var periode = dari === sampai ? RM_BLN[dari - 1] + ' ' + d.tahun : RM_BLN[dari - 1] + ' – ' + RM_BLN[sampai - 1] + ' ' + d.tahun;
-  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik ' + (rmSalur() ? 'penyaluran' : 'penghimpunan') + ' per bulan">'
+  var pMaks = pts[liMaks] || [kiri, atas];
+  /* Titik tertinggi ditandai, tanpa teks angka di atasnya: angka itu sudah
+     ada di kaki kartu, dan dua label "2 juta" berdampingan dengan sumbu
+     kiri terbaca berisik. */
+  var puncak = '<line x1="' + pMaks[0].toFixed(1) + '" y1="' + pMaks[1].toFixed(1)
+      + '" x2="' + pMaks[0].toFixed(1) + '" y2="' + dasar + '" stroke="' + warna
+      + '" stroke-opacity=".28" stroke-dasharray="2 3"/>'
+    + '<circle cx="' + pMaks[0].toFixed(1) + '" cy="' + pMaks[1].toFixed(1)
+      + '" r="4" fill="' + warna + '" stroke="#fff" stroke-width="2"/>';
+
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Grafik '
+    + (rmSalur() ? 'penyaluran' : 'penghimpunan') + ' per bulan">'
     + '<defs><linearGradient id="rmGrad" x1="0" y1="0" x2="0" y2="1">'
-    + '<stop offset="0%" stop-color="' + warna + '" stop-opacity=".26"/>'
+    + '<stop offset="0%" stop-color="' + warna + '" stop-opacity=".28"/>'
     + '<stop offset="100%" stop-color="' + warna + '" stop-opacity="0"/>'
     + '</linearGradient></defs>'
-    + grid
+    + grid + sumbu
     + '<path d="' + area + '" fill="url(#rmGrad)" stroke="none"/>'
     + '<path d="' + garis + '" fill="none" stroke="' + warna + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'
-    + titik + label + '</svg>';
-  return '<div class="rm-sisi"><div class="rm-kartu rm-grafik-kartu">'
+    + titik + puncak + label + '</svg>';
+
+  var periode = dari === sampai
+    ? RM_BLN[dari - 1] + ' ' + d.tahun
+    : RM_BLN[dari - 1] + ' – ' + RM_BLN[sampai - 1] + ' ' + d.tahun;
+  return '<div class="rm-kartu rm-grafik-kartu" style="--graf-warna:' + warna + '">'
     + '<div class="rm-kartu-h"><span class="t">Pertumbuhan ' + (rmSalur() ? 'Pentasyarufan' : 'Penghimpunan') + '</span>'
     + '<span class="s">' + periode + '</span></div>'
     + '<div class="rm-grafik-isi">'
     + '<div class="rm-grafik-total">' + rmRupiah(total) + '</div>'
-    + '<div class="rm-grafik-sub">total ' + (rmSalur() ? 'penyaluran' : 'penerimaan') + ' · ' + n + ' bulan'
-    + ' · rata-rata ' + rmRupiah(total / n) + '</div>'
-    + svg + '</div></div></div>';
+    + '<div class="rm-grafik-sub">total ' + (rmSalur() ? 'penyaluran' : 'penerimaan') + ' · rata-rata '
+    + rmRupiah(total / n) + ' per bulan</div>'
+    + svg
+    + '<div class="rm-grafik-kaki">Tertinggi ' + RM_BLN[dari - 1 + liMaks] + ' · ' + rmRupiah(maks) + '</div>'
+    + '</div></div>';
+}
+
+function rmGrafikKosong() {
+  return '<div class="rm-kartu rm-grafik-kartu rm-grafik-kosong">'
+    + '<div class="rm-kartu-h"><span class="t">Pertumbuhan ' + (rmSalur() ? 'Pentasyarufan' : 'Penghimpunan') + '</span>'
+    + '<span class="s">belum ditampilkan</span></div>'
+    + '<div class="rm-grafik-isi"><div class="lap-empty">Pilih periode lalu tekan Tampilkan.</div></div></div>';
 }
 
 function rmRenderHasil() {
@@ -2488,10 +2554,12 @@ function rmRenderHasil() {
       'penyaluran per ashnaf per bulan', rmTabelC(d))
     + rmKartu('D. ' + (rmSalur() ? 'Penyaluran per Program' : 'Infak Dengan Pembatasan — per Program'),
       rmSalur() ? 'dibaca dari kolom program jurnal' : 'dibaca dari keterangan jurnal', rmTabelD(d));
-  /* Tabel di kiri, grafik pertumbuhan di kanan. Di layar sempit grafik
-     turun ke bawah supaya tabel tidak terhimpit jadi beberapa kolom. */
-  host.innerHTML = '<div class="rm-layout"><div class="rm-utama">' + kartu + '</div>'
-    + rmKartuGrafik(d) + '</div>';
+  /* Grafik pindah ke kanan panel saringan (lihat renderMemanjangForm), jadi
+     tabel di bawahnya memakai lebar penuh. Dulu grafik menempel di kanan
+     tabel dan memakan 320 px yang membuat tabel terhimpit. */
+  host.innerHTML = kartu;
+  var slot = el('rmGrafikSlot');
+  if (slot) slot.innerHTML = rmKartuGrafik(d);
 }
 
 function unduhRekapMemanjang() {

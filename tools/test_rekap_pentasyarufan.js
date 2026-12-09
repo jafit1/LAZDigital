@@ -75,11 +75,12 @@ cek('layar punya submenu Rekap Bulanan Penghimpunan dan Pentasyarufan',
   /Rekap Bulanan Penghimpunan/.test(app) && /Rekap Bulanan Pentasyarufan/.test(app) && /function rmSetMode\(/.test(app));
 cek('submenu Pentasyarufan hanya muncul bila akun berhak melihat pentasyarufan',
   /canDo\('pentasyarufan', ?'view'\)/.test(app));
-cek('grafik pertumbuhan digambar di samping kanan tabel',
-  /function rmKartuGrafik\(/.test(app) && /Pertumbuhan /.test(app) && /class="rm-layout"/.test(app) && /class="rm-sisi"/.test(app));
+cek('grafik pertumbuhan digambar di kanan panel saringan, bukan di kanan tabel',
+  /function rmKartuGrafik\(/.test(app) && /Pertumbuhan /.test(app)
+  && /class="rm-atas"/.test(app) && /id="rmGrafikSlot" class="rm-sisi"/.test(app));
 cek('gaya dua kolom dan penumpukan HP ada di styles.css',
-  /\.rm-layout\{[^}]*grid-template-columns:minmax\(0,1fr\) 320px/.test(css)
-  && /@media \(max-width:1100px\)\{[^}]*\.rm-layout\{grid-template-columns:minmax\(0,1fr\)/.test(css));
+  /\.rm-atas\{[^}]*grid-template-columns:minmax\(0,1fr\) 320px/.test(css)
+  && /@media \(max-width:1100px\)\{\.rm-atas\{grid-template-columns:minmax\(0,1fr\)/.test(css));
 cek('uji tercatat di pelari utama', /test_rekap_pentasyarufan\.js/.test(runner));
 
 /* ---------- B. Perilaku mesin ---------- */
@@ -262,13 +263,16 @@ async function siapkanDB() {
     await page.waitForSelector('#nav .tn-item', { timeout: 10000 });
 
     await page.evaluate(() => { LAP_TAB = 'memanjang'; viewLaporan(); });
-    await page.waitForSelector('#rm_kantor', { timeout: 10000 });
+    /* #rm_kantor adalah <select> asli yang disembunyikan lz-ui setelah
+       diganti dropdown khas aplikasi. Yang penting elemennya sudah ada,
+       bukan terlihat: nilainya tetap dibaca loadRekapMemanjang. */
+    await page.waitForSelector('#rm_kantor', { state: 'attached', timeout: 10000 });
     const subtabs = await page.evaluate(() => [...document.querySelectorAll('.rm-subtab')].map((b) => b.textContent.trim()));
     cek('dua submenu tampil di dalam Rekap Bulanan',
       subtabs.length === 2 && /Penghimpunan/.test(subtabs[0]) && /Pentasyarufan/.test(subtabs[1]), subtabs);
 
     await page.evaluate(() => rmSetMode('salur'));
-    await page.waitForSelector('#rm_kantor', { timeout: 10000 });
+    await page.waitForSelector('#rm_kantor', { state: 'attached', timeout: 10000 });
     const judul = await page.evaluate(() => {
       const t = document.querySelector('.lap-panel-t');
       const on = document.querySelector('.rm-subtab.on');
@@ -277,16 +281,18 @@ async function siapkanDB() {
     cek('judul panel berganti ke Pentasyarufan dan submenunya menyala',
       /Pentasyarufan/.test(judul.panel) && /Pentasyarufan/.test(judul.aktif), judul);
 
-    await page.selectOption('#rm_tahun', String(TAHUN));
+    /* Nilai dipasang langsung di <select> asli: dropdown khas aplikasi
+       hanyalah tampilan, loadRekapMemanjang membaca elemen ini. */
+    await page.evaluate((th) => { document.getElementById('rm_tahun').value = String(th); }, TAHUN);
     await page.evaluate(() => loadRekapMemanjang());
-    await page.waitForSelector('.rm-layout', { timeout: 20000 });
+    await page.waitForSelector('#rmHasil .rm-kartu', { timeout: 20000 });
     await page.waitForSelector('.rm-sisi svg', { timeout: 10000 });
 
     const isi = await page.evaluate(() => ({
       teksTabel: (document.querySelector('.rm-tabel') || {}).innerText || '',
       judulGrafik: (document.querySelector('.rm-sisi .t') || {}).textContent || '',
       titikGrafik: document.querySelectorAll('.rm-sisi svg path').length,
-      labelBulan: document.querySelectorAll('.rm-sisi svg text').length,
+      labelBulan: document.querySelectorAll('.rm-sisi svg text.rm-bln').length,
       angka: (document.querySelector('.rm-sisi .rm-grafik-total') || {}).textContent || '',
     }));
     cek('tabel Pentasyarufan memakai judul TOTAL PENYALURAN',
@@ -299,20 +305,23 @@ async function siapkanDB() {
 
     const posisi = await page.evaluate(() => {
       const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width) }; };
-      return { utama: r('.rm-utama'), sisi: r('.rm-sisi') };
+      return { panel: r('.rm-atas .lap-panel'), sisi: r('.rm-sisi'), tabel: r('#rmHasil .rm-kartu') };
     });
-    cek('di 1280 grafik berada di SEBELAH KANAN tabel', posisi.utama && posisi.sisi
-      && posisi.sisi.l >= posisi.utama.r && posisi.sisi.w >= 260,
+    cek('di 1280 grafik berada di SEBELAH KANAN panel saringan', posisi.panel && posisi.sisi
+      && posisi.sisi.l >= posisi.panel.r && posisi.sisi.w >= 260,
       posisi);
-    cek('tabel tetap mendapat ruang utama (lebih lebar dari grafik)', posisi.utama.w > posisi.sisi.w, posisi);
+    cek('tabel di bawahnya memakai lebar penuh, lebih lebar dari grafik',
+      posisi.tabel && posisi.sisi && posisi.tabel.w > posisi.sisi.w
+      && posisi.tabel.t >= Math.max(posisi.panel.b, posisi.sisi.b) - 1,
+      posisi);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     const hp = await page.evaluate(() => {
       const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width) }; };
-      return { utama: r('.rm-utama'), sisi: r('.rm-sisi'), gulir: document.documentElement.scrollWidth, lebar: window.innerWidth };
+      return { panel: r('.rm-atas .lap-panel'), sisi: r('.rm-sisi'), gulir: document.documentElement.scrollWidth, lebar: window.innerWidth };
     });
-    cek('di 390 grafik menumpuk DI BAWAH tabel', hp.utama && hp.sisi && hp.sisi.t >= hp.utama.b - 1, hp);
+    cek('di 390 grafik menumpuk DI BAWAH panel saringan', hp.panel && hp.sisi && hp.sisi.t >= hp.panel.b - 1, hp);
     cek('di 390 tidak ada gulir mendatar halaman', hp.gulir <= hp.lebar + 1, [hp.gulir, hp.lebar]);
 
     await page.setViewportSize({ width: 1280, height: 900 });
