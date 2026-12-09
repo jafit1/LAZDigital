@@ -128,6 +128,7 @@ const DAFTAR = [
   { label: 'Dashboard tindak lanjut: jumlah ringkas, izin, dan tautan saringan', berkas: 'test_dashboard_tindak_lanjut.js' },
   { label: 'Rekap memanjang: izin, kategori, jiwa unik, program terikat, PDF', berkas: 'test_rekap_memanjang.js' },
   { label: 'Dasbor Opsi 10 Hybrid: tata baru, Monitoring KLL, lipatan HP', berkas: 'test_dasbor_opsi10.js' },
+  { label: 'Dasbor v9: dua arus dana dominan, grafik penuh, Button Dock', berkas: 'test_dasbor_v9.js' },
   { label: 'Atur Layout: seret kartu dari seluruh kepala kartu', berkas: 'test_dasbor_drag.js' },
   { label: 'Atur Layout: seretan stabil tanpa lompatan', berkas: 'test_dasbor_drag_stabil.js' },
   { label: 'Transisi perpindahan menu mulus', berkas: 'test_transisi_menu.js' },

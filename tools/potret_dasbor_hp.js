@@ -48,7 +48,15 @@ const srv = http.createServer(async (req, res) => {
   const b = await chromium.launch(CHROMIUM);
   const ctx = await b.newContext({ viewport: { width: LEBAR, height: 900 }, timezoneId: 'Asia/Jakarta' });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
-  await ctx.addInitScript((x) => { try { localStorage.setItem('laz_token', x.t); localStorage.setItem('laz_theme', x.tema); if (x.lay) localStorage.setItem('laz_dashlayout', x.lay); } catch (_) {} }, { t: TOKEN, tema, lay: process.env.LZ_LAY || '' });
+  await ctx.addInitScript((x) => {
+    try {
+      localStorage.setItem('laz_token', x.t); localStorage.setItem('laz_theme', x.tema);
+      if (x.lay) localStorage.setItem('laz_dashlayout', x.lay);
+      /* Sidebar terbuka (label ikut tampil) seperti pengguna yang melebarkan
+         menu. Bawaannya ciut, jadi tanpa ini judul grup tidak terukur. */
+      if (x.navLebar) localStorage.setItem('sidebar_collapsed', 'false');
+    } catch (_) {}
+  }, { t: TOKEN, tema, lay: process.env.LZ_LAY || '', navLebar: process.env.LZ_NAV_LEBAR === '1' });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('GALAT', String(e).slice(0, 160)));
   await p.goto(A + '/', { waitUntil: 'domcontentloaded' });
@@ -84,6 +92,16 @@ const srv = http.createServer(async (req, res) => {
       return { judul: (w.querySelector('.wc-t') || {}).textContent, kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height), isiTampil: !!b && getComputedStyle(b).display !== 'none', luber };
     }),
     kpi: [...document.querySelectorAll('.kpis-v2 .kpi-v2')].map((k) => { const r = k.getBoundingClientRect(); return { label: (k.querySelector('.kpi-v2-label') || {}).textContent, kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; }),
+    /* Dock aksi cepat di kepala dasbor: empat tombol menu nyata. */
+    dock: [...document.querySelectorAll('.dh-dock button')].map((b) => { const r = b.getBoundingClientRect(); return { judul: b.getAttribute('title') || b.getAttribute('aria-label') || '', kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; }),
+    saklar: (() => { const e = document.querySelector('.dh-saklar'); if (!e) return null; const r = e.getBoundingClientRect(); return { lebar: Math.round(r.width), tinggi: Math.round(r.height) }; })(),
+    /* Grup menu kiri hanya terukur saat sidebar dilebarkan (judulnya
+       disembunyikan saat ciut, bukan dihapus dari DOM). */
+    nav: {
+      lebar: (() => { const e = document.getElementById('topnav'); return e ? Math.round(e.getBoundingClientRect().width) : 0; })(),
+      grup: [...document.querySelectorAll('.tn-grup')].filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).map((e) => e.textContent.trim()),
+      item: [...document.querySelectorAll('.tn-item')].map((e) => (e.querySelector('.tn-tip') || {}).textContent || ''),
+    },
   }));
   console.log(JSON.stringify(u, null, 1));
   fs.mkdirSync(FOTO, { recursive: true });

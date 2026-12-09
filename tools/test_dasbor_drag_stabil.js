@@ -59,7 +59,14 @@ const srv = http.createServer(async (req, res) => {
 
   const kotak = (id) => p.evaluate((id) => { const w = [...document.querySelectorAll('.dgrid .wc')].find((x) => x.getAttribute('data-id') === id); if (!w) return null; const r = w.getBoundingClientRect(); return { kiri: Math.round(r.left), atas: Math.round(r.top), lebar: Math.round(r.width), tinggi: Math.round(r.height) }; }, id);
 
-  // Ambil kartu Pilar (index 1) dan titik tekan pada teks judulnya
+  // Ambil kartu Pilar dan titik tekan pada teks judulnya. Sejak dasbor v9
+  // (9 Desember 2026) Tren berdiri sendiri selebar konten di atasnya, jadi
+  // Pilar bisa berada di bawah lipatan layar 900 px: gulir dulu ke tengah.
+  await p.evaluate(() => {
+    const w = [...document.querySelectorAll('.dgrid .wc')].find((x) => x.getAttribute('data-id') === 'pilar');
+    if (w) w.scrollIntoView({ block: 'center' });
+  });
+  await p.waitForTimeout(300);
   const mulai = await kotak('pilar');
   const px = mulai.kiri + mulai.lebar / 2, py = mulai.atas + 14;
 

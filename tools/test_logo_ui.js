@@ -229,16 +229,17 @@ const server = http.createServer(async (req, res) => {
     kepala.slice(0, 3).every((k) => k.ada && k.judul && !k.teks), kepala);
   cek('kepala dasbor: menu titik tiga sudah tidak ada', await p.evaluate(() => !document.getElementById('dashMenu_trigger')));
   cek('HP: ketiga tombol sesekali disembunyikan dari kepala dasbor', kepala.every((k) => k.ada && !k.tampil), kepala);
-  /* Pemilik: di HP tombol catat masuk/keluar juga dibuang, chip periode naik sebaris dengan salam, salam diperkecil. */
+  /* Pemilik: di HP tombol catat masuk/keluar juga dibuang, chip periode naik sebaris dengan salam, salam diperkecil.
+     Sejak dasbor v9 (9 Desember 2026) dua tombol panah diganti Button Dock, jadi yang diukur dock-nya. */
   const hpKepala = await p.evaluate(() => {
     const chip = document.getElementById('dashPeriodeBtn').getBoundingClientRect();
     const hi = document.querySelector('.dh-hi'), rh = hi.getBoundingClientRect();
-    return { catat: [...document.querySelectorAll('.dh-act-row .dh-catat')].map((e) => e.getBoundingClientRect().width),
+    return { catat: [...document.querySelectorAll('.dh-act-row .dh-dock .dh-dock-btn')].map((e) => e.getBoundingClientRect().width),
       chipLebar: chip.width, chipKanan: chip.right, layar: window.innerWidth, selisihAtas: Math.abs(chip.top - rh.top),
       tumpang: chip.left < rh.right && rh.width > 0 && chip.left < rh.left + hi.scrollWidth,
       salamPx: parseFloat(getComputedStyle(hi).fontSize), salamBaris: Math.round(rh.height / parseFloat(getComputedStyle(hi).lineHeight)) };
   });
-  cek('HP: tombol catat masuk dan keluar tidak tampil di kepala dasbor', hpKepala.catat.length === 2 && hpKepala.catat.every((w) => w === 0), hpKepala);
+  cek('HP: Button Dock (empat tombol catat dan menu) tidak tampil di kepala dasbor', hpKepala.catat.length === 4 && hpKepala.catat.every((w) => w === 0), hpKepala);
   cek('HP: chip periode tetap ada, sebaris dengan salam di kanan atas', hpKepala.chipLebar > 0 && hpKepala.selisihAtas <= 12 && hpKepala.chipKanan <= hpKepala.layar, hpKepala);
   cek('HP: salam diperkecil dan tetap satu baris di samping chip', hpKepala.salamPx <= 20 && hpKepala.salamBaris === 1, hpKepala);
   await p.click('.user-chip');

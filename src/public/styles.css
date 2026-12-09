@@ -3232,6 +3232,17 @@ html[data-theme="dark"] .lap-sub-row > td{background:rgba(255,255,255,.03)}
    di atas tab supaya tinggi bagian atas jendela tidak bertambah. */
 .imp-sumber-baris{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
 .imp-atas-baris{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* Baris sumber jurnal tidak boleh turun ke baris kedua hanya karena kalimat
+   petunjuknya panjang: terukur di 1280 px, tab 367 + sumber 680 = 1057 px di
+   ruang 1038 px, jadi seluruh blok turun dan kepala jendela jadi 185 px
+   (batas yang diuji 170). Dengan nowrap, kelompok sumber yang menyusut dan
+   petunjuknya yang turun di dalam kelompok itu, ditambah kalimat petunjuk yang
+   dipendekkan: kepala 161 px, jadi pratinjau dapat 24 px lebih tinggi.
+   Di layar sempit tetap membungkus seperti biasa. */
+@media (min-width:1024px){
+  .imp-atas-baris-berkas{flex-wrap:nowrap}
+  .imp-atas-baris-berkas .imp-sumber{flex:0 1 auto}
+}
 .imp-atas-baris .imp-tabs{margin-bottom:0}
 .imp-atas-baris-berkas{justify-content:space-between}
 .imp-sumber-l{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
@@ -7311,3 +7322,177 @@ body.jrb-modal-open, html.jrb-modal-open{overflow:hidden !important}
   }
   #lencanaPeran, #lencanaLingkup, #lencanaDriver{display:none !important}
 }
+
+/* ================================================================
+   DASBOR v9 (permintaan pemilik, 9 Desember 2026)
+
+   Tiga hal yang diubah, semuanya diukur lewat tools/test_dasbor_v9.js:
+   (1) dua arus dana dibuat lebih besar dari dua kartu pendukung,
+   (2) grafik tren selebar konten dan paling atas,
+   (3) Button Dock menggantikan dua tombol panah, sakelar tema menggantikan
+       ikon bulat, dan menu kiri dikelompokkan saat dilebarkan.
+
+   Selektornya sengaja panjang: aturan .kpis-v2 dan .kpi-v2 sudah ditimpa
+   berkali-kali dengan !important di berkas ini, jadi yang menang harus lebih
+   spesifik, bukan sekadar lebih bawah.
+   ================================================================ */
+
+/* ---------- 1. PROPORSI KARTU ANGKA ----------
+   2 : 2 : 1 : 1. Penghimpunan dan Pentasyarufan adalah angka yang dicari
+   orang; Donatur dan Target RAPB cukup dibaca sebagai persentase. */
+@media (min-width:1101px){
+  .dash-wrap .kpis-v2:not(.kpi-media):not(.kpi-surat):not(.is-lima):not(.is-tiga):not(.saldo-kpi){
+    grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) !important;
+  }
+  .dash-wrap .kpis-v2.is-tiga{
+    grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr) !important;
+  }
+}
+/* Di bawah 1101 px grid sudah dua kolom: dua arus dana memakai satu baris
+   penuh masing-masing, dua kartu pendukung berbagi baris ketiga. */
+@media (max-width:1100px){
+  .dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"]{grid-column:1 / -1}
+}
+
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"]{
+  padding:22px 22px !important;border-radius:22px !important;min-height:176px;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-value{
+  font-size:32px !important;letter-spacing:-.03em;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-label{
+  font-size:12.5px;letter-spacing:.5px;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-spark{
+  width:100%;max-width:230px;height:44px;opacity:1;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="utama"] .kpi-v2-bottom{
+  justify-content:flex-start;margin-top:auto;
+}
+
+/* Kartu Pentasyarufan: nada biru, pasangan dingin dari coral di sebelahnya. */
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="tasyaruf"]{
+  background:linear-gradient(160deg,var(--blue-bg) 0%,var(--surface) 78%) !important;
+  border-color:color-mix(in srgb,var(--blue) 22%,var(--border)) !important;
+}
+
+/* Cahaya kartu utama (pola uiverse.io/NK2552003/chatty-eel-90): halo coral
+   dan satu garis tipis di bibir atas kartu. Satu elemen saja. */
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"]{
+  box-shadow:0 18px 38px -20px rgba(var(--accent-rgb),.95) !important;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-kpi="himpun"]::after{
+  content:"";position:absolute;left:26px;right:26px;top:1px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,#FFD3C4,transparent);opacity:.9;
+}
+
+/* Kartu pendukung neumorphism (pola uiverse.io/icochran10/shy-sheep-51):
+   tanpa garis tepi, menonjol lewat dua bayangan, terang di kiri-atas dan
+   gelap di kanan-bawah. */
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"]{
+  background:linear-gradient(160deg,#FFFFFF 0%,#FBF7F5 100%) !important;
+  border-color:transparent !important;
+  box-shadow:-6px -6px 14px #FFFFFF,7px 8px 16px #E3D5CD !important;
+  padding:18px !important;border-radius:20px !important;
+}
+html[data-theme="dark"] .dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"]{
+  background:linear-gradient(160deg,#241D1B 0%,#1D1817 100%) !important;
+  box-shadow:-6px -6px 14px #2C2321,7px 8px 16px #080606 !important;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-value{
+  font-size:23px !important;margin-bottom:0;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-icon{
+  width:30px;height:30px;border-radius:9px;
+}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-top{margin-bottom:8px}
+.dash-wrap .kpis-v2 .kpi-v2[data-peran="kecil"] .kpi-v2-bottom{display:none}
+
+/* ---------- 2. GRAFIK TREN ----------
+   Selebar konten, dan bidang gambarnya dinaikkan supaya puncak September
+   terbaca sebagai puncak, bukan garis datar. */
+.dgrid .wc[data-id="tren"]{max-height:none}
+.dgrid .wc[data-id="tren"] .area-wrap{height:250px}
+.dgrid .wc[data-id="tren"] .legend{gap:18px;margin-top:10px;font-size:12.5px}
+@media (max-width:640px){
+  .dgrid .wc[data-id="tren"] .area-wrap{height:180px}
+}
+
+/* ---------- 3. BUTTON DOCK ----------
+   Pola uiverse.io/mithun2003/friendly-mayfly-77: satu wadah, empat tombol
+   kotak yang membesar saat disentuh. Tombol pertama menyala karena pekerjaan
+   paling sering. */
+.dh-dock{
+  display:flex;align-items:center;gap:6px;padding:4px;
+  border-radius:14px;background:var(--glass);border:1px solid var(--border);
+  box-shadow:0 1px 2px rgba(70,45,35,.04);
+}
+.dh-dock-btn{
+  width:32px;height:32px;flex:none;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text2);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:transform .18s cubic-bezier(.3,.7,.3,1),box-shadow .18s ease,background .18s ease,color .18s ease;
+}
+.dh-dock-btn:hover{
+  transform:translateY(-2px) scale(1.06);
+  box-shadow:0 8px 16px -8px rgba(70,45,35,.4);
+}
+.dh-dock-btn.utama{
+  background:var(--grad-accent);border-color:transparent;color:#fff;
+  box-shadow:0 8px 18px -8px rgba(var(--accent-rgb),.95);
+}
+.dh-dock-btn.salur{
+  background:var(--blue-bg);border-color:transparent;color:var(--blue);
+}
+html[data-theme="dark"] .dh-dock-btn.salur{background:var(--blue-bg);color:#9DB6FF}
+.dh-dock-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:480px){
+  .dh-dock-btn{width:30px;height:30px}
+}
+
+/* ---------- 4. SAKELAR TEMA ----------
+   Pola uiverse.io/Voxybuns/horrible-shrimp-47: jalur dan kenop. Kenop
+   bergeser sendiri lewat html[data-theme], jadi tidak ada yang digambar ulang
+   saat tema berganti; ikon di kanan menunjukkan tema tujuan. */
+.dh-quick-btn.dh-saklar{
+  width:58px !important;height:34px !important;min-width:58px !important;
+  padding:0 7px 0 6px !important;gap:5px !important;border-radius:12px !important;
+  display:inline-flex !important;align-items:center !important;justify-content:center !important;
+  background:var(--surface);border:1px solid var(--border);color:var(--muted);
+}
+.dh-saklar-jalur{
+  position:relative;display:inline-block;width:32px;height:18px;border-radius:9px;
+  background:#E4DAD4;transition:background .22s ease;
+}
+html[data-theme="dark"] .dh-saklar-jalur{background:var(--accent)}
+.dh-saklar-kenop{
+  position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.3);
+  transition:transform .22s cubic-bezier(.4,0,.2,1);
+}
+html[data-theme="dark"] .dh-saklar-kenop{transform:translateX(14px)}
+.dh-saklar-ikon{display:inline-flex;align-items:center}
+.dh-saklar-ikon svg{width:12px;height:12px;display:block}
+
+/* Di HP dock dan sakelar tema keluar dari kepala dasbor. Terukur di 390 px
+   (tools/potret_dasbor_hp.js): dengan keduanya ikut tampil, sapaan terlipat
+   lima baris dan sakelar terpotong di tepi kanan. Tombolnya tetap ada di menu
+   profil; dock kembali penuh begitu layar melebar. Terletak SETELAH aturan
+   dasar .dh-quick-btn.dh-saklar karena keduanya ber-!important: yang
+   belakangan menang. */
+@media (max-width:640px){
+  html .dh-act-row .dh-dock,
+  html .dh-act-row .dh-saklar{display:none !important}
+}
+
+/* ---------- 5. MENU KIRI BERKELOMPOK ----------
+   Judul grup hanya tampil saat sidebar dilebarkan. Saat ciut, bilahnya tetap
+   deretan ikon seperti sebelumnya (judul grup display:none). */
+.tn-grup{display:none}
+.app:not(.collapsed) .tn-grup{
+  display:block;padding:10px 12px 2px;
+  font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.app:not(.collapsed) .tn-grup:first-child{padding-top:0}
+
