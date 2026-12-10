@@ -104,6 +104,32 @@
     </header>
     <div class="tn-nav-scrim" id="navScrim" onclick="toggleSidebar()"></div>
     <main class="main"><div id="content"></div></main>
+    <!-- Menu cepat HP (gambar acuan dasbor v5): lima tujuan yang paling
+         sering dibuka, menempel di bawah supaya ibu jari tidak perlu
+         menjangkau tombol hamburger di atas. Disembunyikan di layar lebar
+         lewat CSS, bukan dihapus, agar tetap satu sumber markup. -->
+    <nav class="hp-tabbar" id="hpTabbar" aria-label="Menu cepat">
+      <button type="button" class="hp-tab" data-tab="dashboard" onclick="go('dashboard')" aria-label="Dasbor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>
+        <span>Dasbor</span>
+      </button>
+      <button type="button" class="hp-tab" data-tab="penghimpunan" onclick="go('penghimpunan')" aria-label="Penghimpunan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 18.5h16"/></svg>
+        <span>Himpun</span>
+      </button>
+      <button type="button" class="hp-tab" data-tab="pentasyarufan" onclick="go('pentasyarufan')" aria-label="Pentasyarufan">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10"/><path d="m7.5 14.5 4.5-4.5 4.5 4.5"/><path d="M4 5.5h16"/></svg>
+        <span>Salur</span>
+      </button>
+      <button type="button" class="hp-tab" data-tab="saldo" onclick="go('saldo')" aria-label="Saldo Kas dan Bank">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 15h2"/></svg>
+        <span>Saldo</span>
+      </button>
+      <button type="button" class="hp-tab" data-tab="donatur" onclick="go('donatur')" aria-label="Donatur">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+        <span>Donatur</span>
+      </button>
+    </nav>
   </div>
 
   <!-- ============ MODAL ROOT ============ -->

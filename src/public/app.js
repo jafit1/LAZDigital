@@ -620,7 +620,12 @@ function go(view){
   __ringanMulai();
   try { _goInti(view); } finally { __ringanSelesai(); }
 }
-function _goInti(view){window.REK_HOST='';window.LAY_HOST='';document.querySelectorAll('.tn-item').forEach(function(n){n.classList.remove('active');});var a=el('nav_'+view);if(a)a.classList.add('active');closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
+function _goInti(view){window.REK_HOST='';window.LAY_HOST='';document.querySelectorAll('.tn-item').forEach(function(n){n.classList.remove('active');});var a=el('nav_'+view);if(a)a.classList.add('active');
+  /* Menu cepat HP menyala mengikuti halaman yang sedang dibuka. Saldo KLL
+     ikut menyorot tab Saldo karena masih satu keluarga kas. */
+  var petaTab={dashboard:'dashboard',penghimpunan:'penghimpunan',pentasyarufan:'pentasyarufan',saldo:'saldo',kll:'saldo',donatur:'donatur'};
+  document.querySelectorAll('#hpTabbar .hp-tab').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===(petaTab[view]||''));});
+  closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
 
 /* ============ SALDO RINCI PER KONSOLIDASI / POS DANA ============
    Angka pembuka diambil dari sheet Analisa [2025] DATA-transaksi.xlsx
@@ -3925,12 +3930,15 @@ function kpiSpark(series,key){
   var vals=series.map(function(s){return s[key]||0;});
   var max=Math.max.apply(null,vals)||1,min=Math.min.apply(null,vals);
   var W=100,H=32,n=vals.length;
-  var pts=vals.map(function(v,i){var x=(i/(n-1||1))*W;var y=H-2-((v-min)/((max-min)||1))*(H-4);return x.toFixed(1)+','+y.toFixed(1);});
-  var d='M'+pts.join(' L');
+  var pts=vals.map(function(v,i){var x=(i/(n-1||1))*W;var y=H-2-((v-min)/((max-min)||1))*(H-4);return [x,y];});
+  /* Garis halus, bukan patah-patah: bentuknya sama dengan grafik tren
+     (rmHalus), jadi kartu angka dan grafik besar bercerita dengan bahasa
+     garis yang sama. */
+  var d=rmHalus(pts);
   var area=d+' L'+W+','+H+' L0,'+H+' Z';
-  var col=key==='himpun'?'#ea6a1e':key==='tasyaruf'?'#3b82f6':'#8b5cf6';
+  var col=key==='himpun'?'#f2704f':key==='tasyaruf'?'#4c7df0':'#8b5cf6';
   var gid='sg_'+key+'_'+Math.random().toString(36).slice(2,7);
-  return '<svg class="kpi-v2-spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".25"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#'+gid+')"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  return '<svg class="kpi-v2-spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".22"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs><path d="'+area+'" fill="url(#'+gid+')"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 }
 
 /* Kartu KPI: label, nominal, keterangan kecil, bar realisasi, dan grafik mini.
@@ -4004,23 +4012,63 @@ function areaLegend(){
 }
 function areaChart(series, denganLegenda){
   if(!series||!series.length)return '<div class="muted" style="padding:30px 0;text-align:center">Belum ada data.</div>';
-  var W=720,H=200,pad=8,n=series.length;
-  var all=series.reduce(function(a,s){return Math.max(a,s.himpun,s.tasyaruf);},0)||1;
-  function path(key){var pts=series.map(function(s,i){var x=pad+(i/(n-1||1))*(W-2*pad);var y=H-22-((s[key]||0)/all)*(H-40);return [x,y];});
-    var d='M'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L');
-    var a=d+' L'+(W-pad)+','+(H-22)+' L'+pad+','+(H-22)+' Z';return {line:d,area:a};}
-  var h=path('himpun'),t=path('tasyaruf');
-  var grid='';for(var g=0;g<=3;g++){var gy=22+g*((H-44)/3);grid+='<line x1="'+pad+'" y1="'+gy+'" x2="'+(W-pad)+'" y2="'+gy+'" stroke="rgba(100,116,139,.13)" stroke-width="1"/>';}
-  var labels=series.map(function(s,i){var x=pad+(i/(n-1||1))*(W-2*pad);return '<text x="'+x.toFixed(1)+'" y="'+(H-6)+'" font-size="9" fill="#94a3b8" text-anchor="middle">'+(s.bulan||'').slice(2)+'</text>';}).join('');
-  return '<div class="area-wrap"><svg class="area-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+
-    '<defs><linearGradient id="ah" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ea6a1e" stop-opacity=".26"/><stop offset="1" stop-color="#ea6a1e" stop-opacity="0"/></linearGradient>'+
-    '<linearGradient id="at" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".22"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>'+
-    grid+
-    '<path d="'+h.area+'" fill="url(#ah)"/><path d="'+t.area+'" fill="url(#at)"/>'+
-    '<path d="'+t.line+'" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'+
-    '<path d="'+h.line+'" fill="none" stroke="#ea6a1e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'+
-    labels+'</svg></div>'+
-    (denganLegenda===false?'':'<div class="legend"><span><i style="background:#ea6a1e"></i>Penghimpunan</span><span><i style="background:#3b82f6"></i>Pentasyarufan</span></div>');
+  /* Grafik dibuat dari dua bagian: SVG khusus garis dan bidang (boleh
+     direntangkan tanpa merusak huruf), lalu label bulan dan skala sebagai
+     HTML di luarnya. Dulu semua label ada di dalam SVG yang direntangkan
+     preserveAspectRatio="none", jadi hurufnya gepeng di layar HP. */
+  var W=720,H=240,n=series.length;
+  var maks=1,puncakI=0,puncakV=0;
+  series.forEach(function(s,i){
+    var v=Math.max(Number(s.himpun)||0,Number(s.tasyaruf)||0);
+    if(v>puncakV){puncakV=v;puncakI=i;}
+    if(v>maks)maks=v;
+  });
+  maks=maks*1.12;
+  function px(i){return n===1?W/2:(i/(n-1))*W;}
+  function py(v){return H-((v||0)/maks)*H;}
+  function jalur(key){
+    var pts=series.map(function(s,i){return [px(i),py(Number(s[key])||0)];});
+    var d=rmHalus(pts);
+    return {d:d,a:d+' L'+px(n-1).toFixed(1)+','+H+' L0,'+H+' Z'};
+  }
+  var h=jalur('himpun'), t=jalur('tasyaruf'), grid='';
+  for(var g=0;g<=3;g++){
+    var gy=(g/3*H).toFixed(1);
+    grid+='<line x1="0" y1="'+gy+'" x2="'+W+'" y2="'+gy+'" vector-effect="non-scaling-stroke" stroke="rgba(150,141,135,'+(g===3?'.3':'.14')+')" stroke-width="1"/>';
+  }
+  var svg='<svg class="area-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'
+    +'<defs>'
+    +'<linearGradient id="ah" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2704f" stop-opacity=".26"/><stop offset="1" stop-color="#f2704f" stop-opacity="0"/></linearGradient>'
+    +'<linearGradient id="at" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c7df0" stop-opacity=".2"/><stop offset="1" stop-color="#4c7df0" stop-opacity="0"/></linearGradient>'
+    +'</defs>'
+    +grid
+    +'<path d="'+t.a+'" fill="url(#at)"/><path d="'+h.a+'" fill="url(#ah)"/>'
+    +'<path d="'+t.d+'" fill="none" stroke="#4c7df0" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>'
+    +'<path d="'+h.d+'" fill="none" stroke="#f2704f" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>'
+    +'</svg>';
+  var ylab='<div class="area-y" aria-hidden="true"><span>'+rmRingkas(maks)+'</span><span>'+rmRingkas(maks/2)+'</span><span>0</span></div>';
+  /* Label bulan memakai singkatan Indonesia (Jan, Feb, ...) dari nomor
+     bulan, bukan "26-01": tiga huruf muat di sel selebar ~25 px di HP,
+     sedangkan lima karakter meluber keluar kartu. */
+  var xlab='<div class="area-x" aria-hidden="true">'+series.map(function(s){
+    var mi=parseInt(String(s.bulan||'').slice(5,7),10)-1;
+    return '<span>'+esc((mi>=0&&mi<12)?RM_BLN[mi]:String(s.bulan||'').slice(2))+ '</span>';
+  }).join('')+'</div>';
+  /* Penanda puncak seperti kartu acuan v5: titik + nilai + nama bulannya.
+     Hanya penanda, bukan tooltip; angkanya diambil dari deret yang sama. */
+  var puncak=series[puncakI]||{};
+  var pn=(Number(puncak.himpun)||0)>=(Number(puncak.tasyaruf)||0)?Number(puncak.himpun)||0:Number(puncak.tasyaruf)||0;
+  var pctPuncak=px(puncakI)/W*100;
+  /* Di tepi kanan/kiri label dijepit ke dalam bidang gambar, kalau tidak
+     kotaknya menggantung keluar kartu dan terpotong layar. */
+  var kelasPuncak=pctPuncak>82?' ujung-kanan':(pctPuncak<18?' ujung-kiri':'');
+  var penanda='<div class="area-puncak'+kelasPuncak+'" style="left:'+pctPuncak.toFixed(2)+'%;top:'+(py(pn)/H*100).toFixed(2)+'%" aria-hidden="true">'
+    +'<i></i><div class="area-puncak-lb"><b>'+rpRingkas(pn)+'</b><small>'+esc(formatMonthYear(puncak.bulan))+'</small></div></div>';
+  return '<div class="area-wrap">'
+    +'<div class="area-plot">'+ylab+'<div class="area-gambar">'+svg+penanda+'</div></div>'
+    +xlab
+    +'</div>'
+    +(denganLegenda===false?'':'<div class="legend"><span><i style="background:#f2704f"></i>Penghimpunan</span><span><i style="background:#4c7df0"></i>Pentasyarufan</span></div>');
 }
 function barsWidget(obj){
   var k=Object.keys(obj||{});if(!k.length)return '<div class="muted" style="padding:18px 0;text-align:center">Belum ada data.</div>';
