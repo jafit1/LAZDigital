@@ -7745,6 +7745,17 @@ html[data-theme="dark"]{
 .area-puncak-lb small{display:block;font-size:9px;color:var(--muted);margin-top:1px}
 .area-puncak.ujung-kiri .area-puncak-lb{left:0;transform:none}
 .area-puncak.ujung-kanan .area-puncak-lb{left:auto;right:0;transform:none}
+.area-hit{position:absolute;top:0;bottom:0;width:clamp(28px,8%,56px);transform:translateX(-50%);border:0;background:transparent;cursor:crosshair;z-index:3;padding:0;-webkit-tap-highlight-color:transparent}
+.area-hit:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:8px}
+.area-hit::after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed transparent;transform:translateX(-50%);transition:border-color .14s ease}
+.area-hit:hover::after,.area-hit.on::after{border-color:rgba(242,112,79,.42)}
+.area-tooltip{position:absolute;left:0;top:8px;z-index:4;display:none;min-width:156px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:0 10px 24px rgba(70,45,35,.16);font-size:10.5px;color:var(--text);pointer-events:none}
+.area-tooltip.tampil{display:flex;flex-direction:column;gap:4px}
+.area-tooltip b{font-family:var(--head);font-size:11px;margin-bottom:2px}
+.area-tooltip span{display:flex;align-items:center;gap:5px;white-space:nowrap;color:var(--muted)}
+.area-tooltip strong{margin-left:auto;color:var(--text);font-weight:700}
+.area-tip-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#f2704f}
+.area-tip-dot.tasyaruf{background:#4c7df0}
 
 /* ---------- 2. Kartu widget ---------- */
 .dgrid .wc{

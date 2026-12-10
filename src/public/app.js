@@ -4064,11 +4064,36 @@ function areaChart(series, denganLegenda){
   var kelasPuncak=pctPuncak>82?' ujung-kanan':(pctPuncak<18?' ujung-kiri':'');
   var penanda='<div class="area-puncak'+kelasPuncak+'" style="left:'+pctPuncak.toFixed(2)+'%;top:'+(py(pn)/H*100).toFixed(2)+'%" aria-hidden="true">'
     +'<i></i><div class="area-puncak-lb"><b>'+rpRingkas(pn)+'</b><small>'+esc(formatMonthYear(puncak.bulan))+'</small></div></div>';
+  /* Setiap bulan punya bidang sentuh nyata. Grafik sebelumnya hanya SVG
+     dekoratif: pada HP tidak ada cara memilih bulan atau membandingkan dua
+     arus. Bidang selebar satu sel ini memberi target sentuh yang nyaman
+     tanpa mengubah bentuk garis. */
+  var hit='';
+  series.forEach(function(s,i){
+    var x=(px(i)/W*100).toFixed(2);
+    hit+='<button type="button" class="area-hit" style="left:'+x+'%" data-bulan="'+esc(formatMonthYear(s.bulan))+'" data-himpun="'+esc(rp(Number(s.himpun)||0))+'" data-tasyaruf="'+esc(rp(Number(s.tasyaruf)||0))+'" onclick="areaChartPilih('+i+',this)" aria-label="Lihat data '+esc(formatMonthYear(s.bulan))+'"></button>';
+  });
   return '<div class="area-wrap">'
-    +'<div class="area-plot">'+ylab+'<div class="area-gambar">'+svg+penanda+'</div></div>'
+    +'<div class="area-plot">'+ylab+'<div class="area-gambar">'+svg+penanda+hit+'<div class="area-tooltip" role="status" aria-live="polite"></div></div></div>'
     +xlab
     +'</div>'
     +(denganLegenda===false?'':'<div class="legend"><span><i style="background:#f2704f"></i>Penghimpunan</span><span><i style="background:#4c7df0"></i>Pentasyarufan</span></div>');
+}
+function areaChartPilih(index, tombol){
+  var bidang=tombol && tombol.parentNode;
+  if(!bidang)return;
+  bidang.querySelectorAll('.area-hit.on').forEach(function(n){n.classList.remove('on');});
+  tombol.classList.add('on');
+  var tip=bidang.querySelector('.area-tooltip');
+  if(!tip)return;
+  /* Tooltip mengikuti titik yang dipilih, tetapi dijepit ke dalam kartu
+     ketika pengguna menyentuh dua bulan terakhir. */
+  if(tombol.offsetLeft > bidang.clientWidth * .68){ tip.style.left='auto'; tip.style.right='0'; }
+  else { tip.style.left='0'; tip.style.right='auto'; }
+  tip.innerHTML='<b>'+esc(tombol.getAttribute('data-bulan')||'')+'</b>'
+    +'<span><i class="area-tip-dot himpun"></i>Penghimpunan <strong>'+esc(tombol.getAttribute('data-himpun')||'Rp 0')+'</strong></span>'
+    +'<span><i class="area-tip-dot tasyaruf"></i>Pentasyarufan <strong>'+esc(tombol.getAttribute('data-tasyaruf')||'Rp 0')+'</strong></span>';
+  tip.classList.add('tampil');
 }
 function barsWidget(obj){
   var k=Object.keys(obj||{});if(!k.length)return '<div class="muted" style="padding:18px 0;text-align:center">Belum ada data.</div>';

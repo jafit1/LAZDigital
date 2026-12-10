@@ -19,6 +19,8 @@ const iArea = app.indexOf('function areaChart(');
 const isiArea = iArea >= 0 ? app.slice(iArea, app.indexOf('function barsWidget(', iArea)) : '';
 cek('grafik tren memakai garis halus rmHalus untuk kedua deret',
   /rmHalus\(pts\)/.test(isiArea) && /jalur\('himpun'\)/.test(isiArea) && /jalur\('tasyaruf'\)/.test(isiArea));
+cek('grafik tren punya titik sentuh dan tooltip data per bulan',
+  /area-hit/.test(isiArea) && /area-tooltip/.test(isiArea) && /areaChartPilih/.test(app));
 cek('label sumbu dan bulan adalah HTML di luar SVG (tidak ikut direntangkan)',
   /class="area-y"/.test(isiArea) && /class="area-x"/.test(isiArea) && !/<text[\s>]/.test(isiArea));
 cek('label bulan singkatan Indonesia dari nomor bulan, bukan 26-01',
