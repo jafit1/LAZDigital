@@ -608,7 +608,19 @@ function saveProfile(){
   gas('apiUpdateMyProfile')(TOKEN,d).then(function(){ME.nama=nama;if(PROF_FOTO)SETTINGS['uf_'+ME.id]=PROF_FOTO;PROF_FOTO=null;closeModal();startApp();toast('Profil tersimpan');}).catch(handleErr);
 }
 function resizeImg(file,max,cb,fmt){var r=new FileReader();r.onload=function(ev){var img=new Image();img.onload=function(){var w=img.width,h=img.height;if(w>h){if(w>max){h=h*max/w;w=max;}}else{if(h>max){w=w*max/h;h=max;}}var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);cb(c.toDataURL(fmt==='jpeg'?'image/jpeg':'image/png',0.85));};img.src=ev.target.result;};r.readAsDataURL(file);}
-function go(view){window.REK_HOST='';window.LAY_HOST='';document.querySelectorAll('.tn-item').forEach(function(n){n.classList.remove('active');});var a=el('nav_'+view);if(a)a.classList.add('active');closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
+/* Hitungan "pindah tab ringan". Selama > 0, permintaan yang lahir dari
+   perpindahan tab tidak memunculkan selubung logo penuh: bilah tipis di atas
+   dan transisi halaman (view-anim / swap-in) sudah cukup. Dipasang di
+   go(), setLapTab(), dan rmSetMode(). */
+var __ringan = 0, __panggilanRingan = [];
+function __ringanMulai(){ __ringan++; }
+function __ringanSelesai(){ if(__ringan>0) __ringan--; }
+
+function go(view){
+  __ringanMulai();
+  try { _goInti(view); } finally { __ringanSelesai(); }
+}
+function _goInti(view){window.REK_HOST='';window.LAY_HOST='';document.querySelectorAll('.tn-item').forEach(function(n){n.classList.remove('active');});var a=el('nav_'+view);if(a)a.classList.add('active');closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
 
 /* ============ SALDO RINCI PER KONSOLIDASI / POS DANA ============
    Angka pembuka diambil dari sheet Analisa [2025] DATA-transaksi.xlsx
@@ -2249,7 +2261,7 @@ function rmSetMode(m) {
   var adaData = !!RM_DATA;
   RM_DATA = null; RM_KANTOR = '';
   renderMemanjangForm();
-  if (adaData) loadRekapMemanjang();
+  if (adaData) { __ringanMulai(); try { loadRekapMemanjang(); } finally { __ringanSelesai(); } }
 }
 
 function rmSubmenu() {
@@ -2681,20 +2693,23 @@ function renderLaporanShell(){
   else renderBroadcastForm();
 }
 function setLapTab(t){
-  LAP_TAB=t;
-  var tabs=document.querySelectorAll('.lap-tabs .lap-tab');
-  if(!tabs.length){renderLaporanShell();return;}
-  tabs.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab')===t); });
-  var body=el('lapBody'); if(body){ body.classList.remove('swap-in'); void body.offsetWidth; body.classList.add('swap-in'); }
-  if(t==='himpun')renderLapRekap('himpun');
-  else if(t==='memanjang')renderMemanjangForm();
-  else if(t==='salur')renderLapRekap('salur');
-  else if(t==='harian')renderHarianForm();
-  else if(t==='kwitansi')renderKwForm();
-  else if(t==='a2')renderA2Form();
-  else if(t==='jurnal')renderJurnalForm();
-  else if(t==='closing')renderClosingForm();
-  else renderBroadcastForm();
+  __ringanMulai();
+  try {
+    LAP_TAB=t;
+    var tabs=document.querySelectorAll('.lap-tabs .lap-tab');
+    if(!tabs.length){renderLaporanShell();return;}
+    tabs.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab')===t); });
+    var body=el('lapBody'); if(body){ body.classList.remove('swap-in'); void body.offsetWidth; body.classList.add('swap-in'); }
+    if(t==='himpun')renderLapRekap('himpun');
+    else if(t==='memanjang')renderMemanjangForm();
+    else if(t==='salur')renderLapRekap('salur');
+    else if(t==='harian')renderHarianForm();
+    else if(t==='kwitansi')renderKwForm();
+    else if(t==='a2')renderA2Form();
+    else if(t==='jurnal')renderJurnalForm();
+    else if(t==='closing')renderClosingForm();
+    else renderBroadcastForm();
+  } finally { __ringanSelesai(); }
 }
 /* Panel seragam untuk tab Jurnal & Broadcast, mengikuti gaya kartu Laporan. */
 function lapPanel(title,desc,inner,actions){
@@ -3655,8 +3670,21 @@ document.addEventListener('visibilitychange',function(){
 /* ====== v4: loader, modal konfirmasi, animasi transisi ====== */
 function __barEl(){ var b=document.getElementById('topbar-loader'); if(!b){ b=document.createElement('div'); b.id='topbar-loader'; document.body.appendChild(b);} return b; }
 var __pending=0;
-function __barShow(){ __pending++; __barEl().classList.add('active'); try{ LZ.sibukMulai(); }catch(e){} }
-function __barHide(){ __pending--; if(__pending<=0){ __pending=0; var b=__barEl(); b.style.width='100%'; setTimeout(function(){ b.classList.remove('active'); b.style.width=''; },250); try{ LZ.sibukSelesai(); }catch(e){} } }
+function __barShow(){
+  __pending++;
+  var ringan = __ringan > 0;
+  __panggilanRingan.push(ringan);
+  __barEl().classList.add('active');
+  /* Selubung logo hanya untuk proses berat. Pindah tab (ringan) cukup
+     transisi halaman dan bilah tipis, tanpa layar penuh yang berkedip. */
+  if(!ringan){ try{ LZ.sibukMulai(); }catch(e){} }
+}
+function __barHide(){
+  var ringan = __panggilanRingan.pop();
+  __pending--;
+  if(!ringan && __panggilanRingan.indexOf(false) < 0){ try{ LZ.sibukSelesai(); }catch(e){} }
+  if(__pending<=0){ __pending=0; var b=__barEl(); b.style.width='100%'; setTimeout(function(){ b.classList.remove('active'); b.style.width=''; },250); }
+}
 
 function confirmDialog(opts){ opts=opts||{}; return new Promise(function(resolve){
   var ov=document.createElement('div'); ov.className='cd-overlay';

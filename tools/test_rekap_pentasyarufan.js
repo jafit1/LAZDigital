@@ -38,6 +38,7 @@ const skema = require(path.join(AKAR, 'lib', 'laz-skema.js'));
 const engineTeks = fs.readFileSync(path.join(AKAR, 'api', '_engine.js'), 'utf8');
 const app = fs.readFileSync(path.join(AKAR, 'src', 'public', 'app.js'), 'utf8');
 const css = fs.readFileSync(path.join(AKAR, 'src', 'public', 'styles.css'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(AKAR, 'src', 'public', 'index.html'), 'utf8');
 const runner = fs.readFileSync(path.join(AKAR, 'tools', 'jalankan-uji.js'), 'utf8');
 
 let ok = 0, gagal = 0;
@@ -83,6 +84,12 @@ cek('gaya dua kolom, panel ringkas, dan penumpukan HP ada di styles.css',
   && /\.rm-atas \.lap-panel\{[^}]*height:100%/.test(css)
   && /@media \(max-width:1100px\)\{\.rm-atas\{grid-template-columns:minmax\(0,1fr\)/.test(css));
 cek('uji tercatat di pelari utama', /test_rekap_pentasyarufan\.js/.test(runner));
+cek('layar pembuka tidak lagi memakai batang pemuat, animasi logo tetap',
+  !/class="lz-bar"/.test(indexHtml) && /id="bootLama"/.test(indexHtml) && /LZLogo\.muat/.test(app));
+cek('pindah tab ditandai ringan supaya tidak memicu selubung logo',
+  /function go\(view\)\{\s*__ringanMulai\(\)/.test(app)
+  && /function setLapTab\(t\)\{\s*__ringanMulai\(\)/.test(app)
+  && /if \(adaData\) \{ __ringanMulai\(\)/.test(app));
 
 /* ---------- B. Perilaku mesin ---------- */
 async function siapkanDB() {
@@ -262,6 +269,30 @@ async function siapkanDB() {
     await page.click('#loginBtn');
     await page.waitForFunction(() => !document.getElementById('appView').classList.contains('hidden'), null, { timeout: 20000 });
     await page.waitForSelector('#nav .tn-item', { timeout: 10000 });
+
+    /* ---------- D0. PINDAH TAB RINGAN TANPA SELUBUNG LOGO ---------- */
+    /* Selubung penuh baru muncul pada proses berat. Saat pindah tab,
+       walaupun RPC-nya lambat, yang boleh tampil hanya bilah tipis dan
+       transisi halaman. Dipantau lewat MutationObserver supaya kedipan
+       sesaat pun tidak lolos. */
+    await page.evaluate(() => {
+      window.__sibukPernah = false;
+      new MutationObserver(() => {
+        const s = document.getElementById('lzSibuk');
+        if (s && s.classList.contains('tampil')) window.__sibukPernah = true;
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    });
+    await page.route('**/api/rpc', async (route) => { await new Promise((r) => setTimeout(r, 1400)); try { await route.continue(); } catch (_) { /* ditutup */ } });
+    await page.evaluate(() => go('penghimpunan'));
+    await page.waitForTimeout(1700);
+    cek('pindah tab dengan RPC lambat tidak memunculkan selubung logo',
+      await page.evaluate(() => !window.__sibukPernah));
+    await page.evaluate(() => { window.__sibukPernah = false; gas('apiListLayanan')(TOKEN).catch(() => {}); });
+    await page.waitForTimeout(1200);
+    cek('proses berat di luar pindah tab tetap memakai selubung logo',
+      await page.evaluate(() => !!window.__sibukPernah));
+    await page.waitForTimeout(700);
+    await page.unroute('**/api/rpc');
 
     await page.evaluate(() => { LAP_TAB = 'memanjang'; viewLaporan(); });
     /* #rm_kantor adalah <select> asli yang disembunyikan lz-ui setelah
