@@ -70,6 +70,10 @@ cek('endpoint membaca opsi.mode dan memeriksa izin modul yang sesuai',
   && /_requirePerm\(t, mode === 'salur' \? 'pentasyarufan' : 'penghimpunan', 'view'\)/.test(engineTeks));
 cek('tabel pentasyarufan punya penggolong sendiri, bukan memakai jenis dana penghimpunan',
   /function _rekapKategoriSalur\(r\)/.test(engineTeks));
+cek('Rekap Pentasyarufan membaca UMP sebagai penyaluran dan melewati LPJ',
+  /UMP yang sudah masuk sebagai/.test(engineTeks)
+  && /LPJ sengaja tidak dibaca di sini/.test(engineTeks)
+  && /\^UMP\\s\+LPJ\\b\|\^LPJ\\s\+UMP\\b/.test(engineTeks));
 cek('jawaban menyebut modenya supaya layar tidak menebak',
   /mode: mode, tahun: tahun/.test(engineTeks));
 cek('layar punya submenu Rekap Bulanan Penghimpunan dan Pentasyarufan',
@@ -127,6 +131,9 @@ async function siapkanDB() {
     namaPenerima: 'Penerima Qurban', jumlah: 400000, metode: 'Cash/Tunai' });
   await P({ tanggal: TAHUN + '-02-03', ashnaf: 'Fakir', sumberDana: 'Amil', program: '',
     namaPenerima: 'Penerima Amil', jumlah: 100000, metode: 'Transfer Bank' });
+  /* UMP masuk Pentasyarufan langsung sebagai penyaluran. LPJ ada untuk fitur lain dan tidak ikut Rekap Bulanan. */
+  await P({ tanggal: TAHUN + '-02-04', section: 'UMP INFAK', ashnaf: 'Fi Sabilillah', sumberDana: 'Infak', program: 'Pendidikan', namaPenerima: 'KLL Kota Contoh', jumlah: 250000, metode: 'Transfer Bank' });
+  await P({ tanggal: TAHUN + '-02-05', section: 'UMP LPJ INFAK', ashnaf: 'Fi Sabilillah', sumberDana: 'Infak', program: 'Pendidikan', namaPenerima: 'KLL Kota Contoh', jumlah: 250000, metode: 'Transfer Bank' });
   /* Maret. Penerima berbentuk lembaga: masuk hitungan badan. */
   await P({ tanggal: TAHUN + '-03-01', ashnaf: 'Fakir', sumberDana: 'Zakat', program: 'Bantuan Yayasan Pendidikan',
     namaPenerima: 'Yayasan Al Hikmah', jumlah: 700000, metode: 'Transfer Bank' });
@@ -182,8 +189,9 @@ async function siapkanDB() {
   cek('badan dan perorangan zakat Januari masing-masing 1', salur.komponen.muzakiBadan[0] === 1
     && salur.komponen.muzakiPerorangan[0] === 1,
     [salur.komponen.muzakiBadan[0], salur.komponen.muzakiPerorangan[0]]);
-  cek('amil dan wakaf menambah nominal tetapi bukan jiwa penerima', salur.komponen.total[1] === 2,
-    salur.komponen.total[1]);
+  cek('UMP masuk penyaluran, LPJ tidak masuk rekap dan Amil bukan jiwa penerima', salur.komponen.total[1] === 3
+     && salur.penerimaan.infakTerikat[1].n === 250000,
+     [salur.komponen.total[1], salur.penerimaan.infakTerikat[1].n]);
   /* Ashnaf memotong semua jenis dana: Fakir = zakat 1.000.000 + infak 450.000. */
   cek('ashnaf Fakir dan Miskin Januari', salur.ashnaf.Fakir[0] === 1450000
     && salur.ashnaf.Miskin[0] === 500000,

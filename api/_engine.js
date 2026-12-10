@@ -1839,7 +1839,13 @@ function apiRekapMemanjang(t, opsi){
       var m = bulanDipakai(r.tanggal);
       if (m < 0 || !cocokKantor(r)) return;
       var jml = Number(r.jumlah) || 0;
-      var kat = _rekapKategoriSalur(r);
+      /* Rekap ini hanya membaca Pentasyarufan. UMP yang sudah masuk sebagai
+          baris Pentasyarufan langsung dihitung sebagai penyaluran biasa.
+          LPJ sengaja tidak dibaca di sini: LPJ dipakai fitur pertanggungjawaban
+          lain, bukan sumber nominal Rekap Bulanan. */
+       if (/^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.section || ''))
+           || /^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.program || ''))) return;
+       var kat = _rekapKategoriSalur(r);
 
       keluar[kat][m].n += jml;
 
