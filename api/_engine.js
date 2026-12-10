@@ -1647,9 +1647,15 @@ function _rekapKategoriHimpun(r){
   if (/terikat/.test(String(r.subJenis || '').toLowerCase())) return 'infakTerikat';
   if (/umum/.test(String(r.subJenis || '').toLowerCase())) return 'infakUmum';
   if (/infak|infaq|sedekah/.test(j)) return 'infakUmum';
-  /* Amil dan Wakaf punya baris sendiri: menjatuhkannya ke DSKL-Lainnya salah
-     arti, dan melewatinya membuat total rekap tidak sama dengan Dashboard. */
-  if (/amil/.test(j)) return 'amil';
+  /* Rekap harus mengikuti baris Penghimpunan yang lahir dari jurnal.
+     Jurnal Penerimaan Amil diimpor sebagai jenisDana=Amil dan subJenis=Amil
+     (program/keterangan biasanya "Penerimaan Amil"). Hak Amil Zakat/Infak
+     bukan penerimaan baru; itu alokasi/penyaluran, jadi tidak boleh ikut baris
+     Penerimaan Amil hanya karena kata "amil" muncul di jenisnya. */
+  var sub = String(r.subJenis || '').trim();
+  var uraianAmil = String(r.program || '') + ' ' + String(r.keterangan || '');
+  if (/amil/.test(j)) return (/^amil$/i.test(sub) || /penerimaan\s+amil/i.test(uraianAmil)) ? 'amil' : '';
+  if (/^dskl$/.test(j) && /penerimaan\s+amil/i.test(uraianAmil)) return 'amil';
   if (/wakaf/.test(j)) return 'wakaf';
   return 'dsklLain';
 }
