@@ -1654,7 +1654,15 @@ function _rekapKategoriHimpun(r){
      Penerimaan Amil hanya karena kata "amil" muncul di jenisnya. */
   var sub = String(r.subJenis || '').trim();
   var uraianAmil = String(r.program || '') + ' ' + String(r.keterangan || '');
-  if (/amil/.test(j)) return (/^amil$/i.test(sub) || /penerimaan\s+amil/i.test(uraianAmil)) ? 'amil' : '';
+  if (/amil/.test(j)) {
+    /* "Hak Amil" bukan uang masuk: itu alokasi dari dana zakat/infak, jadi
+       tidak menambah penerimaan amil. Sebaliknya "Bagi Hasil Bank" pada dana
+       amil adalah bunga/jasa giro yang benar-benar masuk rekening dan tercatat
+       di jurnal. Diukur pada cadangan 9 Desember 2026: tanpa baris bagi hasil
+       ini Rekap Penghimpunan 2026 kurang Rp4.780.104 dibanding jurnal. */
+    if (/hak\s+amil/i.test(sub + ' ' + uraianAmil)) return '';
+    return (/^amil$/i.test(sub) || /^bagi\s+hasil/i.test(sub) || /penerimaan\s+amil/i.test(uraianAmil)) ? 'amil' : '';
+  }
   if (/^dskl$/.test(j) && /penerimaan\s+amil/i.test(uraianAmil)) return 'amil';
   if (/wakaf/.test(j)) return 'wakaf';
   return 'dsklLain';
@@ -1663,8 +1671,24 @@ function _rekapBadan(r){
   return /badan|lembaga|perusahaan|kantor|unit|instansi|yayasan/i.test(String(r.tipeDonatur || ''));
 }
 function _rekapBulanIdx(tgl){
-  var m = parseInt(String(tgl || '').slice(5, 7), 10);
+  var m = parseInt(_rekapTanggalBuku(tgl).slice(5, 7), 10);
   return (m >= 1 && m <= 12) ? m - 1 : -1;
+}
+/* Tanggal buku Rekap Bulanan.
+   Baris hasil impor jurnal tersimpan sebagai waktu UTC: transaksi 1 Februari
+   WIB tertulis "2026-01-31T17:00:00.000Z". Memotong string apa adanya menaruh
+   transaksi itu di Januari, dan transaksi 1 Januari jatuh ke tahun sebelumnya
+   sehingga hilang dari rekap tahun itu. Terukur pada cadangan 9 Desember 2026:
+   November kelebihan Rp209.668.540 dan Desember kurang Rp210.999.340, padahal
+   jurnalnya benar. Karena itu tanggalnya dinormalkan ke WIB lebih dulu.
+   Tanggal polos "2026-02-01" tidak berubah (dibaca 00:00 UTC, +7 jam tetap
+   tanggal yang sama), jadi baris lama tidak ikut bergeser. */
+function _rekapTanggalBuku(tgl){
+  var s = String(tgl == null ? '' : tgl).trim();
+  if (!s) return '';
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return s.slice(0, 10);
+  return new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 }
 function _rekapAshnafPendek(a){
   var s = String(a || '').toLowerCase();
@@ -1754,6 +1778,10 @@ function _deret12(isi){ var a = []; for (var i = 0; i < 12; i++) a.push(isi ? is
    seperti penghimpunan, dan kolom layananId juga tidak ada, jadi kantor hanya
    bisa dibaca dari nama penerima (lihat resolveLayananName). */
 function _rekapBadanSalur(r){
+  /* UMP bukan pembayaran ke badan/lembaga: uangnya dititipkan ke kantor untuk
+     disalurkan. Kalau nama kantor ikut dihitung sebagai badan, seluruh UMP
+     zakat pindah ke baris "zakat badan" padahal penerima akhirnya perorangan. */
+  if (r && r._ump) return false;
   var t = _norm([r.namaPenerima, r.program, r.keterangan].join(' '));
   return /\b(kll|ull|kl|ul)\b|kantor layanan|unit layanan|badan|lembaga|perusahaan|instansi|yayasan|masjid|sekolah|pondok|panti|klinik|rumah sakit/.test(t);
 }
@@ -1805,7 +1833,8 @@ function apiRekapMemanjang(t, opsi){
     return namaK === kantor;
   }
   function bulanDipakai(tgl){
-    if (String(tgl || '').slice(0, 4) !== tahun) return -1;
+    var tb = _rekapTanggalBuku(tgl);
+    if (tb.slice(0, 4) !== tahun) return -1;
     var m = _rekapBulanIdx(tgl);
     return (m >= dari - 1 && m <= sampai - 1) ? m : -1;
   }
@@ -1834,25 +1863,17 @@ function apiRekapMemanjang(t, opsi){
     var ashnafSalur = {};
     REKAP_ASHNAF.forEach(function(a){ ashnafSalur[a] = _deret12(); });
 
-    (readAll(SHEETS.PENTASYARUFAN) || []).forEach(function(r){
-      if (!r) return;
-      var m = bulanDipakai(r.tanggal);
-      if (m < 0 || !cocokKantor(r)) return;
-      var jml = Number(r.jumlah) || 0;
-      /* Rekap ini hanya membaca Pentasyarufan. UMP yang sudah masuk sebagai
-          baris Pentasyarufan langsung dihitung sebagai penyaluran biasa.
-          LPJ sengaja tidak dibaca di sini: LPJ dipakai fitur pertanggungjawaban
-          lain, bukan sumber nominal Rekap Bulanan. */
-       if (/^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.section || ''))
-           || /^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.program || ''))) return;
-       var kat = _rekapKategoriSalur(r);
-
+    /* Satu pintu untuk semua baris penyaluran supaya UMP dan Pentasyarufan
+       tidak punya dua aturan yang bisa berbeda. */
+    function pakaiSalur(r, m, jml, hitungPenerima){
+      var kat = _rekapKategoriSalur(r);
       keluar[kat][m].n += jml;
 
       /* Nama kantor ("KLL Kota Contoh") tetap dihitung sebagai penerima
-         berbentuk lembaga, tetapi bukan dua orang berbeda. */
+         berbentuk lembaga, tetapi bukan dua orang berbeda. UMP tidak dihitung:
+         uang muka dititipkan ke kantor, bukan dibayarkan ke mustahik. */
       var nama = _norm(String(r.namaPenerima || '').trim());
-      if (nama && kat !== 'amil' && kat !== 'wakaf') {
+      if (hitungPenerima && nama && kat !== 'amil' && kat !== 'wakaf') {
         namaSalur[kat][m][nama] = 1;
         var ke = (kat === 'qurban') ? setQurban : (/^zakat/.test(kat) ? setZakat : setInfak);
         ke[m][nama] = 1;
@@ -1864,10 +1885,12 @@ function apiRekapMemanjang(t, opsi){
       }
 
       /* Program penyaluran. Nama program dipakai apa adanya lebih dulu;
-         keterangan hanya jadi cadangan kalau kolom program kosong. */
+         keterangan hanya jadi cadangan kalau kolom program kosong. UMP tidak
+         punya kolom program, jadi keterangan UMP ("... Uang Muka Program")
+         tidak boleh menjadi nama program palsu. */
       var progMentah = String(r.program || '').trim();
       var prog = progMentah ? _rekapNamaProgramBaku(progMentah) : '';
-      if (!prog) {
+      if (!prog && !r._ump) {
         var dariKet = _rekapProgramTerikat(r);
         prog = (dariKet && dariKet !== 'Lainnya') ? _rekapNamaProgramBaku(dariKet) : '';
       }
@@ -1881,6 +1904,46 @@ function apiRekapMemanjang(t, opsi){
 
       var a = _rekapAshnafPendek(r.ashnaf);
       if (a && ashnafSalur[a]) ashnafSalur[a][m] += jml;
+    }
+
+    (readAll(SHEETS.PENTASYARUFAN) || []).forEach(function(r){
+      if (!r) return;
+      var m = bulanDipakai(r.tanggal);
+      if (m < 0 || !cocokKantor(r)) return;
+      /* LPJ bukan pengeluaran kas kedua: uangnya sudah keluar saat UMP.
+         Kalau LPJ ikut dijumlahkan, satu penyaluran terhitung dua kali. */
+      if (/^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.section || ''))
+          || /^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.program || ''))) return;
+      pakaiSalur(r, m, Number(r.jumlah) || 0, true);
+    });
+
+    /* UMP keluar dari rekening adalah penyaluran yang nyata (pemilik,
+       10 Desember 2026: "baca bagian UMP saja"). UangMuka menyimpannya
+       terpisah dari Pentasyarufan, jadi tanpa pembacaan ini Rekap
+       Pentasyarufan kehilangan seluruh uang muka program. Pengembalian UMP
+       mengurangi, karena uangnya kembali dan tidak jadi disalurkan. */
+    (readAll(SHEETS.UANGMUKA) || []).forEach(function(r){
+      if (!r) return;
+      var sec = String(r.section || '');
+      if (!/^UMP\b/i.test(sec) && !/^PENGEMBALIAN UMP$/i.test(sec)) return;
+      var m = bulanDipakai(r.tanggal);
+      if (m < 0) return;
+      var jml = Number(r.nominal) || 0;
+      if (!jml) return;
+      var kembali = r.jenis === 'kembali' || /^PENGEMBALIAN UMP$/i.test(sec);
+      if (kembali) jml = -jml;
+      var barisUmp = {
+        _ump: true,
+        tanggal: r.tanggal,
+        jumlah: jml,
+        sumberDana: r.dana || '',
+        program: '',
+        keterangan: [r.keterangan, sec].join(' '),
+        namaPenerima: '',
+        ashnaf: ''
+      };
+      if (!cocokKantor(barisUmp)) return;
+      pakaiSalur(barisUmp, m, jml, false);
     });
 
     REKAP_KAT.forEach(function(k){

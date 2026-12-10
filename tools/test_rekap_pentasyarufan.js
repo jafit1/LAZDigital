@@ -70,10 +70,11 @@ cek('endpoint membaca opsi.mode dan memeriksa izin modul yang sesuai',
   && /_requirePerm\(t, mode === 'salur' \? 'pentasyarufan' : 'penghimpunan', 'view'\)/.test(engineTeks));
 cek('tabel pentasyarufan punya penggolong sendiri, bukan memakai jenis dana penghimpunan',
   /function _rekapKategoriSalur\(r\)/.test(engineTeks));
-cek('Rekap Pentasyarufan membaca UMP sebagai penyaluran dan melewati LPJ',
-  /UMP yang sudah masuk sebagai/.test(engineTeks)
-  && /LPJ sengaja tidak dibaca di sini/.test(engineTeks)
-  && /\^UMP\\s\+LPJ\\b\|\^LPJ\\s\+UMP\\b/.test(engineTeks));
+cek('Rekap Pentasyarufan membaca UMP dari tabel UangMuka dan melewati LPJ',
+  /readAll\(SHEETS\.UANGMUKA\)/.test(engineTeks)
+  && /LPJ bukan pengeluaran kas kedua/.test(engineTeks)
+  && /\^UMP\\s\+LPJ\\b\|\^LPJ\\s\+UMP\\b/.test(engineTeks)
+  && /_ump: true/.test(engineTeks));
 cek('jawaban menyebut modenya supaya layar tidak menebak',
   /mode: mode, tahun: tahun/.test(engineTeks));
 cek('layar punya submenu Rekap Bulanan Penghimpunan dan Pentasyarufan',
@@ -131,8 +132,22 @@ async function siapkanDB() {
     namaPenerima: 'Penerima Qurban', jumlah: 400000, metode: 'Cash/Tunai' });
   await P({ tanggal: TAHUN + '-02-03', ashnaf: 'Fakir', sumberDana: 'Amil', program: '',
     namaPenerima: 'Penerima Amil', jumlah: 100000, metode: 'Transfer Bank' });
-  /* UMP masuk Pentasyarufan langsung sebagai penyaluran. LPJ ada untuk fitur lain dan tidak ikut Rekap Bulanan. */
-  await P({ tanggal: TAHUN + '-02-04', section: 'UMP INFAK', ashnaf: 'Fi Sabilillah', sumberDana: 'Infak', program: 'Pendidikan', namaPenerima: 'KLL Kota Contoh', jumlah: 250000, metode: 'Transfer Bank' });
+  /* UMP keluar ke kantor dicatat di tabel UangMuka (bukan Pentasyarufan).
+     Rekap harus membacanya sebagai penyaluran; LPJ di Pentasyarufan hanya
+     pertanggungjawaban dan tidak boleh menambah nominal lagi. */
+  tambahBaris('UangMuka', { id: 'u1', tanggal: TAHUN + '-02-04', jenis: 'keluar', dana: 'Infak',
+    layanan: 'KLL Kota Contoh', akun: 'Bank Contoh', nominal: 250000,
+    keterangan: 'KLL Kota Contoh Uang Muka Program Infak Terikat', section: 'UMP INFAK' });
+  tambahBaris('UangMuka', { id: 'u2', tanggal: TAHUN + '-02-06', jenis: 'keluar', dana: 'Zakat',
+    layanan: 'Lainnya', akun: 'Bank Contoh', nominal: 125000,
+    keterangan: 'Uang Muka Program Zakat', section: 'UMP ZAKAT' });
+  tambahBaris('UangMuka', { id: 'u3', tanggal: TAHUN + '-02-07', jenis: 'kembali', dana: 'Infak',
+    layanan: 'KLL Kota Contoh', akun: 'Bank Contoh', nominal: 25000,
+    keterangan: 'Pengembalian UMP KLL Kota Contoh Program Infak Terikat', section: 'PENGEMBALIAN UMP' });
+  /* Bukan UMP: biaya administrasi bank tidak boleh ikut penyaluran. */
+  tambahBaris('UangMuka', { id: 'u4', tanggal: TAHUN + '-02-08', jenis: 'keluar', dana: 'Infak',
+    layanan: 'Lainnya', akun: 'Bank Contoh', nominal: 6500,
+    keterangan: 'Biaya administrasi bank', section: 'BIAYA ADMINISTRASI BANK' });
   await P({ tanggal: TAHUN + '-02-05', section: 'UMP LPJ INFAK', ashnaf: 'Fi Sabilillah', sumberDana: 'Infak', program: 'Pendidikan', namaPenerima: 'KLL Kota Contoh', jumlah: 250000, metode: 'Transfer Bank' });
   /* Maret. Penerima berbentuk lembaga: masuk hitungan badan. */
   await P({ tanggal: TAHUN + '-03-01', ashnaf: 'Fakir', sumberDana: 'Zakat', program: 'Bantuan Yayasan Pendidikan',
@@ -189,9 +204,25 @@ async function siapkanDB() {
   cek('badan dan perorangan zakat Januari masing-masing 1', salur.komponen.muzakiBadan[0] === 1
     && salur.komponen.muzakiPerorangan[0] === 1,
     [salur.komponen.muzakiBadan[0], salur.komponen.muzakiPerorangan[0]]);
-  cek('UMP masuk penyaluran, LPJ tidak masuk rekap dan Amil bukan jiwa penerima', salur.komponen.total[1] === 3
-     && salur.penerimaan.infakTerikat[1].n === 250000,
-     [salur.komponen.total[1], salur.penerimaan.infakTerikat[1].n]);
+  /* Februari: UMP Infak Rp250.000 (UangMuka) + UMP Zakat Rp125.000 dikurangi
+     pengembalian Rp25.000. LPJ Rp250.000 tidak boleh menambah lagi, dan biaya
+     administrasi bank Rp6.500 bukan penyaluran. */
+  cek('UMP di tabel UangMuka masuk penyaluran, LPJ tidak menambah nominal lagi',
+    salur.penerimaan.infakTerikat[1].n === 225000 && salur.penerimaan.zakatPerorangan[1].n === 125000,
+    [salur.penerimaan.infakTerikat[1].n, salur.penerimaan.zakatPerorangan[1].n]);
+  cek('pengembalian UMP mengurangi penyaluran, biaya bank tidak ikut',
+    (function () {
+      let t = 0;
+      Object.keys(salur.penerimaan).forEach((k) => { t += salur.penerimaan[k][1].n; });
+      return t === 1050000;
+    })(),
+    (function () {
+      let t = 0;
+      Object.keys(salur.penerimaan).forEach((k) => { t += salur.penerimaan[k][1].n; });
+      return t;
+    })());
+  cek('UMP bukan jiwa penerima: hitungan orang tetap 2', salur.komponen.total[1] === 2,
+    salur.komponen.total[1]);
   /* Ashnaf memotong semua jenis dana: Fakir = zakat 1.000.000 + infak 450.000. */
   cek('ashnaf Fakir dan Miskin Januari', salur.ashnaf.Fakir[0] === 1450000
     && salur.ashnaf.Miskin[0] === 500000,
@@ -201,21 +232,29 @@ async function siapkanDB() {
     salur.programTerikat && salur.programTerikat['Beasiswa Anak Negeri']);
 
   const daerah = await rpc('apiRekapMemanjang', [TOKEN, { tahun: TAHUN, mode: 'salur', kantor: '__daerah' }]);
-  cek('mode Daerah: hanya baris tanpa penanda kantor', daerah.penerimaan.zakatPerorangan[0].n === 500000
+  cek('mode Daerah: hanya baris tanpa penanda kantor, UMP Daerah ikut',
+    daerah.penerimaan.zakatPerorangan[0].n === 500000
     && daerah.penerimaan.zakatBadan[0].n === 0 && daerah.penerimaan.infakTerikat[0].n === 0
-    && daerah.penerimaan.infakUmum[1].n === 200000,
+    && daerah.penerimaan.infakUmum[1].n === 200000
+    && daerah.penerimaan.zakatPerorangan[1].n === 125000
+    && daerah.penerimaan.infakTerikat[1].n === 0,
     [daerah.penerimaan.zakatPerorangan[0].n, daerah.penerimaan.zakatBadan[0].n,
-      daerah.penerimaan.infakTerikat[0].n, daerah.penerimaan.infakUmum[1].n]);
+      daerah.penerimaan.infakTerikat[0].n, daerah.penerimaan.infakUmum[1].n,
+      daerah.penerimaan.zakatPerorangan[1].n, daerah.penerimaan.infakTerikat[1].n]);
   cek('mode Daerah: yayasan tetap Daerah, bukan kantor', daerah.penerimaan.zakatBadan[2].n === 700000,
     daerah.penerimaan.zakatBadan[2]);
   const kl = await rpc('apiRekapMemanjang', [TOKEN, { tahun: TAHUN, mode: 'salur', kantor: '__kl' }]);
   cek('mode Semua KL: KLL dan ULL masuk, Daerah tidak', kl.penerimaan.zakatBadan[0].n === 1000000
-    && kl.penerimaan.infakTerikat[0].n === 450000 && kl.penerimaan.zakatPerorangan[0].n === 0,
-    [kl.penerimaan.zakatBadan[0].n, kl.penerimaan.infakTerikat[0].n, kl.penerimaan.zakatPerorangan[0].n]);
+    && kl.penerimaan.infakTerikat[0].n === 450000 && kl.penerimaan.zakatPerorangan[0].n === 0
+    && kl.penerimaan.zakatPerorangan[1].n === 0 && kl.penerimaan.infakTerikat[1].n === 225000,
+    [kl.penerimaan.zakatBadan[0].n, kl.penerimaan.infakTerikat[0].n, kl.penerimaan.zakatPerorangan[0].n,
+      kl.penerimaan.zakatPerorangan[1].n, kl.penerimaan.infakTerikat[1].n]);
   const satu = await rpc('apiRekapMemanjang', [TOKEN, { tahun: TAHUN, mode: 'salur', kantor: 'KLL Kota Contoh' }]);
   cek('satu kantor: hanya baris KLL Kota Contoh, ULL tidak ikut', satu.penerimaan.zakatBadan[0].n === 1000000
-    && satu.penerimaan.infakTerikat[0].n === 300000 && satu.penerimaan.zakatPerorangan[0].n === 0,
-    [satu.penerimaan.zakatBadan[0].n, satu.penerimaan.infakTerikat[0].n]);
+    && satu.penerimaan.infakTerikat[0].n === 300000 && satu.penerimaan.zakatPerorangan[0].n === 0
+    && satu.penerimaan.infakTerikat[1].n === 225000 && satu.penerimaan.zakatPerorangan[1].n === 0,
+    [satu.penerimaan.zakatBadan[0].n, satu.penerimaan.infakTerikat[0].n,
+      satu.penerimaan.infakTerikat[1].n, satu.penerimaan.zakatPerorangan[1].n]);
 
   console.log('\n=== C. IZIN: MODUL DIPERIKSA DI SERVER ===');
   await rpc('apiSaveUser', [TOKEN, { username: 'himpunsaja', nama: 'Himpun Saja', role: 'staff', password: SANDI,
