@@ -2357,8 +2357,38 @@ function rmKepala(namaKolom, dua, dari, sampai) {
 function rmTabelA(d, dari, sampai) {
   dari = dari || RM_DARI; sampai = sampai || RM_SAMPAI;
   var h = '<table class="rm-tabel">' + rmKepala('Komponen', true, dari, sampai) + '<tbody>';
+  /* Jumlah per kelompok di bawah komponennya (pemilik, 11 Desember 2026):
+     Zakat dijumlah dari tiga barisnya, begitu pula Infak dan Lainnya.
+     Kolom jiwa kelompok Zakat memakai muzaki unik dari server supaya orang
+     yang menyalurkan Mal dan Fitrah tidak terhitung dua kali; kelompok
+     Infak menjumlah munfik dan mudhohi karena baris Qurban di dalamnya
+     tidak punya kolom komponen sendiri di jawaban server. */
+  var grupAktif = '', kunciGrup = [];
+  var LABEL_JUMLAH = { 'ZAKAT': 'Jumlah Zakat', 'INFAK': 'Jumlah Infak', 'LAINNYA': 'Jumlah Lainnya' };
+  function barisJumlah() {
+    if (!grupAktif) return '';
+    var out = '<tr class="rm-subtotal"><td class="rm-nama">' + (LABEL_JUMLAH[grupAktif] || ('Jumlah ' + grupAktif)) + '</td>';
+    for (var m = dari - 1; m < sampai; m++) {
+      var tot = 0, jw = 0;
+      kunciGrup.forEach(function (k) {
+        var c = (d.penerimaan[k] || [])[m];
+        if (c) { tot += Number(c.n) || 0; jw += Number(c.j) || 0; }
+      });
+      var komp = d.komponen || {};
+      if (grupAktif === 'ZAKAT' && komp.muzaki) jw = Number(komp.muzaki[m]) || 0;
+      else if (grupAktif === 'INFAK' && komp.munfik) jw = (Number(komp.munfik[m]) || 0) + (Number((komp.mudhohi || [])[m]) || 0);
+      out += '<td class="num">' + rmUang(tot) + '</td><td class="rm-jml">' + (jw || '–') + '</td>';
+    }
+    return out + '</tr>';
+  }
   RM_BARIS.forEach(function (r) {
-    if (r.grup) { h += '<tr class="rm-grup"><td class="rm-nama">' + r.grup + '</td><td colspan="' + ((sampai - dari + 1) * 2) + '"></td></tr>'; return; }
+    if (r.grup) {
+      h += barisJumlah();
+      grupAktif = r.grup; kunciGrup = [];
+      h += '<tr class="rm-grup"><td class="rm-nama">' + r.grup + '</td><td colspan="' + ((sampai - dari + 1) * 2) + '"></td></tr>';
+      return;
+    }
+    kunciGrup.push(r.k);
     h += '<tr><td class="rm-nama rm-anak">' + rmLabelBaris(r) + '</td>';
     for (var m = dari - 1; m < sampai; m++) {
       var c = (d.penerimaan[r.k] || [])[m] || { n: 0, j: 0 };
@@ -2366,6 +2396,7 @@ function rmTabelA(d, dari, sampai) {
     }
     h += '</tr>';
   });
+  h += barisJumlah();
   h += '<tr class="rm-total"><td class="rm-nama">' + rmTotalTeks() + '</td>';
   for (var m3 = dari - 1; m3 < sampai; m3++) {
     var tot = 0;
@@ -2667,6 +2698,7 @@ function unduhRekapMemanjang() {
       + 'letter-spacing:1px;color:#5b6169;text-transform:uppercase}'
     + 'table.rm-tabel .rm-anak{padding-left:10px}'
     + 'table.rm-tabel .rm-total td{border-top:.7pt solid #232329;border-bottom:none;font-weight:700;padding-top:4px}'
+    + 'table.rm-tabel .rm-subtotal td{font-weight:700;border-top:.5pt solid #c9ced5}'
     + '.kaki{margin-top:10px;font-size:6.8pt;color:#9aa0a7}'
     + '@media print{.bar{display:none}}'
     + '.bar{text-align:center;margin:14px 0 24px}'

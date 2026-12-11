@@ -2730,6 +2730,7 @@ html[data-theme="dark"] .lap-detail{background:var(--surface2)}
 .rm-tabel .rm-grup td{background:var(--surface2);font-weight:700;font-size:10.5px;letter-spacing:.3px}
 .rm-tabel .rm-anak{padding-left:18px}
 .rm-tabel .rm-total td{font-weight:700;background:var(--surface2);border-top:1.5px solid var(--border)}
+.rm-tabel .rm-subtotal td{font-weight:700;border-top:1.5px solid var(--border2)}
 
 /* Submenu di dalam Rekap Bulanan: dua tombol, gaya sama dengan pil tab
    Laporan supaya terbaca sebagai satu keluarga. */

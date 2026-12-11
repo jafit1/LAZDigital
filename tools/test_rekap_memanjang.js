@@ -34,6 +34,8 @@ cek('gaya tabel memanjang memakai tema aplikasi',/\.rm-tabel \.rm-nama\{[^}]*pos
 cek('tabel bisa digeser dan scrollbar horizontalnya terlihat',/\.rm-geser\{[^}]*scrollbar-width:thin !important/.test(css)&&/min-width:max-content/.test(css));
 cek('pilihan kantor: seluruh, daerah sendiri, semua KL, lalu per kantor',/__daerah/.test(engineTeks)&&/__kl/.test(engineTeks)&&/Seluruh penghimpunan/.test(app)&&/Daerah sendiri/.test(app)&&/Semua KL \(KLL\/ULL\)/.test(app));
 cek('uji tercatat di pelari utama',/test_rekap_memanjang\.js/.test(runner));
+cek('Tabel A punya baris jumlah per kelompok (Zakat, Infak, Lainnya)',/Jumlah Zakat/.test(app)&&/Jumlah Infak/.test(app)&&/Jumlah Lainnya/.test(app)&&/rm-subtotal/.test(app));
+cek('gaya baris jumlah ada di layar dan di CSS PDF',/\.rm-tabel \.rm-subtotal/.test(css)&&/\.rm-subtotal td/.test(app));
 
 /* ---------- Uji perilaku (data karangan, bukan data lembaga) ---------- */
 const SANDI='Admin12345';
@@ -121,6 +123,39 @@ async function rpc(fn,args){
   cek('Amil mengambil Penerimaan Amil + bagi hasil rekening amil, bukan Hak Amil',r.penerimaan.amil[0].n===16666&&r.komponen.muzaki[0]===4,r.penerimaan.amil[0]);
   cek('total seluruh bucket = Rp954.166 (tidak ada uang hilang)',(function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot===954166;})(),
     (function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot;})());
+
+  /* Baris jumlah per kelompok di Tabel A (permintaan pemilik, 11 Desember
+     2026): di bawah tiga komponen Zakat ada jumlahnya, begitu pula Infak dan
+     Lainnya. Fungsi diambil apa adanya dari app.js supaya yang diuji adalah
+     yang dikirim. */
+  {
+    const ambilFungsi=(nama)=>{
+      const i=app.indexOf('function '+nama+'(');
+      if(i<0) throw new Error('fungsi '+nama+' tidak ada di app.js');
+      let dalam=0, mulai=app.indexOf('{',i);
+      for(let j=mulai;j<app.length;j++){
+        if(app[j]==='{') dalam++;
+        else if(app[j]==='}'){ dalam--; if(!dalam) return app.slice(i,j+1); }
+      }
+      throw new Error('kurung fungsi '+nama+' tidak tertutup');
+    };
+    const awalB=app.indexOf('var RM_BARIS =');
+    const akhirB=app.indexOf('];',awalB)+2;
+    const kepala=app.slice(app.indexOf('var RM_MODE ='),akhirB);
+    const buat=new Function(kepala+';'+ambilFungsi('rmSalur')+';'+ambilFungsi('rmLabelBaris')+';'+ambilFungsi('rmTotalTeks')+';'+ambilFungsi('rmUang')+';'+ambilFungsi('rmKepala')+';'+ambilFungsi('rmTabelA')+';return {rmTabelA};');
+    const htmlA=buat().rmTabelA(r,1,2);
+    const barisJumlah=(label)=>{
+      const m=htmlA.match(new RegExp('Jumlah '+label+'[\\s\\S]*?</tr>'));
+      return m?m[0]:'';
+    };
+    cek('baris Jumlah Zakat Januari = Rp446.000 dan 4 jiwa muzaki',
+      barisJumlah('Zakat').indexOf('446.000')>=0 && barisJumlah('Zakat').indexOf('>4<')>=0, barisJumlah('Zakat').slice(0,220));
+    cek('baris Jumlah Infak Februari = Rp250.000',
+      barisJumlah('Infak').indexOf('250.000')>=0, barisJumlah('Infak').slice(0,220));
+    cek('baris Jumlah Lainnya Januari = Penerimaan Amil Rp16.666',
+      barisJumlah('Lainnya').indexOf('16.666')>=0, barisJumlah('Lainnya').slice(0,220));
+    cek('tiga baris jumlah tergambar di Tabel A', (htmlA.match(/rm-subtotal/g)||[]).length===3, (htmlA.match(/rm-subtotal/g)||[]).length);
+  }
 
   const rK=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'KLL Uji A'}]);
   cek('saringan kantor KLL Uji A: infak umu April hanya Rp25.000',rK.penerimaan.infakUmum[3].n===25000,rK.penerimaan.infakUmum[3]);
