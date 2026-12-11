@@ -3,11 +3,11 @@
    memblokir render — @import bikin request font baru mulai setelah CSS selesai diunduh. */
 
 :root{
-  --accent:#ea6a1e; --accent2:#f7931e; --accent-d:#c9551a;
+  --accent:#ea6a1e; --accent2:#f7931e; --accent-d:#B33E1F;
   --accent-soft:#fff1e6; --accent-soft2:#ffe3cc;
   --bg:#f5f6f8; --surface:#ffffff; --surface2:#f1f3f5; --surface3:#fafbfc;
-  --text:#1b1f24; --text2:#3d444d; --muted:#7a828c; --border:#e6e8ec; --border2:#eef0f3;
-  --green:#1aa260; --red:#e5484d; --amber:#f5a524; --blue:#3b82f6; --purple:#8b5cf6;
+  --text:#1b1f24; --text2:#3d444d; --muted:#666E78; --border:#e6e8ec; --border2:#eef0f3;
+  --green:#14713F; --red:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
   --green-bg:#e7f7ee; --red-bg:#fdeaea; --amber-bg:#fff4e0; --blue-bg:#e8f0fe; --purple-bg:#f1ebfe;
   --shadow:0 1px 2px 0 rgba(0,0,0,0.05);
   --shadow-lg:0 10px 15px -3px rgba(0,0,0,0.05),0 4px 6px -4px rgba(0,0,0,0.05);
@@ -1795,17 +1795,17 @@ img, video { max-width: 100%; height: auto; }
 
 /* ---------- 1. TOKEN WARNA ---------- */
 :root{
-  --accent:#F2704F; --accent2:#FF9A76; --accent-d:#D2542F;
+  --accent:#F2704F; --accent2:#FF9A76; --accent-d:#B33E1F;
   --accent-rgb:242,112,79;
   --accent-soft:#FFF1EC; --accent-soft2:#FFDCD0;
   --grad-accent:linear-gradient(135deg,#FF8E6E 0%,#F0603C 100%);
 
   --bg:#F7F4F2; --surface:#FFFFFF; --surface2:#F5F1EF; --surface3:#FBF9F8;
-  --text:#241F1C; --text2:#4C433E; --muted:#968D87;
+  --text:#241F1C; --text2:#4C433E; --muted:#71665E;
   --ink:#241F1C; --ink2:#968D87;
   --border:#ECE5E1; --border2:#F4EEEB;
 
-  --green:#12A06A; --red:#E5544B; --amber:#EFA13C; --blue:#4C7DF0; --purple:#8B5CF6;
+  --green:#14713F; --red:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
   --green-bg:#E6F6EF; --red-bg:#FDEDEB; --amber-bg:#FFF3E3; --blue-bg:#EDF2FE; --purple-bg:#F2ECFE;
 
   --radius:18px; --radius-sm:12px;
@@ -1825,6 +1825,11 @@ html[data-theme="dark"]{
 
   --bg:#141010; --surface:#1D1817; --surface2:#262020; --surface3:#191414;
   --text:#F6F0EC; --text2:#D5CAC4; --muted:#9C918B;
+  /* Warna teks status tema gelap: biru dan ungu tema terang hanya 4,30:1
+     dan 4,06:1 di latar gelapnya, jadi sedikit dinaikkan. Hijau/merah/amber
+     tetap nilai lama: versi lebih terang gagal untuk teks putih di atas
+     latar hijau (uji skala UI, 11 Des 2026). */
+  --green:#12A06A; --red:#E5544B; --amber:#EFA13C; --blue:#6B97FF; --purple:#A685FF;
   --ink:#F6F0EC; --ink2:#9C918B;
   --border:#302827; --border2:#282120;
 
@@ -3515,7 +3520,7 @@ html[data-theme="dark"] .kpi-v2:first-child .kpi-v2-value .rp-neg{background:#fe
   transition:background .15s,border-color .15s,color .15s;
 }
 .kll-pil:hover{border-color:var(--accent);color:var(--accent-d)}
-.kll-pil.on{background:var(--accent);border-color:transparent;color:#fff}
+.kll-pil.on{background:var(--accent-d);border-color:transparent;color:#fff}
 .kll-urut{font-size:12px;padding:5px 8px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
 
 .kll-jml{font-size:12px;color:var(--muted);margin-bottom:8px}
@@ -5866,8 +5871,8 @@ input,select,textarea{ font-size:var(--u-isian); }
    tekan di modul ini berarti donasi tercatat pada donatur yang keliru.
    Kotak centang dikecualikan — membesarkannya hanya merusak baris tabel,
    sementara daerah tekannya sudah cukup lewat labelnya. */
-html[data-sentuh="ya"] .btn{ min-height:38px; }
-html[data-sentuh="ya"] .btn-sm{ min-height:34px; }
+html[data-sentuh="ya"] .btn{ min-height:44px; }
+html[data-sentuh="ya"] .btn-sm{ min-height:40px; }
 html[data-sentuh="ya"] .icon-btn{ width:34px; height:34px; }
 html[data-sentuh="ya"] .ai-alat,
 html[data-sentuh="ya"] .ai-chip-model{ min-height:36px; }
@@ -7838,7 +7843,11 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
 @media print{.hp-tabbar{display:none !important}}
 @media (max-width:640px){
   .hp-tabbar{
-    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:950;gap:2px;
+    /* flex-direction:row ditegaskan di sini: aturan elemen `nav` untuk
+       sidebar (flex-direction:column) ikut mengenai bilah ini karena ia
+       juga elemen <nav>, dan di HP tabnya sempat menyusun ke bawah sampai
+       memakan sekitar 40% tinggi layar. Terukur 281px di 390x844. */
+    display:flex;flex-direction:row;position:fixed;left:0;right:0;bottom:0;z-index:950;gap:2px;
     padding:6px 8px calc(6px + env(safe-area-inset-bottom));
     background:rgba(255,255,255,.88);backdrop-filter:blur(16px);
     border-top:1px solid var(--border);
@@ -7854,7 +7863,7 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
     -webkit-tap-highlight-color:transparent;transition:background .14s,color .14s,transform .1s;
   }
   .hp-tab svg{width:22px;height:22px;flex:none}
-  .hp-tab.on{color:var(--accent);background:var(--v5-soft)}
+  .hp-tab.on{color:var(--accent-d);background:var(--v5-soft)}
   .hp-tab:active{transform:scale(.95)}
 
   /* Kepala dan KPI dirapatkan supaya angka pertama terlihat lebih cepat. */
@@ -7886,4 +7895,38 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
   .area-x{padding-left:48px;font-size:8px}
   .area-x span:nth-child(even){visibility:hidden}
   .area-puncak-lb{display:none}
+  /* Nama pengguna di bilah atas hanya menyisakan avatar di HP: nama dan
+     perannya terukur keluar layar (kanan di 478px pada lebar 390px) dan
+     menekan logo ke tengah. */
+  .uc-name,.uc-role{display:none}
+}
+
+/* ---------- 6. Audit UI mobile 11 Desember 2026: ukuran sentuh ----------
+   Kontrol interaktif di HP dinaikkan ke ukuran jempol yang wajar. Desktop
+   tidak disentuh. Diukur sebelum perbaikan di 390px: qchip 21px,
+   btn-dropdown 29-31px, lap-tab 31px, pr-chip 30px, kll-pil 27px,
+   money-clear 22px, btn-sm 34px; huruf input form 12,5px membuat iOS
+   memperbesar halaman setiap fokus. */
+@media (max-width:768px){
+  .btn{min-height:40px}
+  .btn-sm{min-height:36px}
+  .qchip{min-height:36px;padding-top:8px;padding-bottom:8px}
+  .money-clear{width:36px;height:36px}
+  .btn-dropdown{min-height:42px}
+  .pr-chip{min-height:40px}
+  .dh-quick-btn{min-width:40px;min-height:40px}
+  .rt-btn{min-height:40px}
+  .kll-pil{min-height:36px}
+  .lap-tab{min-height:40px}
+  .salam-tag{min-height:40px}
+  .rm-subtab{min-height:40px}
+  html.plat-sentuh .icon-btn,html[data-sentuh="ya"] .icon-btn{min-width:44px;min-height:44px}
+  .fld input,.fld select,.fld textarea,input,select,textarea{font-size:16px !important}
+  /* Tombol hapus nominal 36px menumpang di kanan input: teks nominal
+     diberi ruang lewat tombol itu. */
+  .money-input{padding-right:46px !important}
+}
+@media (max-width:1023px){
+  /* Baris menu di laci HP/tablet setinggi target sentuh penuh. */
+  .tn-item{height:44px !important}
 }

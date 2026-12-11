@@ -277,6 +277,36 @@ function _mulaiBoot(){
   /* Layar pembuka tidak punya batas waktu sendiri — ia hilang saat datanya
      siap. Yang dipantau cuma: kalau kelamaan, beri keterangan. */
   try{ LZ.bootPantau(); }catch(e){}
+  /* Wilayah geser tabel bisa difokus keyboard (audit axe 11 Des 2026,
+     scrollable-region-focusable): konten yang hanya bisa digeser mouse/
+     sentuh tidak terjangkau Tab. Setiap halaman dirender ulang lewat
+     innerHTML, jadi tabindex dipasang lewat pengamat satu kali di sini,
+     bukan menyebar ke semua templat tabel. */
+  try{
+    if(!window.__geserFokus){
+      window.__geserFokus = true;
+      var cocokGeser = function(el){
+        return el.classList && (el.classList.contains('tabel-geser') || el.classList.contains('rm-geser') || el.classList.contains('wc-b')
+          || (el.parentElement && el.parentElement.classList.contains('table-wrap')));
+      };
+      var sikatGeser = function(akar){
+        if(!akar || !akar.querySelectorAll) return;
+        var daftar = Array.prototype.slice.call(akar.querySelectorAll('.tabel-geser,.rm-geser,.wc-b,.table-wrap>div'));
+        if(akar.nodeType === 1 && akar.matches && akar.matches('.tabel-geser,.rm-geser,.wc-b,.table-wrap>div')) daftar.push(akar);
+        daftar.forEach(function(el){
+          if(el.hasAttribute('tabindex') || !cocokGeser(el)) return;
+          if(el.classList.contains('tabel-geser') || el.classList.contains('rm-geser') || el.classList.contains('wc-b')
+            || el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2) el.tabIndex = 0;
+        });
+      };
+      new MutationObserver(function(daftar){
+        daftar.forEach(function(m){
+          m.addedNodes.forEach(function(n){ if(n.nodeType === 1) sikatGeser(n); });
+        });
+      }).observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
+      sikatGeser(document.body);
+    }
+  }catch(e){}
   /* Layar logo beranimasi muncul SETIAP muat halaman, termasuk muat ulang dan
      hard refresh yang sudah punya token. Dulu pemicunya window.__muatSetelahLogin
      yang hanya dipasang di jalur login formulir, jadi membuka halaman dengan
@@ -1476,7 +1506,7 @@ function himpunBaris(r){
   var frCleaned = cleanFR(r.fundraising);
   var frText = '<div class="muted" style="font-size:11px;margin-top:2px">FR: ' + esc(frCleaned) + '</div>';
   var wa = kwBisaKirim() ? '<button class="icon-btn" title="'+(KWWA[r.id]?'Kirim ulang kwitansi ke WhatsApp':'Kirim kwitansi ke WhatsApp')+'" onclick="kwPopup(\''+r.id+'\')">'+SVG_ICONS.kirim+'</button>' : '';
-  var htr='<tr data-id="'+esc(r.id)+'" data-tanggal="'+esc(r.tanggal)+'" data-jenis="'+esc(r.jenisDana)+'" data-metode="'+esc(r.metode)+'" data-fr="'+esc(frCleaned)+'"><td><b>'+esc(r.noKwitansi)+'</b></td><td>'+fdate(r.tanggal)+'</td><td><b>'+esc(r.namaDonatur||'-')+'</b>'+frText+'</td><td><span class="badge blue">'+esc(r.jenisDana)+'</span><div class="muted" style="font-size:11px;margin-top:3px">'+esc(det)+'</div></td><td><span class="badge '+(isTransferMethod(r.metode)?'amber':'green')+'">'+esc(r.metode||'-')+'</span></td><td style="font-weight:700;color:var(--green)">'+rp(r.jumlah)+'</td><td class="kw-wa">'+kwBadge(r)+'</td><td><div class="actions-cell"><button class="icon-btn" title="Kwitansi" onclick="cetakKwitansi(\''+r.id+'\')">'+SVG_ICONS.kwitansi+'</button>'+wa+(canDo('penghimpunan','edit')?'<button class="icon-btn" onclick="formHimpun(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('penghimpunan','delete')?'<button class="icon-btn" onclick="delHimpun(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';
+  var htr='<tr data-id="'+esc(r.id)+'" data-tanggal="'+esc(r.tanggal)+'" data-jenis="'+esc(r.jenisDana)+'" data-metode="'+esc(r.metode)+'" data-fr="'+esc(frCleaned)+'"><td><b>'+esc(r.noKwitansi)+'</b></td><td>'+fdate(r.tanggal)+'</td><td><b>'+esc(r.namaDonatur||'-')+'</b>'+frText+'</td><td><span class="badge blue">'+esc(r.jenisDana)+'</span><div class="muted" style="font-size:11px;margin-top:3px">'+esc(det)+'</div></td><td><span class="badge '+(isTransferMethod(r.metode)?'amber':'green')+'">'+esc(r.metode||'-')+'</span></td><td style="font-weight:700;color:var(--green)">'+rp(r.jumlah)+'</td><td class="kw-wa">'+kwBadge(r)+'</td><td><div class="actions-cell"><button class="icon-btn" title="Kwitansi" aria-label="Cetak kwitansi" onclick="cetakKwitansi(\''+r.id+'\')">'+SVG_ICONS.kwitansi+'</button>'+wa+(canDo('penghimpunan','edit')?'<button class="icon-btn" title="Ubah" aria-label="Ubah" onclick="formHimpun(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('penghimpunan','delete')?'<button class="icon-btn" title="Hapus" aria-label="Hapus" onclick="delHimpun(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';
   return {r:r, h:htr, tg:String(r.tanggal||'').slice(0,10), jn:String(r.jenisDana||''), mt:String(r.metode||''), fr:String(frCleaned||'').toLowerCase(), c:[r.noKwitansi,fdate(r.tanggal),r.tanggal,r.namaDonatur||'-','FR: '+frCleaned,r.jenisDana,det,r.metode||'-',rp(r.jumlah),r.jumlah,kwTeks(r)].join(' ').toLowerCase()};
 }
 /* Hanya baris yang statusnya berubah digambar ulang (daftar bisa belasan ribu baris). */
@@ -1627,7 +1657,7 @@ function renderPentasyarufan(rows){
   rows.forEach(function(r){
     var frCleaned = cleanFR(r.fundraising);
     var frText = '<div class="muted" style="font-size:11px;margin-top:2px">FR: ' + esc(frCleaned) + '</div>';
-    var htr='<tr data-tanggal="'+esc(r.tanggal)+'" data-jenis="'+esc(r.ashnaf)+'" data-metode="'+esc(r.bentukBantuan)+'" data-fr="'+esc(frCleaned)+'"><td><b>'+esc(r.noBukti)+'</b></td><td>'+fdate(r.tanggal)+'</td><td><b>'+esc(r.namaPenerima||'-')+'</b>'+frText+'</td><td><span class="badge purple">'+esc(r.ashnaf)+'</span></td><td>'+esc(r.program||'-')+'</td><td style="font-weight:700;color:var(--amber)">'+rp(r.jumlah)+'</td><td>'+statusBadge(r.statusSalur||'Tersalur')+'</td><td><div class="actions-cell"><button class="icon-btn" onclick="cetakBukti(\''+r.id+'\')">'+SVG_ICONS.kwitansi+'</button>'+(canDo('pentasyarufan','edit')?'<button class="icon-btn" onclick="formTasyaruf(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('pentasyarufan','delete')?'<button class="icon-btn" onclick="delTasyaruf(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';
+    var htr='<tr data-tanggal="'+esc(r.tanggal)+'" data-jenis="'+esc(r.ashnaf)+'" data-metode="'+esc(r.bentukBantuan)+'" data-fr="'+esc(frCleaned)+'"><td><b>'+esc(r.noBukti)+'</b></td><td>'+fdate(r.tanggal)+'</td><td><b>'+esc(r.namaPenerima||'-')+'</b>'+frText+'</td><td><span class="badge purple">'+esc(r.ashnaf)+'</span></td><td>'+esc(r.program||'-')+'</td><td style="font-weight:700;color:var(--amber)">'+rp(r.jumlah)+'</td><td>'+statusBadge(r.statusSalur||'Tersalur')+'</td><td><div class="actions-cell"><button class="icon-btn" title="Cetak bukti" aria-label="Cetak bukti" onclick="cetakBukti(\''+r.id+'\')">'+SVG_ICONS.kwitansi+'</button>'+(canDo('pentasyarufan','edit')?'<button class="icon-btn" title="Ubah" aria-label="Ubah" onclick="formTasyaruf(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('pentasyarufan','delete')?'<button class="icon-btn" title="Hapus" aria-label="Hapus" onclick="delTasyaruf(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';
     baris.push({h:htr, tg:String(r.tanggal||'').slice(0,10), jn:String(r.ashnaf||''), mt:String(r.bentukBantuan||''), fr:String(frCleaned||'').toLowerCase(), c:[r.noBukti,fdate(r.tanggal),r.tanggal,r.namaPenerima||'-','FR: '+frCleaned,r.ashnaf,r.program||'-',rp(r.jumlah),r.jumlah,r.statusSalur||'Tersalur'].join(' ').toLowerCase()});
   });
   h+='</tbody></table></div></div>';el('content').innerHTML=h;
@@ -1710,7 +1740,7 @@ function renderRekening(rows){var add=canDo('rekening','create')?'<button class=
   var h='<div class="page-head"><div><h1>No. Rekening</h1><div class="desc">Rekening bank lembaga</div></div>'+add+'</div>';
   h+='<div class="table-wrap"><div style="overflow:auto"><table><thead><tr><th>Bank</th><th>No. Rekening</th><th>Atas Nama</th><th>Peruntukan</th><th>Status</th><th></th></tr></thead><tbody>';
   if(!rows.length)h+='<tr><td colspan="6"><div class="empty"><div class="big">▢</div>Belum ada rekening.</div></td></tr>';
-  rows.forEach(function(r){h+='<tr><td><b>'+esc(r.namaBank)+'</b></td><td>'+esc(r.nomor)+'</td><td>'+esc(r.atasNama)+'</td><td>'+esc(r.fundGroup||'Umum')+'</td><td><span class="badge '+(String(r.aktif)!=='false'?'green':'amber')+'">'+(String(r.aktif)!=='false'?'Aktif':'Nonaktif')+'</span></td><td><div class="actions-cell">'+(canDo('rekening','edit')?'<button class="icon-btn" onclick="formRek(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('rekening','delete')?'<button class="icon-btn" onclick="delRek(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
+  rows.forEach(function(r){h+='<tr><td><b>'+esc(r.namaBank)+'</b></td><td>'+esc(r.nomor)+'</td><td>'+esc(r.atasNama)+'</td><td>'+esc(r.fundGroup||'Umum')+'</td><td><span class="badge '+(String(r.aktif)!=='false'?'green':'amber')+'">'+(String(r.aktif)!=='false'?'Aktif':'Nonaktif')+'</span></td><td><div class="actions-cell">'+(canDo('rekening','edit')?'<button class="icon-btn" title="Ubah" aria-label="Ubah" onclick="formRek(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('rekening','delete')?'<button class="icon-btn" title="Hapus" aria-label="Hapus" onclick="delRek(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
   h+='</tbody></table></div></div>';el(window.REK_HOST||'content').innerHTML=h;}
 function formRek(id){var r=id?CACHE.rekening.find(function(x){return x.id===id;}):{};
   var b='<div class="row"><div class="field"><label>Nama Bank *</label><input id="r_namaBank" value="'+esc(r.namaBank||'')+'" placeholder="cth: BSI / BCA / Mandiri"></div><div class="field"><label>No. Rekening *</label><input id="r_nomor" value="'+esc(r.nomor||'')+'"></div></div><div class="field"><label>Atas Nama *</label><input id="r_atasNama" value="'+esc(r.atasNama||'')+'"></div><div class="row"><div class="field"><label>Peruntukan Dana</label>'+selOpt('r_fundGroup',['Umum','Zakat','Infak','Sedekah','Wakaf','Amil','Kurban','DSKL'],r.fundGroup||'Umum')+'</div><div class="field"><label>Status</label>'+selOpt('r_aktif',['true','false'],String(r.aktif!==false&&String(r.aktif)!=='false'))+'</div></div>';
@@ -1840,7 +1870,7 @@ function renderLayanan(rows){var add=canDo('layanan','create')?'<button class="b
   var h='<div class="page-head"><div><h1>Kantor / Unit Layanan</h1><div class="desc">Daftar Kantor Layanan (KLL) & Unit Layanan (ULL)</div></div>'+add+'</div>';
   h+='<div class="table-wrap"><div class="toolbar"><input class="search" placeholder="Cari nama / kode / wilayah..." oninput="filterTable(this.value,\'layTable\')"></div><div style="overflow:auto"><table id="layTable"><thead><tr><th>Tipe</th><th>Kode</th><th>Nama</th><th>Wilayah</th><th>Penanggung Jawab</th><th>Status</th><th></th></tr></thead><tbody>';
   if(!rows.length)h+='<tr><td colspan="7"><div class="empty"><div class="big">⌖</div>Belum ada KLL/ULL.</div></td></tr>';
-  rows.forEach(function(r){h+='<tr><td><span class="badge '+(r.tipe==='KLL'?'blue':'purple')+'">'+esc(r.tipe)+'</span></td><td>'+esc(r.kode||'-')+'</td><td><b>'+esc(r.nama)+'</b></td><td>'+esc(r.wilayah||'-')+'</td><td>'+esc(r.penanggungJawab||'-')+'</td><td><span class="badge '+(String(r.aktif)!=='false'?'green':'amber')+'">'+(String(r.aktif)!=='false'?'Aktif':'Nonaktif')+'</span></td><td><div class="actions-cell">'+(canDo('layanan','edit')?'<button class="icon-btn" onclick="formLay(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('layanan','delete')?'<button class="icon-btn" onclick="delLay(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
+  rows.forEach(function(r){h+='<tr><td><span class="badge '+(r.tipe==='KLL'?'blue':'purple')+'">'+esc(r.tipe)+'</span></td><td>'+esc(r.kode||'-')+'</td><td><b>'+esc(r.nama)+'</b></td><td>'+esc(r.wilayah||'-')+'</td><td>'+esc(r.penanggungJawab||'-')+'</td><td><span class="badge '+(String(r.aktif)!=='false'?'green':'amber')+'">'+(String(r.aktif)!=='false'?'Aktif':'Nonaktif')+'</span></td><td><div class="actions-cell">'+(canDo('layanan','edit')?'<button class="icon-btn" title="Ubah" aria-label="Ubah" onclick="formLay(\''+r.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('layanan','delete')?'<button class="icon-btn" title="Hapus" aria-label="Hapus" onclick="delLay(\''+r.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
   h+='</tbody></table></div></div>';el(window.LAY_HOST||'content').innerHTML=h;}
 function formLay(id){var r=id?CACHE.layanan.find(function(x){return x.id===id;}):{tipe:'KLL'};
   var b='<div class="row"><div class="field"><label>Tipe *</label>'+selOpt('l_tipe',['KLL','ULL'],r.tipe||'KLL')+'</div><div class="field"><label>Kode</label><input id="l_kode" value="'+esc(r.kode||'')+'" placeholder="cth: KLL-01"></div></div><div class="field"><label>Nama '+'*</label><input id="l_nama" value="'+esc(r.nama||'')+'" placeholder="cth: Pajangan / Masjid Aceh"></div><div class="row"><div class="field"><label>Wilayah</label><input id="l_wilayah" value="'+esc(r.wilayah||'')+'"></div><div class="field"><label>Penanggung Jawab</label><input id="l_penanggungJawab" value="'+esc(r.penanggungJawab||'')+'"></div></div><div class="row"><div class="field"><label>Telepon</label><input id="l_telepon" value="'+esc(r.telepon||'')+'"></div><div class="field"><label>Status</label>'+selOpt('l_aktif',['true','false'],String(r.aktif!==false&&String(r.aktif)!=='false'))+'</div></div><div class="muted" style="font-size:12px">KLL = Kantor Layanan, ULL = Unit Layanan.</div>';
@@ -3152,7 +3182,7 @@ function renderUsers(rows){var add=canDo('users','create')?'<button class="btn b
   /* patokan sama dengan Rekening & KLL: apa pun selain 'false' berarti aktif,
      jadi nilai lama yang tersimpan sebagai boolean maupun teks sama-sama terbaca */
   rows.forEach(function(u){var act=String(u.aktif)!=='false';var pc=u.role==='superadmin'?'Semua akses':countPerm(u.permissions)+' izin';
-    h+='<tr><td><b>'+esc(u.nama)+'</b></td><td>'+esc(u.username)+'</td><td>'+(u.role==='superadmin'?'<span class="badge purple">Superadmin</span>':'<span class="badge blue">'+esc(u.role||'staff')+'</span>')+'</td><td>'+(u.layanan?'<span class="badge amber">'+esc(u.layanan)+'</span>':'<span class="muted">semua</span>')+'</td><td><span class="badge '+(act?'green':'amber')+'">'+(act?'Aktif':'Nonaktif')+'</span></td><td class="muted">'+pc+'</td><td><div class="actions-cell">'+(canDo('users','edit')?'<button class="icon-btn" onclick="formUser(\''+u.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('users','delete')?'<button class="icon-btn" onclick="delUser(\''+u.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
+    h+='<tr><td><b>'+esc(u.nama)+'</b></td><td>'+esc(u.username)+'</td><td>'+(u.role==='superadmin'?'<span class="badge purple">Superadmin</span>':'<span class="badge blue">'+esc(u.role||'staff')+'</span>')+'</td><td>'+(u.layanan?'<span class="badge amber">'+esc(u.layanan)+'</span>':'<span class="muted">semua</span>')+'</td><td><span class="badge '+(act?'green':'amber')+'">'+(act?'Aktif':'Nonaktif')+'</span></td><td class="muted">'+pc+'</td><td><div class="actions-cell">'+(canDo('users','edit')?'<button class="icon-btn" title="Ubah" aria-label="Ubah" onclick="formUser(\''+u.id+'\')">'+SVG_ICONS.pensil+'</button>':'')+(canDo('users','delete')?'<button class="icon-btn" title="Hapus" aria-label="Hapus" onclick="delUser(\''+u.id+'\')">'+SVG_ICONS.sampah+'</button>':'')+'</div></td></tr>';});
   h+='</tbody></table></div></div>';el('content').innerHTML=h;}
 function countPerm(p){var n=0;p=p||{};Object.keys(p).forEach(function(m){Object.keys(p[m]||{}).forEach(function(a){if(p[m][a])n++;});});return n;}
 /* Tabel izin per modul. Dulu menampilkan nama teknis apa adanya ("saldodaerah",
@@ -3394,13 +3424,18 @@ function fsec(no,title,desc,inner){
 /* Satu field. col = lebar dalam 12 kolom. */
 function fld(col,label,control,opt){
   opt = opt || {};
+  // Label dipasangkan ke kontrolnya otomatis dari id pertama di HTML
+  // kontrol (input/select/textarea). Dulu hanya yang meminta opt.for yang
+  // terpasang, sehingga label Pengaturan dan sebagian form melayang tanpa
+  // hubungan (axe: label, 10 input di Pengaturan pada audit 11 Des 2026).
+  var autoFor = opt.for || ((control || '').match(/<(?:input|select|textarea)[^>]*\bid="([^"]+)"/) || [])[1] || '';
   // satu atribut class saja — versi sebelumnya menulis class dua kali,
   // dan browser memakai yang pertama sehingga opt.cls selalu terabaikan
   return '<div class="fld'+(opt.cls?' '+opt.cls:'')+'"'
     + (opt.id?' id="'+opt.id+'"':'')
     + ' data-col="'+col+'"'
     + (opt.style?' style="'+opt.style+'"':'')
-    + '><label'+(opt.for?' for="'+opt.for+'"':'')+'>'+label+'</label>'+control+'</div>';
+    + '><label'+(autoFor?' for="'+autoFor+'"':'')+'>'+label+'</label>'+control+'</div>';
 }
 /* Input nominal: prefix Rp, pemisah ribuan otomatis, pintasan nominal, terbilang. */
 var QUICK_AMOUNTS=[[1000,'1rb'],[2000,'2rb'],[5000,'5rb'],[10000,'10rb'],[20000,'20rb'],[50000,'50rb'],[100000,'100rb'],[500000,'500rb'],[1000000,'1jt']];
@@ -9741,7 +9776,7 @@ function renderDonatur(rows) {
         '  <td><span class="badge ' + stBadgeClass + '">' + esc(r.status || 'Baru') + '</span></td>' +
         '  <td><span class="badge">' + esc(r.kategori) + '</span></td>' +
         '  <td>' + esc(r.telepon || '-') + '</td>' +
-        '  <td style="font-weight:700;color:var(--accent)">' + rp(r.totalDonasi || 0) + '</td>' +
+        '  <td style="font-weight:700;color:var(--accent-d)">' + rp(r.totalDonasi || 0) + '</td>' +
         '  <td>' + (r.jumlahTransaksi || 0) + ' x</td>' +
         '  <td>' + (r.terakhirDonasi ? fdate(r.terakhirDonasi) : '-') + '</td>' +
         '  <td style="text-align:center"><button class="btn btn-ghost btn-sm" onclick="openDonaturDetail(\'' + encodeURIComponent(r.nama) + '\')">'+SVG_ICONS.mata+' Detail</button></td>' +

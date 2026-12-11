@@ -129,6 +129,7 @@ const DAFTAR = [
   { label: 'Rekap memanjang: izin, kategori, jiwa unik, program terikat, PDF', berkas: 'test_rekap_memanjang.js' },
   { label: 'Rekap bulanan pentasyarufan: submenu, kantor KLL/ULL, grafik pertumbuhan', berkas: 'test_rekap_pentasyarufan.js' },
   { label: 'Perbaiki data sesuai jurnal: dobel terhapus, nominal dan tanggal dibetulkan, baris jurnal disisipkan', berkas: 'test_perbaiki_sesuai_jurnal.js' },
+  { label: 'Audit UI mobile: bilah tab HP mendatar, ukuran sentuh tombol, label, kontras, wilayah geser', berkas: 'test_audit_ui_mobile.js' },
   { label: 'Dasbor Opsi 10 Hybrid: tata baru, Monitoring KLL, lipatan HP', berkas: 'test_dasbor_opsi10.js' },
   { label: 'Dasbor v9: dua arus dana dominan, grafik penuh, Button Dock', berkas: 'test_dasbor_v9.js' },
   { label: 'Dasbor v10: kartu target, periode, Sebaran Dana, lebar yang bisa diatur', berkas: 'test_dasbor_v10.js' },
