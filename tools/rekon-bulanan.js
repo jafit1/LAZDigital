@@ -213,6 +213,12 @@ async function utama() {
       });
       (res.umpValid || []).forEach((r) => {
         jUmp.push(r);
+        /* Hanya seksi UMP yang masuk rekap. Baris biaya administrasi bank yang
+           ikut terurai sebagai umpValid (akun debetnya berbau uang muka) tidak
+           dibaca rekap dari UangMuka, jadi tidak boleh dihitung di sisi jurnal
+           juga. Tanpa penyaringan ini sisi jurnal kelebihan Rp6.500 pada
+           Mei 2026 dan selisih tampak satu baris padahal aturannya beda. */
+        if (!/^UMP\b|^PENGEMBALIAN UMP$/i.test(String(r.section || ''))) return;
         const m = Number(tanggalJurnal(r.tanggal).slice(5, 7)) - 1;
         if (m < 0) return;
         jurnal[m].ump += (r.jenis === 'kembali' ? -1 : 1) * (Number(r.nominal) || 0);
@@ -276,7 +282,7 @@ async function utama() {
   const tanpaLpj = (r) => !/^UMP\s+LPJ\b|^LPJ\s+UMP\b/i.test(String(r.section || '') + ' ' + String(r.program || ''));
   const jrSalurGabung = jSalur.filter(tanpaLpj)
     .map((r) => ({ tanggal: r.tanggal, jumlah: Number(r.jumlah) || 0, keterangan: String(r.section || '') + ' ' + String(r.keterangan || '') }))
-    .concat(jUmp.map((r) => ({ tanggal: r.tanggal, jumlah: (r.jenis === 'kembali' ? -1 : 1) * (Number(r.nominal) || 0),
+    .concat(jUmp.filter((r) => /^UMP\b|^PENGEMBALIAN UMP$/i.test(String(r.section || ''))).map((r) => ({ tanggal: r.tanggal, jumlah: (r.jenis === 'kembali' ? -1 : 1) * (Number(r.nominal) || 0),
       keterangan: String(r.section || '') + ' ' + String(r.keterangan || '') })));
 
   tanpaPasangan(appHimpunTahun, jHimpun, (r) => r.jumlah, 'Penghimpunan: ada di aplikasi, tidak ada di jurnal');

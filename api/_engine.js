@@ -6807,7 +6807,14 @@ function markDuplicates(himpunList, salurList) {
   function _tandaiHimpun(r) {
     var lama = null;
     var isDup = dbHimpun.some(function(x) {
-      var tglMatch = (x.tanggal === r.tanggal);
+      /* Tanggal dibandingkan sebagai hari buku (WIB), bukan string apa adanya.
+         Baris tersimpan bisa berbentuk "2026-01-08T17:00:00.000Z" (tengah malam
+         WIB) sedangkan baris jurnal terbaca "2026-01-09"; dua-duanya hari yang
+         sama. Tanpa penyeragaman ini impor ulang berkas yang sama tidak
+         dikenali sebagai duplikat dan transaksi tercatat dua kali. Diukur pada
+         cadangan 9 Desember 2026: 35 baris Penghimpunan dobel senilai
+         Rp136.238.045 lahir dari pola ini. */
+      var tglMatch = _rekapTanggalBuku(x.tanggal) !== '' && _rekapTanggalBuku(x.tanggal) === _rekapTanggalBuku(r.tanggal);
       var nameMatch = (String(x.namaDonatur || '').toLowerCase().trim() === String(r.namaDonatur || '').toLowerCase().trim());
       var amtMatch = (Math.abs((Number(x.jumlah) || 0) - (Number(r.jumlah) || 0)) < 0.01);
       var progMatch = !r.program || !x.program || (String(x.program || '').toLowerCase().trim() === String(r.program || '').toLowerCase().trim());
@@ -6829,7 +6836,10 @@ function markDuplicates(himpunList, salurList) {
   function _tandaiSalur(r) {
     var lama = null;
     var isDup = dbSalur.some(function(x) {
-      var tglMatch = (x.tanggal === r.tanggal);
+      /* Sama seperti _tandaiHimpun: tanggal dibaca sebagai hari buku WIB supaya
+         bentuk tersimpan "...T17:00:00.000Z" dan tanggal polos dari jurnal
+         dikenali sebagai hari yang sama. */
+      var tglMatch = _rekapTanggalBuku(x.tanggal) !== '' && _rekapTanggalBuku(x.tanggal) === _rekapTanggalBuku(r.tanggal);
       var nameMatch = (String(x.namaPenerima || '').toLowerCase().trim() === String(r.namaPenerima || '').toLowerCase().trim());
       var amtMatch = (Math.abs((Number(x.jumlah) || 0) - (Number(r.jumlah) || 0)) < 0.01);
       var progMatch = !r.program || !x.program || (String(x.program || '').toLowerCase().trim() === String(r.program || '').toLowerCase().trim());
@@ -8304,9 +8314,11 @@ async function apiSaveImportedData(t, rows, type) {
   if (type === 'ump' || type === 'transfer') {
     _requirePerm(t, 'pentasyarufan', 'create');
     var sheetK = type === 'ump' ? SHEETS.UANGMUKA : SHEETS.TRANSFER;
-    /* Anti-dobel: baris dengan tanggal, jenis, nominal, akun & keterangan yang
-       sama persis dianggap sudah pernah diimpor. */
-    var sidik = function(r){ return [r.tanggal, r.jenis, Math.round(Number(r.nominal)||0), r.akun || (r.dariAkun + '>' + r.keAkun), String(r.keterangan||'').trim().toLowerCase()].join('|'); };
+    /* Anti-dobel: baris dengan hari buku (WIB), jenis, nominal, akun &
+       keterangan yang sama persis dianggap sudah pernah diimpor. Tanggal
+       dinormalkan ke hari buku karena bentuk tersimpan bisa "...T17:00:00.000Z"
+       sedangkan baris baru terbaca tanggal polos (lihat _tandaiHimpun). */
+    var sidik = function(r){ return [_rekapTanggalBuku(r.tanggal), r.jenis, Math.round(Number(r.nominal)||0), r.akun || (r.dariAkun + '>' + r.keAkun), String(r.keterangan||'').trim().toLowerCase()].join('|'); };
     var ada = {}; (readAll(sheetK) || []).forEach(function(r){ ada[sidik(r)] = 1; });
     var nK = 0, nDobel = 0, peringatan = [], ditolak = [];
     /* Tarikan yang lolos di dalam impor yang sama ikut mengurangi jatah baris
