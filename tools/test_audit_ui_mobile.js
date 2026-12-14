@@ -158,6 +158,12 @@ function cek(n, c, i) {
     cek('dropdown form nyaman disentuh (>=40px)', formUkur.dropdown >= 40, formUkur);
     cek('tombol hapus nominal bila ada >=36px', formUkur.clear === -1 || formUkur.clear >= 36, formUkur);
     cek('huruf input form 16px di HP (tidak memperbesar otomatis)', formUkur.fontInput >= 16, formUkur);
+    const kotakTandai = await page.evaluate(() => {
+      const el = document.querySelector('.kol-tandai input[type="checkbox"]');
+      if (!el) return -1;
+      return Math.round(el.getBoundingClientRect().height);
+    });
+    cek('kotak centang tabel >= 24px bila ada', kotakTandai === -1 || kotakTandai >= 24, kotakTandai);
     cek('halaman Penghimpunan tanpa gulir mendatar', formUkur.gulir <= formUkur.lebar + 1, formUkur);
 
     const namaTombol = await page.evaluate(() => {
@@ -166,6 +172,20 @@ function cek(n, c, i) {
     });
     cek('semua tombol ikon tabel punya nama (aria-label/judul/teks)',
       namaTombol.length > 0 && namaTombol.every(Boolean), namaTombol);
+
+    /* ---------- B2. Label formulir terpasang ---------- */
+    const labelForm = await page.evaluate(() => {
+      const semua = [...document.querySelectorAll('#content input, #content select, #content textarea')]
+        .filter((el) => el.getBoundingClientRect().width > 0 && el.type !== 'hidden');
+      const tanpa = semua.filter((el) => {
+        if (el.getAttribute('aria-label')) return false;
+        if (el.id && document.querySelector('label[for="' + el.id + '"]')) return false;
+        if (el.closest('label')) return false;
+        return true;
+      }).map((el) => el.id || el.name || el.type);
+      return { total: semua.length, tanpa };
+    });
+    cek('semua input form Penghimpunan punya label terpasang', labelForm.tanpa.length === 0, labelForm);
 
     /* ---------- D. Tab laporan dan chip dasbor ---------- */
     await keView('dashboard');

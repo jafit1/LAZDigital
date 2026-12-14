@@ -25,11 +25,23 @@ function cek(nama, syarat, info) {
   else { gagal++; console.log('  GAGAL|', nama, info === undefined ? '' : JSON.stringify(info).slice(0, 300)); }
 }
 
-let DB = JSON.parse(fs.readFileSync(path.join(AKAR, 'tools', 'db-kll2-uji.json'), 'utf8'));
+/* DB uji dibangun sendiri lewat setup() mesin, bukan berkas fixture.
+   Dulu uji ini membaca tools/db-kll2-uji.json yang tidak ikut repo
+   (terfilter .gitignore), sehingga tidak bisa dijalankan sama sekali
+   dari clone bersih. Sekarang polanya sama dengan test_ump_tampilan:
+   sheets kosong -> setup -> login superadmin -> tulis ke berkas lokal
+   yang dibaca jembatan sesi Blast sesudah setiap perubahan. */
+const skema = require('../lib/laz-skema.js');
+function dbUjiBaru() {
+  const sheets = {};
+  for (const n of skema.NAMA_TABEL) sheets[n] = [];
+  return { sheets, props: {} };
+}
+let DB = dbUjiBaru();
 function simpanDB() {
   fs.mkdirSync(DATA, { recursive: true });
   fs.writeFileSync(path.join(DATA, 'laz-db-local.json'), JSON.stringify(DB));
-  fs.writeFileSync('/tmp/laz-db-cache.json', JSON.stringify(DB));
+  try { fs.writeFileSync('/tmp/laz-db-cache.json', JSON.stringify(DB)); } catch (e) { /* Windows: /tmp tidak ada, berkas lokal di atas yang dipakai jembatan sesi */ }
 }
 async function laz(fn, args) {
   const out = await engine.runRPC(DB, fn, args, { ip: '127.0.0.1', ua: 'uji' });
@@ -67,6 +79,11 @@ async function buatAkun(TOKEN, username, perms, layanan) {
 }
 
 (async () => {
+  /* setup() membuat superadmin dari env SETUP_ADMIN_PASSWORD dan
+     menulis DB awal; simpanDB sesudahnya supaya jembatan sesi Blast
+     (yang membaca berkas lokal) melihat akun yang sama. */
+  const awal = await engine.runRPC(DB, 'setup', [], {});
+  DB = awal.db;
   simpanDB();
   const sup = await laz('login', ['superadmin', 'uji12345']);
   const TSUP = sup.token;

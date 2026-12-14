@@ -85,6 +85,7 @@ const DAFTAR = [
   { label: 'Keamanan gelombang kedua', berkas: 'test_keamanan_lanjutan.js' },
   { label: 'Kunci login dan sesi ter-hash', berkas: 'test_sesi_kuat.js' },
   { label: 'Fitur Broadcast', berkas: 'test_blast_fitur.js' },
+  { label: 'Sambungan Blast ke LAZDigital (identitas dan izin)', berkas: 'test_blast.js' },
   { label: 'Pintu pesan masuk WhatsApp', berkas: 'test_blast_masuk.js' },
   { label: 'Tampilan halaman Broadcast', berkas: 'test_blast_ui.js' },
   { label: 'Kotak masuk percakapan', berkas: 'test_percakapan.js' },

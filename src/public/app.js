@@ -1237,9 +1237,9 @@ function renderPenghimpunan(rows){
   h+='<div class="table-wrap"><div class="toolbar"><button class="btn btn-sm btn-ghost" onclick="openImportModal(\'himpun\')">'+SVG_ICONS.unggah+' Impor Data</button><button class="btn btn-sm btn-ghost" onclick="openImportJurnalBerkas()">'+SVG_ICONS.unggah+' Impor Jurnal per Berkas</button><button class="btn btn-sm btn-ghost" onclick="LZJurnalBank.bukaModal()">'+SVG_ICONS.unggah+' Jurnal Rekening Koran</button>'+(kwBisaSinkron()?'<button class="btn btn-sm btn-ghost" title="Simpan nomor WhatsApp donatur ke kontak Broadcast. Yang sudah ada tidak digandakan." onclick="kwSinkronSemua()">'+SVG_ICONS.kirim+' Sinkron Kontak ke Broadcast</button>':'')+delBtn+'</div>';
   
   var filterHtml = '<div class="filter-panel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Cari Donatur / Kwitansi</label><input type="text" id="himpunTable_search" placeholder="Cari... (mis. belum dikirim)" oninput="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
+    '<div class="field" style="margin:0"><label for="himpunTable_search" style="font-size:11px;margin-bottom:4px;font-weight:600">Cari Donatur / Kwitansi</label><input type="text" id="himpunTable_search" placeholder="Cari... (mis. belum dikirim)" oninput="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
     '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Rentang Tanggal</label>' + rentangHTML('himpunTable_rt', '', '', {rapat:true, kosong:'Semua tanggal'}) + '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Jenis Dana</label>' +
+    '<div class="field" style="margin:0"><label for="himpunTable_filter_type" style="font-size:11px;margin-bottom:4px;font-weight:600">Jenis Dana</label>' +
       '<select id="himpunTable_filter_type" onchange="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px">' +
         '<option value="">Semua</option>' +
         '<option value="Zakat">Zakat</option>' +
@@ -1250,7 +1250,7 @@ function renderPenghimpunan(rows){
         '<option value="Lainnya">Lainnya</option>' +
       '</select>' +
     '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Metode</label>' +
+    '<div class="field" style="margin:0"><label for="himpunTable_filter_method" style="font-size:11px;margin-bottom:4px;font-weight:600">Metode</label>' +
       '<select id="himpunTable_filter_method" onchange="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px">' +
         '<option value="">Semua</option>' +
         '<option value="Cash/Tunai">Cash/Tunai</option>' +
@@ -1258,7 +1258,7 @@ function renderPenghimpunan(rows){
         '<option value="QRIS">QRIS</option>' +
       '</select>' +
     '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Fundraising</label><input type="text" id="himpunTable_filter_fr" placeholder="Nama FR..." oninput="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
+    '<div class="field" style="margin:0"><label for="himpunTable_filter_fr" style="font-size:11px;margin-bottom:4px;font-weight:600">Fundraising</label><input type="text" id="himpunTable_filter_fr" placeholder="Nama FR..." oninput="applyFilters(\'himpunTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
   '</div>';
   
   h+= filterHtml;
@@ -1624,9 +1624,9 @@ function renderPentasyarufan(rows){
   h+='<div class="table-wrap"><div class="toolbar"><button class="btn btn-sm btn-ghost" onclick="openImportModal(\'tasyaruf\')">'+SVG_ICONS.unggah+' Impor Data</button><button class="btn btn-sm btn-ghost" onclick="openImportJurnalBerkas()">'+SVG_ICONS.unggah+' Impor Jurnal per Berkas</button><button class="btn btn-sm btn-ghost" onclick="LZJurnalBank.bukaModal()">'+SVG_ICONS.unggah+' Jurnal Rekening Koran</button>'+delBtn+'</div>';
   
   var filterHtml = '<div class="filter-panel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Cari Penerima / Bukti</label><input type="text" id="tasyTable_search" placeholder="Cari..." oninput="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
+    '<div class="field" style="margin:0"><label for="tasyTable_search" style="font-size:11px;margin-bottom:4px;font-weight:600">Cari Penerima / Bukti</label><input type="text" id="tasyTable_search" placeholder="Cari..." oninput="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
     '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Rentang Tanggal</label>' + rentangHTML('tasyTable_rt', '', '', {rapat:true, kosong:'Semua tanggal'}) + '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Ashnaf</label>' +
+    '<div class="field" style="margin:0"><label for="tasyTable_filter_type" style="font-size:11px;margin-bottom:4px;font-weight:600">Ashnaf</label>' +
       '<select id="tasyTable_filter_type" onchange="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px">' +
         '<option value="">Semua</option>' +
         '<option value="Fakir">Fakir</option>' +
@@ -1638,7 +1638,7 @@ function renderPentasyarufan(rows){
         '<option value="Ibnu Sabil">Ibnu Sabil</option>' +
       '</select>' +
     '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Bentuk Bantuan</label>' +
+    '<div class="field" style="margin:0"><label for="tasyTable_filter_method" style="font-size:11px;margin-bottom:4px;font-weight:600">Bentuk Bantuan</label>' +
       '<select id="tasyTable_filter_method" onchange="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px">' +
         '<option value="">Semua</option>' +
         '<option value="Uang Tunai">Uang Tunai</option>' +
@@ -1647,7 +1647,7 @@ function renderPentasyarufan(rows){
         '<option value="Lainnya">Lainnya</option>' +
       '</select>' +
     '</div>' +
-    '<div class="field" style="margin:0"><label style="font-size:11px;margin-bottom:4px;font-weight:600">Fundraising</label><input type="text" id="tasyTable_filter_fr" placeholder="Nama FR..." oninput="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
+    '<div class="field" style="margin:0"><label for="tasyTable_filter_fr" style="font-size:11px;margin-bottom:4px;font-weight:600">Fundraising</label><input type="text" id="tasyTable_filter_fr" placeholder="Nama FR..." oninput="applyFilters(\'tasyTable\')" style="padding:6px 10px;font-size:12.5px"></div>' +
   '</div>';
   
   h+= filterHtml;
@@ -8976,7 +8976,7 @@ function renderMutasi(rows) {
 
   h += '<div class="table-wrap">' +
     '  <div class="toolbar">' +
-    '    <div class="field" style="margin:0;flex:1"><input type="text" id="mutasi_search" placeholder="Cari deskripsi..." oninput="filterMutasiTable()" style="padding:6px 10px;font-size:12.5px"></div>' +
+    '    <div class="field" style="margin:0;flex:1"><label for="mutasi_search" class="sr-only">Cari deskripsi mutasi</label><input type="text" id="mutasi_search" placeholder="Cari deskripsi..." aria-label="Cari deskripsi mutasi" oninput="filterMutasiTable()" style="padding:6px 10px;font-size:12.5px"></div>' +
     '  </div>' +
     '  <div style="overflow:auto">' +
     '    <table id="mutasiTable">' +

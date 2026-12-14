@@ -94,6 +94,9 @@ function tandai(kode, boleh) {
     /* Kolom centang hanya digambar kalau memang ada yang boleh dilakukan
        dengannya. Kotak centang yang tidak menuju ke mana-mana cuma menambah
        satu kolom kosong di layar sempit. */
+    /* Tanda semua di header tabel dan per baris. aria-label wajib (axe
+       button/input-name): tanpa nama, pembaca layar hanya membacakan
+       "kotak centang". */
     th: boleh ? '<th class="kol-tandai"><input type="checkbox" id="tandaiSemua"'
       + ' aria-label="Tandai semua baris di halaman ini"></th>' : '',
     td: (id) => (boleh ? `<td class="kol-tandai"><input type="checkbox" class="tandai"`
@@ -103,7 +106,7 @@ function tandai(kode, boleh) {
        empat puluh perangkat berarti empat puluh klik — dan "Hapus semua" tidak
        menolong karena itu hanya untuk superadmin. */
     kotakSemua: boleh ? '<label class="tandai-semua-label">'
-      + '<input type="checkbox" id="tandaiSemua"><span>Tandai semua</span></label>' : '',
+      + '<input type="checkbox" id="tandaiSemua" aria-label="Tandai semua"><span>Tandai semua</span></label>' : '',
     bilah: boleh ? '<div class="bilah-tandai" id="bilahTandai" hidden>'
       + '<span class="bt-jumlah" id="btJumlah"></span>'
       + '<button type="button" class="btn btn-sm" id="btBatal">Batal</button>'
@@ -484,8 +487,8 @@ const BATAS_LAMPIRAN_MB = 3;
 
 const kotakLampiran = (idAwalan) => `
   <div class="field">
-    <label>Lampiran <span class="muted" style="font-weight:400">(opsional)</span></label>
-    <input type="file" id="${idAwalan}Berkas" accept="${JENIS_LAMPIRAN}">
+    <label for="${idAwalan}Berkas">Lampiran <span class="muted" style="font-weight:400">(opsional)</span></label>
+    <input type="file" id="${idAwalan}Berkas" aria-label="Lampiran" accept="${JENIS_LAMPIRAN}">
     <input type="hidden" name="berkasId" id="${idAwalan}BerkasId">
     <div class="muted" id="${idAwalan}BerkasKet" style="font-size:11.5px;margin-top:4px">
       PDF, gambar, Word, Excel, video, MP3 &middot; maksimal ${BATAS_LAMPIRAN_MB} MB.<br>
@@ -1271,15 +1274,15 @@ halaman.kirim = {
             })}
             <div class="field">
               <div class="row" style="align-items:center;gap:8px;flex-wrap:nowrap">
-                <label style="margin-bottom:0;white-space:nowrap">Isi pesan</label>
+                <label for="teksPesanSatuan" style="margin-bottom:0;white-space:nowrap">Isi pesan</label>
                 <span style="margin-left:auto;width:220px;max-width:58%">
-                <select id="pilihTemplat">
+                <select id="pilihTemplat" aria-label="Pilih template pesan">
                   <option value="">Template</option>
                   ${templat.baris.map((t) => `<option value="${t.id}">${H(t.nama)}</option>`).join('')}
                 </select>
                 </span>
               </div>
-              <textarea name="teks" rows="9" required placeholder="Assalamu'alaikum {{nama}}, ..."></textarea>
+              <textarea id="teksPesanSatuan" name="teks" rows="9" required placeholder="Assalamu'alaikum {{nama}}, ..."></textarea>
               ${kepingPenanda()}
               <div class="muted" style="font-size:11.5px;margin-top:4px">
                 <code>{{nama}}</code> diganti nama kontak yang tersimpan, <code>{{kantor}}</code> diganti kantor layanannya.
@@ -1448,15 +1451,15 @@ halaman.massal = {
 
             <div class="field">
               <div class="row" style="align-items:center;gap:8px;flex-wrap:nowrap">
-                <label style="margin-bottom:0;white-space:nowrap">Isi pesan</label>
+                <label for="teksPesanMassal" style="margin-bottom:0;white-space:nowrap">Isi pesan</label>
                 <span style="margin-left:auto;width:220px;max-width:58%">
-                <select id="pilihTemplat2">
+                <select id="pilihTemplat2" aria-label="Pilih template pesan">
                   <option value="">Template</option>
                   ${templat.baris.map((t) => `<option value="${t.id}">${H(t.nama)}</option>`).join('')}
                 </select>
                 </span>
               </div>
-              <textarea name="teks" rows="8" required placeholder="Assalamu'alaikum {{nama}}, ..."></textarea>
+              <textarea id="teksPesanMassal" name="teks" rows="8" required placeholder="Assalamu'alaikum {{nama}}, ..."></textarea>
               ${kepingPenanda()}
               <div class="muted" style="font-size:11.5px;margin-top:4px">Tiap penerima dikirimi terpisah, dengan namanya sendiri.</div>
             </div>
@@ -1776,7 +1779,7 @@ halaman.antrean = {
     el.innerHTML = `
       <div class="table-wrap">
         <div class="toolbar">
-          <input id="cari" class="search" value="${H(s.cari)}" placeholder="Cari nomor, nama, atau isi pesan…">
+          <input id="cari" class="search" type="search" aria-label="Cari nomor, nama, atau isi pesan" value="${H(s.cari)}" placeholder="Cari nomor, nama, atau isi pesan…">
           <span style="width:190px;flex:none"><select id="status">
             ${['', 'antre', 'terkirim', 'sampai', 'dibaca', 'gagal', 'dibatalkan', 'masuk']
               .map((v) => `<option value="${v}" ${s.status === v ? 'selected' : ''}>${v || 'Semua status'}</option>`).join('')}
@@ -2438,7 +2441,7 @@ halaman.kontak = {
     el.innerHTML = `
       <div class="table-wrap">
         <div class="toolbar">
-          <input id="cariK" class="search" value="${H(s.cari)}" placeholder="Cari nama, nomor, atau kantor…">
+          <input id="cariK" class="search" type="search" aria-label="Cari nama, nomor, atau kantor" value="${H(s.cari)}" placeholder="Cari nama, nomor, atau kantor…">
           <!-- Lebarnya dikunci lewat pembungkus. Penyelaras dropdown LAZDigital
                mengganti <select> dengan tombol selebar induknya, sehingga
                style="width:auto" pada select-nya sendiri tidak berpengaruh dan
@@ -3251,20 +3254,20 @@ halaman.setelan = {
         ${kartu(`
           <h3>Identitas lembaga</h3>
           <div class="grid-2">
-            <div class="field"><label>Nama lembaga</label><input ${mati} name="lembaga.nama" value="${H(s.lembaga.nama)}"></div>
-            <div class="field"><label>Situs / tautan transparansi</label><input ${mati} name="lembaga.situs" value="${H(s.lembaga.situs)}"></div>
+            <div class="field"><label for="stNama">Nama lembaga</label><input ${mati} id="stNama" name="lembaga.nama" value="${H(s.lembaga.nama)}"></div>
+            <div class="field"><label for="stSitus">Situs / tautan transparansi</label><input ${mati} id="stSitus" name="lembaga.situs" value="${H(s.lembaga.situs)}"></div>
           </div>
-          <div class="field"><label>Alamat</label><input ${mati} name="lembaga.alamat" value="${H(s.lembaga.alamat)}"></div>`)}
+          <div class="field"><label for="stAlamat">Alamat</label><input ${mati} id="stAlamat" name="lembaga.alamat" value="${H(s.lembaga.alamat)}"></div>`)}
 
         ${kartu(`
           <h3>Pengirim</h3>
           <div class="desc">Driver bawaan untuk perangkat yang tidak menentukan sendiri.</div>
           <div class="row-3">
-            <div class="field"><label>Driver</label>
-              <select ${mati} name="pengirim.driver">
+            <div class="field"><label for="stDriver">Driver</label>
+              <select ${mati} id="stDriver" name="pengirim.driver">
                 ${['sandbox', 'fonnte', 'meta'].map((v) => `<option value="${v}" ${s.pengirim.driver === v ? 'selected' : ''}>${v}</option>`).join('')}
               </select></div>
-            <div class="field"><label>Kode negara</label><input ${mati} name="pengirim.kodeNegara" value="${H(s.pengirim.kodeNegara)}"></div>
+            <div class="field"><label for="stKodeNegara">Kode negara</label><input ${mati} id="stKodeNegara" name="pengirim.kodeNegara" value="${H(s.pengirim.kodeNegara)}"></div>
             <div class="field" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;padding-bottom:9px;margin-bottom:0">
               <input ${mati} type="checkbox" name="pengirim.efekMengetik" ${s.pengirim.efekMengetik ? 'checked' : ''} style="width:auto">Efek mengetik</label></div>
           </div>`)}
@@ -3275,12 +3278,12 @@ halaman.setelan = {
             Jeda minimal tidak bisa kurang dari ${JEDA_MIN} detik — pengiriman beruntun adalah pola
             yang dikenali WhatsApp, dan yang diblokir adalah nomornya, bukan aplikasi ini.</div>
           <div class="row-3">
-            <div class="field"><label>Jeda minimal (detik)</label><input ${mati} type="number" min="${JEDA_MIN}" name="kirim.jedaMinDetik" value="${s.kirim.jedaMinDetik}"></div>
-            <div class="field"><label>Jeda maksimal (detik)</label><input ${mati} type="number" min="${JEDA_MIN}" name="kirim.jedaMaksDetik" value="${s.kirim.jedaMaksDetik}"></div>
-            <div class="field"><label>Batas harian per perangkat</label><input ${mati} type="number" min="1" name="kirim.batasHarianPerangkat" value="${s.kirim.batasHarianPerangkat}"></div>
-            <div class="field"><label>Jam mulai (WIB)</label><input ${mati} type="number" min="0" max="23" name="kirim.jamMulai" value="${s.kirim.jamMulai}"></div>
-            <div class="field"><label>Jam selesai (WIB)</label><input ${mati} type="number" min="1" max="24" name="kirim.jamSelesai" value="${s.kirim.jamSelesai}"></div>
-            <div class="field"><label>Pesan per putaran</label><input ${mati} type="number" min="1" max="30" name="kirim.kirimPerPutaran" value="${s.kirim.kirimPerPutaran}"></div>
+            <div class="field"><label for="stJedaMin">Jeda minimal (detik)</label><input ${mati} id="stJedaMin" type="number" min="${JEDA_MIN}" name="kirim.jedaMinDetik" value="${s.kirim.jedaMinDetik}"></div>
+            <div class="field"><label for="stJedaMaks">Jeda maksimal (detik)</label><input ${mati} id="stJedaMaks" type="number" min="${JEDA_MIN}" name="kirim.jedaMaksDetik" value="${s.kirim.jedaMaksDetik}"></div>
+            <div class="field"><label for="stBatas">Batas harian per perangkat</label><input ${mati} id="stBatas" type="number" min="1" name="kirim.batasHarianPerangkat" value="${s.kirim.batasHarianPerangkat}"></div>
+            <div class="field"><label for="stJamMulai">Jam mulai (WIB)</label><input ${mati} id="stJamMulai" type="number" min="0" max="23" name="kirim.jamMulai" value="${s.kirim.jamMulai}"></div>
+            <div class="field"><label for="stJamSelesai">Jam selesai (WIB)</label><input ${mati} id="stJamSelesai" type="number" min="1" max="24" name="kirim.jamSelesai" value="${s.kirim.jamSelesai}"></div>
+            <div class="field"><label for="stPerPutaran">Pesan per putaran</label><input ${mati} id="stPerPutaran" type="number" min="1" max="30" name="kirim.kirimPerPutaran" value="${s.kirim.kirimPerPutaran}"></div>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin-top:8px">
             <input ${mati} type="checkbox" name="kirim.hormatiJamKirim" ${s.kirim.hormatiJamKirim ? 'checked' : ''} style="width:auto">
@@ -3293,9 +3296,9 @@ halaman.setelan = {
           s.webhook ? kartu(`
           <h3>Webhook keluar</h3>
           <div class="desc">Khusus superadmin. Rahasia di bawah inilah yang membuat penerima percaya kiriman ini berasal dari sini.</div>
-          <div class="field"><label>URL tujuan</label><input ${mati} name="webhook.url" value="${H(s.webhook.url)}" placeholder="https://lazdigital.my.id/api/blast-masuk"></div>
+          <div class="field"><label for="stWebhookUrl">URL tujuan</label><input ${mati} id="stWebhookUrl" name="webhook.url" value="${H(s.webhook.url)}" placeholder="https://lazdigital.my.id/api/blast-masuk"></div>
           <div class="grid-2">
-            <div class="field"><label>Rahasia tanda tangan</label><input ${mati} name="webhook.rahasia" type="password" value="${H(s.webhook.rahasia)}"></div>
+            <div class="field"><label for="stWebhookRahasia">Rahasia tanda tangan</label><input ${mati} id="stWebhookRahasia" name="webhook.rahasia" type="password" value="${H(s.webhook.rahasia)}"></div>
             <div class="field" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;padding-bottom:9px;margin-bottom:0">
               <input ${mati} type="checkbox" name="webhook.aktif" ${s.webhook.aktif ? 'checked' : ''} style="width:auto">Aktifkan</label></div>
           </div>`) : ''}
