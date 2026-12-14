@@ -1,6 +1,7 @@
 node_modules/
 .env
+!.env.example
 sessions/
 qr.png
 *.log
-wagateway-botkeep*.zip
+*.zip

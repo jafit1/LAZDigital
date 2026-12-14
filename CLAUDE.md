@@ -615,9 +615,13 @@ gagal, **yang jalan di produksi masih versi lama**, dan gejalanya "perbaikannya
 tidak kelihatan" padahal berkasnya sudah benar di komputer. Selalu periksa
 status deployment sebelum menyimpulkan kodenya salah.
 
-Untuk WhatsApp gateway: salin `src/wa.js`, `src/agen.js`, `uji_*.js`,
-`package.json` ke `/opt/wagateway`, jalankan `npm run uji`, restart layanan,
-lalu **tautkan ulang nomor WhatsApp** kalau yang berubah menyangkut riwayat.
+Untuk WhatsApp gateway: `cd wagateway && npm run uji` (uji kontrak berkas,
+reconnect, supervisor, dan pemasangan layanan). Menyalin ke server cukup
+dengan `buat-paket.ps1` yang ikut membawa `.env` dan `sessions/`, jadi
+sesi WhatsApp tidak perlu dipindai ulang. Supervisor memasang
+`node_modules` sendiri bila belum ada, dan `BLAST_SESI` relatif selalu
+diresolusi terhadap folder gateway (bukan folder kerja proses), supaya
+kredensial tidak pernah "hilang" gara-gara cwd berbeda.
 
 ---
 

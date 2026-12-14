@@ -39,7 +39,7 @@ echo Folder sesi: dibaca oleh Node dari .env atau folder sessions
 echo.
 echo.
 
-node --env-file=.env src/agen.js
+node --env-file=.env src/supervisor.js
 if errorlevel 1 goto gagal
 goto selesai
 

@@ -23,7 +23,14 @@ const AGEN = process.env.BLAST_AGEN_NAMA || 'gateway-lokal';
 const NAMA_PERANGKAT = process.env.BLAST_PERANGKAT_NAMA || '';
 const JEDA = Number(process.env.BLAST_POLL_MS || 3000);
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3333);
-const AKAR_SESI = process.env.BLAST_SESI || path.join(__dirname, '..', 'sessions');
+/* Folder sesi harus selalu jatuh di folder gateway, bukan di folder kerja
+   proses. Dulu `BLAST_SESI=./sessions` relatif terhadap cwd, sehingga
+   gateway yang dinyalakan dari folder lain akan memindai QR ke tempat
+   yang salah dan sesi terbaca "hilang" setelah restart. */
+const AKAR_SESI = (() => {
+  const mentah = (process.env.BLAST_SESI || './sessions').trim();
+  return path.isAbsolute(mentah) ? mentah : path.resolve(__dirname, '..', mentah);
+})();
 const FOLDER_AUTH = path.join(AKAR_SESI, 'whatsapp');
 let PERANGKAT = process.env.BLAST_PERANGKAT_ID || '';
 const filePerangkat = path.join(AKAR_SESI, 'perangkat.json');
@@ -34,6 +41,31 @@ let nomor = '';
 let qrTerakhir = '';
 let berhenti = false;
 let sedangAmbil = false;
+/* Reconnect berjenjang: kegagalan jaringan sementara tidak boleh
+   menembak ulang tiap 3 detik selamanya (log lama: ribuan QR dan
+   fetch failed berurutan). Mulai 3 detik, ganda sampai 60 detik,
+   dan reset begitu tersambung. loggedOut tidak pernah dijadwalkan:
+   QR baru tidak akan muncul dari sesi yang sudah dicabut. */
+const RECONNECT_AWAL_MS = 3000;
+const RECONNECT_MAKS_MS = 60000;
+let reconnectMs = RECONNECT_AWAL_MS;
+let timerReconnect = null;
+function jadwalReconnect(alasan) {
+  if (berhenti || timerReconnect) return;
+  const jeda = reconnectMs;
+  reconnectMs = Math.min(reconnectMs * 2, RECONNECT_MAKS_MS);
+  console.log(`[reconnect] ${alasan || 'terputus'}; coba lagi dalam ${Math.round(jeda / 1000)} detik`);
+  timerReconnect = setTimeout(async () => {
+    timerReconnect = null;
+    if (berhenti) return;
+    try { await buatSoket(); }
+    catch (e) {
+      console.error('[reconnect] buat soket gagal:', e.message);
+      jadwalReconnect('gagal buat soket');
+    }
+  }, jeda);
+  if (timerReconnect.unref) timerReconnect.unref();
+}
 
 
 function bacaPerangkatLokal() {
@@ -130,14 +162,28 @@ async function buatSoket() {
     }
     if (u.connection === 'open') {
       status = 'tersambung'; qrTerakhir = '';
+      reconnectMs = RECONNECT_AWAL_MS;
       nomor = soket.user?.id?.split(':')[0] || '';
       console.log(`Terhubung sebagai ${nomor}`);
       await lapor();
     }
     if (u.connection === 'close') {
       status = 'terputus'; await lapor({ qr: '' });
+      if (berhenti) return;
       const kode = u.lastDisconnect?.error?.output?.statusCode;
-      if (!berhenti && kode !== DisconnectReason.loggedOut) setTimeout(buatSoket, 3000);
+      if (kode === DisconnectReason.loggedOut) {
+        /* Sesi dicabut dari HP. Kredensial lama tidak akan pernah bisa
+           dipakai lagi, jadi dibersihkan supaya gateway membuat QR baru
+           sendiri. Jeda reconnect tidak direset, jadi tidak ada
+           tembakan QR beruntun bila pencabutan terjadi berulang. */
+        console.log('[wa] sesi dicabut (loggedOut); kredensial lama dibersihkan, QR baru akan dibuat.');
+        try { fs.rmSync(FOLDER_AUTH, { recursive: true, force: true }); }
+        catch (e) { console.error('[wa] gagal membersihkan folder sesi:', e.message); }
+        qrTerakhir = '';
+        jadwalReconnect('sesi dicabut, perlu QR baru');
+        return;
+      }
+      jadwalReconnect(`close ${kode || ''}`);
     }
   });
   soket.ev.on('messages.upsert', async ({ messages, type }) => {
@@ -209,7 +255,10 @@ function mulaiHttp() {
   const server = http.createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ ok: true, status, perangkatId: PERANGKAT }));
+      /* `sesi` menjawab pertanyaan yang paling sering muncul sesudah
+         pindah server: kredensial terbaca atau belum. */
+      const sesi = fs.existsSync(path.join(FOLDER_AUTH, 'creds.json')) ? 'tersimpan' : 'baru';
+      return res.end(JSON.stringify({ ok: true, status, sesi, perangkatId: PERANGKAT }));
     }
     if (req.url === '/qr.png') {
       if (fs.existsSync(fileQr)) {
@@ -266,8 +315,15 @@ function mulaiHttp() {
 async function mulai() {
   mulaiHttp();
   if (!URL_API || !TOKEN) throw new Error('LAZ_API_URL dan BLAST_AGEN_TOKEN wajib diisi di .env');
+  const adaSesi = fs.existsSync(path.join(FOLDER_AUTH, 'creds.json'));
+  console.log(`[mulai] sesi WhatsApp: ${adaSesi ? 'terbaca dari ' + FOLDER_AUTH : 'belum ada, QR baru akan dibuat di ' + fileQr}`);
   await cariPerangkat();
-  await buatSoket();
+  try {
+    await buatSoket();
+  } catch (e) {
+    console.error('[mulai] soket pertama gagal:', e.message);
+    jadwalReconnect('gagal mulai');
+  }
   setInterval(() => lapor(), 30000);
   setInterval(kirimPekerjaan, JEDA);
   setInterval(async () => {
@@ -285,4 +341,10 @@ async function mulai() {
 process.on('SIGINT', () => { berhenti = true; soket?.end?.(); process.exit(0); });
 process.on('SIGTERM', () => { berhenti = true; soket?.end?.(); process.exit(0); });
 module.exports = { panggil };
-if (require.main === module) mulai().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) mulai().catch((e) => {
+  console.error(e);
+  /* Kode 2 = konfigurasi salah (env hilang). Supervisor berhenti pada
+     kode ini supaya tidak loop selamanya pada kesalahan manusia. */
+  const pesan = String((e && e.message) || '');
+  process.exit(/wajib diisi/.test(pesan) ? 2 : 1);
+});

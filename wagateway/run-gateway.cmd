@@ -15,7 +15,7 @@ if /i "%STATUS%"=="SUDAH" (
 )
 
 echo [%date% %time%] ===== Gateway dijalankan =====>> "%LOG%"
-node --env-file=.env src/agen.js >> "%LOG%" 2>&1
+node --env-file=.env src/supervisor.js >> "%LOG%" 2>&1
 set KODE=%errorlevel%
 echo [%date% %time%] ===== Gateway berhenti, exit code %KODE% =====>> "%LOG%"
 exit /b %KODE%
