@@ -23,6 +23,8 @@
   if (akar.LZUmp) return;
 
   var KUNCI = 'laz_ump_v1';
+  var KUNCI_DAFTAR = 'laz_ump_daftar_v1';
+  var barisKunci = 0;
   /* Batas atas sepuluh miliar: UMP kantor layanan jauh di bawahnya, dan angka
      lebih panjang membuat kolom jumlah di kertas membungkus. */
   var MAKS_RP = 9999999999;
@@ -395,30 +397,130 @@
     if (g) return g;
     try { return akar.localStorage || null; } catch (e) { return null; }
   }
+  /* Isian disimpan per pengajuan (kunci unik), bukan satu kunci bersama.
+     Terukur 14 Desember 2026: satu kunci membuat pengajuan bulan ini
+     menimpa pengajuan bulan lalu di browser yang sama tanpa peringatan,
+     dan isian lama hidup lagi sesudah reload sebagai pengajuan baru.
+     Daftar ringkasnya disimpan terpisah supaya halaman bisa memilih
+     pengajuan lama tanpa membaca seluruh isian. */
+  function kunciBaru() {
+    barisKunci += 1;
+    return KUNCI + '_' + Date.now().toString(36) + '_' + barisKunci + '_' + Math.random().toString(36).slice(2, 8);
+  }
+  function kunciSah(k) {
+    return typeof k === 'string' && new RegExp('^' + KUNCI + '_[A-Za-z0-9]+_[A-Za-z0-9]+_[A-Za-z0-9]+$').test(k) ? k : '';
+  }
+  function bacaDaftar(st) {
+    var mentah = null;
+    try { mentah = st ? st.getItem(KUNCI_DAFTAR) : null; } catch (e) { mentah = null; }
+    if (!mentah) return [];
+    try {
+      var arr = JSON.parse(mentah);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function (x) { return x && kunciSah(x.kunci); }).slice(0, 30).map(function (x) {
+        return {
+          kunci: x.kunci,
+          label: potong(x.label, 90),
+          tanggal: sahTanggal(x.tanggal) || '',
+        };
+      }).filter(function (x) { return x.kunci; });
+    } catch (e) { return []; }
+  }
+  function tulisDaftar(st, daftar) {
+    try { st.setItem(KUNCI_DAFTAR, JSON.stringify(daftar.slice(0, 30))); return true; } catch (e) { return false; }
+  }
+  function labelPengajuan(state) {
+    var s = bersihkan(state);
+    if (!s.profil.kll) return 'Pengajuan belum ada kantor';
+    var teks = labelKantor(s.profil) + ' · ' + (tanggalPanjang(s.tanggal) || 'tanpa tanggal');
+    if (s.profil.pemohon) teks += ' · ' + s.profil.pemohon;
+    return teks;
+  }
+  function catatDaftar(st, kunci, state) {
+    if (!st || !kunciSah(kunci)) return false;
+    var s = bersihkan(state);
+    var daftar = bacaDaftar(st).filter(function (x) { return x.kunci !== kunci; });
+    /* Pengajuan yang sudah punya isi ditaruh di depan; yang masih kosong
+       tetap tercatat tapi di belakang, supaya daftar selalu membuka
+       pengajuan terakhir yang benar-benar diisi. */
+    var isi = !!(s.profil.kll || s.profil.pemohon || total(s.c) > 0 || total(s.d) > 0);
+    var entri = { kunci: kunci, label: labelPengajuan(s), tanggal: s.tanggal };
+    if (isi) daftar.unshift(entri);
+    else daftar.push(entri);
+    return tulisDaftar(st, daftar);
+  }
   /* Tanggal tidak ikut disimpan: pengajuan baru selalu mulai dari hari ini,
      supaya tanggal pengajuan minggu lalu tidak terbawa diam-diam. */
-  function simpan(state, g) {
-    var st = gudang(g);
-    if (!st) return false;
+  function simpan(state, g, kunci) {
+    var st = gudang(g), k = kunciSah(kunci);
+    if (!st || !k) return false;
     var s = bersihkan(state);
     s.tanggal = '';
-    try { st.setItem(KUNCI, JSON.stringify(s)); return true; } catch (e) { return false; }
+    try { st.setItem(k, JSON.stringify(s)); } catch (e) { return false; }
+    catatDaftar(st, k, s);
+    return true;
   }
-  function muat(g, hari) {
-    var st = gudang(g), mentah = null;
-    try { mentah = st ? st.getItem(KUNCI) : null; } catch (e) { mentah = null; }
-    if (!mentah) return baru(hari);
+  function muat(g, hari, kunci) {
+    var st = gudang(g), mentah = null, k = '';
+    var minta = kunciSah(kunci);
+    if (!st) return baru(hari);
+    /* Tanpa kunci pilihan, kunci aktif yang dipakai adalah yang pertama
+       berlabel berisi di daftar, supaya pengajuan yang belum diisi tidak
+       menyembunyikan yang sudah jadi saat halaman dibuka ulang. */
+    if (!minta) {
+      var daftar = bacaDaftar(st);
+      for (var i = 0; i < daftar.length; i++) {
+        if (daftar[i].label && daftar[i].label !== 'Pengajuan belum ada kantor') { minta = daftar[i].kunci; break; }
+      }
+      if (!minta && daftar.length) minta = daftar[0].kunci;
+    }
+    k = minta;
+    try { mentah = st.getItem(k); } catch (e) { mentah = null; }
+    if (!mentah) {
+      var lama = null;
+      try { lama = st ? st.getItem(KUNCI) : null; } catch (e) { lama = null; }
+      if (lama) {
+        try {
+          var o0 = bersihkan(JSON.parse(lama));
+          o0.tanggal = sahTanggal(hari);
+          return Object.assign(o0, { _kunci: k || '' });
+        } catch (e) { return baru(hari); }
+      }
+      return baru(hari);
+    }
     try {
       var o = bersihkan(JSON.parse(mentah));
       o.tanggal = sahTanggal(hari);
-      return o;
+      return Object.assign(o, { _kunci: k });
     } catch (e) { return baru(hari); }
+  }
+  function daftarPengajuan(g) {
+    return bacaDaftar(gudang(g));
+  }
+  function bukaPengajuan(g, hari, kunci) {
+    return muat(g, hari, kunci);
+  }
+  function pengajuanBaru(g) {
+    var st = gudang(g);
+    if (!st) return '';
+    var k = kunciBaru();
+    try { st.setItem(k, JSON.stringify(bersihkan(baru('')))); } catch (e) { return ''; }
+    catatDaftar(st, k, baru(''));
+    return k;
+  }
+  function hapusPengajuan(g, kunci) {
+    var st = gudang(g), k = kunciSah(kunci);
+    if (!st || !k) return false;
+    try { st.removeItem(k); } catch (e) { return false; }
+    return tulisDaftar(st, bacaDaftar(st).filter(function (x) { return x.kunci !== k; }));
   }
 
   akar.LZUmp = {
-    KUNCI: KUNCI, MAKS_RP: MAKS_RP, PANJANG: PANJANG, PILAR: PILAR, BIAYA: BIAYA, ASNAF: ASNAF, VA_BANK: VA_BANK, A4: A4, PX_MM: PX_MM,
+    KUNCI: KUNCI, KUNCI_DAFTAR: KUNCI_DAFTAR, MAKS_RP: MAKS_RP, PANJANG: PANJANG, PILAR: PILAR, BIAYA: BIAYA, ASNAF: ASNAF, VA_BANK: VA_BANK, A4: A4, PX_MM: PX_MM,
     esc: esc, angka: angka, fmt: fmt, sahTanggal: sahTanggal, tanggalPanjang: tanggalPanjang, sahTtd: sahTtd, labelKantor: labelKantor,
     baru: baru, bersihkan: bersihkan, total: total, periksa: periksa, bersihkanLatar: bersihkanLatar,
-    gambarHalaman: gambarHalaman, halamanKanvas: halamanKanvas, namaBerkas: namaBerkas, pesanWa: pesanWa, simpan: simpan, muat: muat
+    gambarHalaman: gambarHalaman, halamanKanvas: halamanKanvas, namaBerkas: namaBerkas, pesanWa: pesanWa,
+    simpan: simpan, muat: muat, kunciBaru: kunciBaru, kunciSah: kunciSah, daftarPengajuan: daftarPengajuan,
+    bukaPengajuan: bukaPengajuan, pengajuanBaru: pengajuanBaru, hapusPengajuan: hapusPengajuan, labelPengajuan: labelPengajuan
   };
 })(typeof window !== 'undefined' ? window : this);

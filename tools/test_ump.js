@@ -138,16 +138,24 @@ cek('pesan WA mengikuti ULL', /ULL Masjid Baiturrahman Aceh/.test(pesanUll) && /
 function gudang(rusak) {
   const m = {};
   return { getItem: (k) => { if (rusak === 'baca') throw new Error('x'); return k in m ? m[k] : null; },
-    setItem: (k, v) => { if (rusak === 'tulis') throw new Error('penuh'); m[k] = v; }, m };
+    setItem: (k, v) => { if (rusak === 'tulis') throw new Error('penuh'); m[k] = v; },
+    removeItem: (k) => { delete m[k]; }, m };
 }
 let g = gudang(); s = isi(); s.form.c = true; s.profil.rek = 'manual'; s.c[1].jumlah = 750000; s.tanggal = '2026-01-01';
 s.ttd = { jenis: 'digital', cara: 'unggah', gambar: PNG };
-cek('simpan berhasil', U.simpan(s, g) === true);
-const m = U.muat(g, '2026-10-26');
+const kunciUji = U.pengajuanBaru(g);
+cek('pengajuan baru membuat kunci dan tercatat di daftar', !!U.kunciSah(kunciUji) && U.daftarPengajuan(g).length === 1, U.daftarPengajuan(g));
+cek('simpan berhasil', U.simpan(s, g, kunciUji) === true);
+const m = U.muat(g, '2026-10-26', kunciUji);
 cek('muat: isian, formulir, rekening, tanda tangan kembali', m.profil.kll === 'Pajangan' && m.c[1].jumlah === 750000 && m.form.c && !m.form.d
   && m.profil.rek === 'manual' && m.ttd.jenis === 'digital' && m.ttd.cara === 'unggah' && m.ttd.gambar === PNG);
 cek('muat: tanggal hari ini, bukan tanggal lama', m.tanggal === '2026-10-26');
-cek('simpan gagal tidak melempar', U.simpan(s, gudang('tulis')) === false);
+cek('simpan gagal tidak melempar', U.simpan(s, gudang('tulis'), kunciUji) === false);
+cek('simpan tanpa kunci sah ditolak', U.simpan(s, g, '') === false && U.daftarPengajuan(g).length === 1, U.daftarPengajuan(g));
+/* Regresi 14 Des 2026: variabel bernama total di dalam catatDaftar menimpa
+   fungsi total() sehingga simpan kedua meledak Maximum call stack. */
+const kunciKedua = U.pengajuanBaru(g);
+cek('simpan kedua ke kunci lain tidak meledak dan tercatat', U.simpan(s, g, kunciKedua) === true && U.daftarPengajuan(g).length === 2, U.daftarPengajuan(g).map((x) => x.label));
 cek('baca gagal: kembali kosong', U.muat(gudang('baca'), '2026-10-26').profil.kll === '');
 g = gudang(); g.m[U.KUNCI] = '{rusak';
 cek('JSON rusak: kembali kosong', U.muat(g, '2026-10-26').profil.kll === '');

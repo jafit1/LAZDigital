@@ -14,7 +14,20 @@
     return v;
   })();
   var hari = (function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
-  var S = U.muat(null, hari), KANTOR = [], LEMBAGA = {}, LANGKAH = 1, pewaktu = 0, pewaktuPdf = 0, CACHE = { kunci: '', blob: null };
+  var KUNCI_NOW = '';
+  var DAFTAR = [];
+  function muatDaftarKini() {
+    try { DAFTAR = U.daftarPengajuan(null); } catch (e) { DAFTAR = []; }
+    var aktif = '';
+    try { aktif = U.kunciSah(localStorage.getItem('laz_ump_aktif') || ''); } catch (e) {}
+    return aktif && DAFTAR.some(function (x) { return x.kunci === aktif; }) ? aktif : (DAFTAR[0] ? DAFTAR[0].kunci : '');
+  }
+  function tandaiAktif(k) {
+    KUNCI_NOW = U.kunciSah(k || '') || KUNCI_NOW;
+    try { if (KUNCI_NOW) localStorage.setItem('laz_ump_aktif', KUNCI_NOW); } catch (e) {}
+  }
+  KUNCI_NOW = muatDaftarKini();
+  var S = U.muat(null, hari, KUNCI_NOW), KANTOR = [], LEMBAGA = {}, LANGKAH = 1, pewaktu = 0, pewaktuPdf = 0, CACHE = { kunci: '', blob: null };
   var CEK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3 5 8.6 9.6 3.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var IKON_UNDUH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
   var IKON_WA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>';
@@ -31,9 +44,19 @@
     $('root').innerHTML = '<div class="up-galat"><b>Halaman tidak bisa dibuka</b>' + esc(pesan) + '<br>Minta link terbaru ke petugas Lazismu.</div>';
   }
   function status(t) { var e = $('u_status'); if (e) e.textContent = t; }
+  function kunciKini() {
+    if (!KUNCI_NOW) {
+      var k = U.kunciSah(S._kunci || '');
+      if (!k) { try { k = U.pengajuanBaru(null); } catch (e) { k = ''; } }
+      KUNCI_NOW = k;
+      tandaiAktif(KUNCI_NOW);
+      try { DAFTAR = U.daftarPengajuan(null); } catch (e) { DAFTAR = []; }
+    }
+    return KUNCI_NOW;
+  }
   function simpanNanti() {
     clearTimeout(pewaktu);
-    pewaktu = setTimeout(function () { status(U.simpan(S) ? 'Tersimpan di browser ini' : 'Penyimpanan browser tidak tersedia'); }, 400);
+    pewaktu = setTimeout(function () { status(U.simpan(S, null, kunciKini()) ? 'Tersimpan di browser ini' : 'Penyimpanan browser tidak tersedia'); try { DAFTAR = U.daftarPengajuan(null); } catch (e) {} }, 400);
     if (LANGKAH === 3) siapkanNanti();
   }
 
@@ -63,6 +86,18 @@
       + '<div class="up-kaki">Isian dan tanda tangan tersimpan hanya di browser ini dan tidak dikirim ke server.<br>Menghapus data browser ikut menghapus isian.</div>';
   }
 
+  function riwayatHtml() {
+    var daftar = DAFTAR || [];
+    var o = daftar.map(function (x) {
+      return '<option value="' + esc(x.kunci) + '"' + (x.kunci === KUNCI_NOW ? ' selected' : '') + '>' + esc(x.label || x.kunci) + '</option>';
+    }).join('');
+    return '<div class="up-riwayat"><div class="field"><label for="u_riwayat">Pengajuan tersimpan di browser ini</label>'
+      + '<select id="u_riwayat" data-tanpa-simpan="1">' + o + '</select></div>'
+      + '<div class="up-riwayat-aksi"><button type="button" class="btn btn-sm" id="u_baru">Pengajuan baru</button>'
+      + '<button type="button" class="btn btn-sm" id="u_hapus_riwayat"' + (daftar.length ? '' : ' disabled') + '>Hapus yang dipilih</button></div>'
+      + '<p class="up-status">Pilih pengajuan lama untuk membukanya. Pengajuan baru tidak menimpa yang lama.</p></div>';
+  }
+
   function langkah1() {
     var p = S.profil, kini = p.kll ? p.tipe + '|' + p.kll : '', ada = false;
     var o = KANTOR.map(function (k) {
@@ -71,6 +106,7 @@
     }).join('');
     if (kini && !ada) o = '<option value="' + esc(kini) + '" selected>' + esc(U.labelKantor(p)) + '</option>' + o;
     return '<section class="up-kartu"><h2>Kantor layanan</h2><p class="up-ket">Nama diambil dari data Lazismu. Ketik untuk mencari.</p>'
+      + riwayatHtml()
       + '<div class="up-grid"><div class="field lebar"><label for="u_kantor">Nama KLL/ULL</label><select id="u_kantor" data-selalu-cari="1">'
       + '<option value="">Pilih kantor layanan</option>' + o + '</select></div>'
       + isian('u_pemohon', 'Nama pemohon', 'pemohon', p.pemohon, 'maxlength="60"')
@@ -347,6 +383,20 @@
       S.profil.tipe = k[0] === 'ULL' ? 'ULL' : 'KLL'; S.profil.kll = k.slice(1).join('|');
       var jen = $('u_jenis_d'); if (jen) jen.textContent = S.profil.tipe;
     }
+    else if (t.id === 'u_riwayat') {
+      var kunciPilih = U.kunciSah(t.value);
+      if (kunciPilih && kunciPilih !== KUNCI_NOW) {
+        /* Pengajuan yang sedang tampil disimpan dulu ke kuncinya sendiri,
+           lalu yang dipilih dibuka. Tanpa ini isi baru ikut terbawa. */
+        U.simpan(S, null, kunciKini());
+        tandaiAktif(kunciPilih);
+        S = U.bukaPengajuan(null, hari, kunciPilih);
+        LANGKAH = 1;
+        gambar(true);
+        status('Pengajuan dibuka dari browser ini');
+      }
+      return;
+    }
     else if (t.id === 'u_tanggal') S.tanggal = t.value;
     else if (t.name === 'form') S.form[t.value] = t.checked;
     else if (t.name === 'rek') { S.profil.rek = t.value; $('um_manual').classList.toggle('hidden', t.value !== 'manual'); if (t.value === 'manual') fokus('u_bank'); }
@@ -361,7 +411,7 @@
     else if (t.id === 'u_gaji') S.gaji = t.checked;
     else return;
     var box = $('um_err'); if (box && box.innerHTML) box.innerHTML = '';
-    simpanNanti();
+    if (!t.dataset.tanpaSimpan) simpanNanti();
   }
   /* Kanvas yang baru terlihat (sebelumnya tersembunyi) diukur ulang. */
   function pasangUlangPad() {
@@ -377,7 +427,36 @@
     if (t.dataset.ke) {
       var ke = Number(t.dataset.ke);
       if (ke > LANGKAH && galatSampai(ke - 1)) return;
-      U.simpan(S); LANGKAH = ke; gambar(true);
+      U.simpan(S, null, kunciKini()); LANGKAH = ke; gambar(true);
+    } else if (t.id === 'u_baru') {
+      if (U.simpan(S, null, kunciKini())) {
+        var kunciBaru = U.pengajuanBaru(null);
+        if (kunciBaru) {
+          tandaiAktif(kunciBaru);
+          S = U.bukaPengajuan(null, hari, kunciBaru);
+          try { DAFTAR = U.daftarPengajuan(null); } catch (e) { DAFTAR = []; }
+          LANGKAH = 1;
+          gambar(true);
+          status('Pengajuan baru dimulai. Yang lama tetap tersimpan di daftar.');
+        }
+      }
+    } else if (t.id === 'u_hapus_riwayat') {
+      var selRiwayat = $('u_riwayat');
+      var kunciHapus = selRiwayat ? U.kunciSah(selRiwayat.value) : '';
+      if (kunciHapus && U.hapusPengajuan(null, kunciHapus)) {
+        try { DAFTAR = U.daftarPengajuan(null); } catch (e) { DAFTAR = []; }
+        if (kunciHapus === KUNCI_NOW) {
+          var pengganti = U.pengajuanBaru(null);
+          tandaiAktif(pengganti);
+          S = U.bukaPengajuan(null, hari, pengganti);
+          try { DAFTAR = U.daftarPengajuan(null); } catch (e) { DAFTAR = []; }
+        } else {
+          tandaiAktif(muatDaftarKini());
+        }
+        LANGKAH = 1;
+        gambar(true);
+        status('Pengajuan terpilih dihapus dari browser ini');
+      }
     } else if (t.id === 'u_pdf') simpanPdf(t);
     else if (t.id === 'u_wa') kirimWa(t);
   }
