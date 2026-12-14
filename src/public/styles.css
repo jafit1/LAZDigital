@@ -5138,6 +5138,12 @@ td.actions-cell > .btn + .btn{ margin-left:6px }
 .kol-tandai{ width:1%; white-space:nowrap; padding-right:0 !important; text-align:center; }
 .kol-tandai input[type="checkbox"]{ width:20px; height:20px; margin:0; cursor:pointer; accent-color:var(--accent); }
 input.tandai, #tandaiSemua{ width:20px; height:20px; cursor:pointer; accent-color:var(--accent); }
+/* .kotak: kotak centang biasa (grup, segmen, sakelar setelan, izin)
+   berukuran sentuh sama seperti .tandai TANPA ikut mekanisme tandai
+   massal. Sengaja kelas sendiri: pasangTandai memasang onchange pada
+   semua .tandai di halaman, dan itu menimpa handler grup/segmen massal
+   (terbukti di test_blast_ui.js F0d). */
+input.kotak{ width:20px; height:20px; cursor:pointer; accent-color:var(--accent); flex:none; }
 
 .tandai-semua-label{
   display:inline-flex; align-items:center; gap:7px; cursor:pointer;
@@ -7751,7 +7757,7 @@ html[data-theme="dark"]{
 .area-puncak-lb small{display:block;font-size:9px;color:var(--muted);margin-top:1px}
 .area-puncak.ujung-kiri .area-puncak-lb{left:0;transform:none}
 .area-puncak.ujung-kanan .area-puncak-lb{left:auto;right:0;transform:none}
-.area-hit{position:absolute;top:0;bottom:0;width:clamp(28px,8%,56px);transform:translateX(-50%);border:0;background:transparent;cursor:crosshair;z-index:3;padding:0;-webkit-tap-highlight-color:transparent}
+.area-hit{position:absolute;top:0;bottom:0;width:clamp(28px,8%,56px);max-width:56px;transform:translateX(-50%);border:0;background:transparent;cursor:crosshair;z-index:3;padding:0;-webkit-tap-highlight-color:transparent}
 .area-hit:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:8px}
 .area-hit::after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed transparent;transform:translateX(-50%);transition:border-color .14s ease}
 .area-hit:hover::after,.area-hit.on::after{border-color:rgba(242,112,79,.42)}
@@ -7854,7 +7860,12 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
     box-shadow:0 -12px 30px -24px rgba(70,45,35,.55);
   }
   html[data-theme="dark"] .hp-tabbar{background:rgba(20,16,16,.88)}
-  .main{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+  /* Ruang bawah harus menampung bilah tab (terukur 65px di 390px).
+     Aturan lama `.main{padding-bottom:...}` tanpa !important kalah oleh
+     `.app .main{padding:... !important}` di blok-blok atas, sehingga
+     yang berlaku hanya 14px dan ujung bawah halaman permanen tertutup
+     bilah tab (audit 14 Desember 2026, terukur paddingBawah 14px). */
+  .app .main{padding-bottom:calc(84px + env(safe-area-inset-bottom)) !important}
   .hp-tab{
     flex:1;min-width:0;min-height:52px;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:3px;padding:6px 2px;
@@ -7901,6 +7912,15 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
   .uc-name,.uc-role{display:none}
 }
 
+/* Pita tablet 641-1023px memakai bilah atas penuh seperti HP, tetapi
+   aturan sembunyikan nama pengguna di atas hanya menjangkau <=640px.
+   Di 768px nama dan peran terukur kanan di 856px: tampil, tetapi
+   seluruhnya terpotong layar kanan (audit 14 Desember 2026). Avatar
+   tetap terlihat dan bisa diketuk di semua lebar ini. */
+@media (max-width:1023px){
+  .uc-name,.uc-role{display:none}
+}
+
 /* ---------- 6. Audit UI mobile 11 Desember 2026: ukuran sentuh ----------
    Kontrol interaktif di HP dinaikkan ke ukuran jempol yang wajar. Desktop
    tidak disentuh. Diukur sebelum perbaikan di 390px: qchip 21px,
@@ -7921,7 +7941,7 @@ html[data-theme="dark"] .kpis-v2 .kpi-v2[data-peran="kecil"]{
   .salam-tag{min-height:40px}
   .rm-subtab{min-height:40px}
   html.plat-sentuh .icon-btn,html[data-sentuh="ya"] .icon-btn{min-width:44px;min-height:44px}
-  .kol-tandai input[type="checkbox"],input.tandai,#tandaiSemua{width:24px;height:24px}
+  .kol-tandai input[type="checkbox"],input.tandai,input.kotak,#tandaiSemua{width:24px;height:24px}
   .keping{min-height:36px}
   .fld input,.fld select,.fld textarea,input,select,textarea{font-size:16px !important}
   /* Tombol hapus nominal 36px menumpang di kanan input: teks nominal

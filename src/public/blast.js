@@ -830,7 +830,7 @@ function pasangPemilihKontak(el, idAwalan, opsi = {}) {
     const daftar = saring();
     isi.innerHTML = daftar.length ? daftar.map((k) => `
       <label class="pilih-baris${k.diblokir ? ' mati' : ''}"${k.diblokir ? ' title="Kontak ini diblokir, jadi tidak bisa dikirimi"' : ''}>
-        <input type="checkbox" value="${k.id}" ${terpilih.has(k.id) ? 'checked' : ''} ${k.diblokir ? 'disabled' : ''}>
+        <input type="checkbox" class="kotak" value="${k.id}" ${terpilih.has(k.id) ? 'checked' : ''} ${k.diblokir ? 'disabled' : ''}>
         <span class="pilih-nama">${H(k.nama)}</span>
         <span class="pilih-ket">${H(k.nomor)}${k.diblokir ? ' · diblokir' : k.kantor ? ' · ' + H(k.kantor) : ''}</span>
       </label>`).join('')
@@ -1263,8 +1263,8 @@ halaman.kirim = {
         ${kartu(`
           <form id="fk">
             <div class="field">
-              <label>Perangkat pengirim</label>
-              <select name="perangkatId" required>
+              <label for="perangkatPilih">Perangkat pengirim</label>
+              <select id="perangkatPilih" name="perangkatId" aria-label="Perangkat pengirim" required>
                 ${perangkat.baris.map((p) => `<option value="${p.id}">${H(p.nama)} — ${H(p.status)}</option>`).join('')}
               </select>
             </div>
@@ -1395,13 +1395,13 @@ halaman.massal = {
         ${kartu(`
           <form id="fm">
             <div class="field">
-              <label>Nama kiriman <span class="muted" style="font-weight:400">(boleh dikosongkan bila memilih grup)</span></label>
-              <input name="nama" placeholder="mis. Ajakan zakat Ramadan 1447">
+              <label for="namaKirimanMassal">Nama kiriman <span class="muted" style="font-weight:400">(boleh dikosongkan bila memilih grup)</span></label>
+              <input id="namaKirimanMassal" name="nama" placeholder="mis. Ajakan zakat Ramadan 1447">
               <div class="muted" style="font-size:11.5px;margin-top:4px" id="namaKiriman"></div>
             </div>
             <div class="field">
-              <label>Perangkat pengirim</label>
-              <select name="perangkatId" required>
+              <label for="perangkatPilih">Perangkat pengirim</label>
+              <select id="perangkatPilih" name="perangkatId" aria-label="Perangkat pengirim" required>
                 ${perangkat.baris.map((p) => `<option value="${p.id}">${H(p.nama)}</option>`).join('')}
               </select>
             </div>
@@ -1410,25 +1410,25 @@ halaman.massal = {
               <label>Penerima</label>
               <div class="penerima">
                 <label class="penerima-baris semua">
-                  <input type="radio" name="carePenerima" value="semua" checked>
+                  <input type="radio" class="kotak" name="carePenerima" value="semua" checked>
                   <span class="pilih-nama">Semua kontak</span>
                   <span class="pilih-ket">${fmtAngka(bisaDikirimi.length)} bisa dikirimi</span>
                 </label>
                 <label class="penerima-baris semua">
-                  <input type="radio" name="carePenerima" value="pilih">
+                  <input type="radio" class="kotak" name="carePenerima" value="pilih">
                   <span class="pilih-nama">Grup / segmen tertentu</span>
                   <span class="pilih-ket">boleh centang lebih dari satu</span>
                 </label>
                 <div class="penerima-daftar" id="penerimaDaftar" hidden>
                   <div class="penerima-cari">
-                    <input type="search" id="cariPenerima" placeholder="Cari grup atau segmen…" autocomplete="off">
+                    <input type="search" id="cariPenerima" aria-label="Cari grup atau segmen" placeholder="Cari grup atau segmen…" autocomplete="off">
                     <span class="muted" id="cariPenerimaKet"></span>
                   </div>
                   ${pilihan.grup.length ? `
                     <div class="penerima-judul">Grup buatan sendiri</div>
                     ${pilihan.grup.map((g) => `
                       <label class="penerima-baris">
-                        <input type="checkbox" data-grup value="${H(g.nama)}">
+                        <input type="checkbox" class="kotak" data-grup value="${H(g.nama)}">
                         <span class="pilih-nama">${H(g.nama)}</span>
                         <span class="pilih-ket">${fmtAngka(g.jumlah)} kontak</span>
                       </label>`).join('')}`
@@ -1439,7 +1439,7 @@ halaman.massal = {
                   ${pilihan.segmen.map((s) => {
                     const n = semuaKontak.filter((k) => (k.segmen || []).includes(s.kode)).length;
                     return `<label class="penerima-baris">
-                      <input type="checkbox" data-segmen value="${s.kode}">
+                      <input type="checkbox" class="kotak" data-segmen value="${s.kode}">
                       <span class="pilih-nama">${H(s.label)}</span>
                       <span class="pilih-ket">${fmtAngka(n)} kontak</span>
                     </label>`;
@@ -2560,7 +2560,7 @@ halaman.kontak = {
           <label>Segmen</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             ${d.segmen.map((x) => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin-bottom:0">
-              <input type="checkbox" name="segmen" value="${x.kode}" ${k && (k.segmen || []).includes(x.kode) ? 'checked' : ''} style="width:auto">
+              <input type="checkbox" class="kotak" name="segmen" value="${x.kode}" ${k && (k.segmen || []).includes(x.kode) ? 'checked' : ''}>
               ${H(x.label)}</label>`).join('')}
           </div>
         </div>
@@ -2588,7 +2588,7 @@ halaman.kontak = {
         </div>
         <div class="field">
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400">
-            <input type="checkbox" name="anonim" ${k && k.anonim ? 'checked' : ''} style="width:auto">
+            <input type="checkbox" class="kotak" name="anonim" ${k && k.anonim ? 'checked' : ''}>
             Donatur ingin tetap anonim — disapa &ldquo;Bapak/Ibu&rdquo;, bukan namanya
           </label>
         </div>
@@ -3087,9 +3087,9 @@ halaman.pengguna = {
                 ${akses ? ['webhook', 'audit'].map((bagian) => `
                   <td style="text-align:center">${p.peran === 'superadmin'
                     ? '<span class="muted" title="Superadmin selalu boleh" style="font-size:11.5px">selalu</span>'
-                    : `<input type="checkbox" data-akses="${bagian}" data-akun="${p.id}"
+                    : `<input type="checkbox" class="kotak" data-akses="${bagian}" data-akun="${p.id}"
                          ${punya(bagian, p.id) ? 'checked' : ''} ${bolehUbah ? '' : 'disabled'}
-                         style="width:auto" aria-label="${bagian} untuk ${H(p.nama)}">`}</td>`).join('') : ''}
+                         aria-label="${bagian} untuk ${H(p.nama)}">`}</td>`).join('') : ''}
                 <td class="muted" style="font-size:11.5px">${fmtJarak(p.masukTerakhir)}</td>
                 <td class="actions-cell" style="justify-content:flex-end">
                   ${bolehUbah ? `<button data-ubahu="${p.id}" class="btn btn-ghost btn-sm">ubah</button>
@@ -3145,7 +3145,7 @@ halaman.pengguna = {
           <input name="${p ? 'sandiBaru' : 'sandi'}" type="password" ${p ? '' : 'required'}>
           <div class="muted" style="font-size:11.5px;margin-top:4px">Minimal 8 karakter, memuat huruf dan angka.</div></div>
         ${p ? `<div class="field"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400">
-          <input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''} style="width:auto">Akun aktif</label></div>` : ''}
+          <input type="checkbox" class="kotak" name="aktif" ${p.aktif ? 'checked' : ''}>Akun aktif</label></div>` : ''}
       </form>`, (wadah) => {
       $('#fuBatal').onclick = tutupModal;
       $('#fu', wadah).onsubmit = async (ev) => {
@@ -3269,7 +3269,7 @@ halaman.setelan = {
               </select></div>
             <div class="field"><label for="stKodeNegara">Kode negara</label><input ${mati} id="stKodeNegara" name="pengirim.kodeNegara" value="${H(s.pengirim.kodeNegara)}"></div>
             <div class="field" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;padding-bottom:9px;margin-bottom:0">
-              <input ${mati} type="checkbox" name="pengirim.efekMengetik" ${s.pengirim.efekMengetik ? 'checked' : ''} style="width:auto">Efek mengetik</label></div>
+              <input ${mati} type="checkbox" class="kotak" name="pengirim.efekMengetik" ${s.pengirim.efekMengetik ? 'checked' : ''}>Efek mengetik</label></div>
           </div>`)}
 
         ${kartu(`
@@ -3286,7 +3286,7 @@ halaman.setelan = {
             <div class="field"><label for="stPerPutaran">Pesan per putaran</label><input ${mati} id="stPerPutaran" type="number" min="1" max="30" name="kirim.kirimPerPutaran" value="${s.kirim.kirimPerPutaran}"></div>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin-top:8px">
-            <input ${mati} type="checkbox" name="kirim.hormatiJamKirim" ${s.kirim.hormatiJamKirim ? 'checked' : ''} style="width:auto">
+            <input ${mati} type="checkbox" class="kotak" name="kirim.hormatiJamKirim" ${s.kirim.hormatiJamKirim ? 'checked' : ''}>
             Hanya kirim pada jam kirim di atas
           </label>`)}
 
@@ -3300,7 +3300,7 @@ halaman.setelan = {
           <div class="grid-2">
             <div class="field"><label for="stWebhookRahasia">Rahasia tanda tangan</label><input ${mati} id="stWebhookRahasia" name="webhook.rahasia" type="password" value="${H(s.webhook.rahasia)}"></div>
             <div class="field" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;padding-bottom:9px;margin-bottom:0">
-              <input ${mati} type="checkbox" name="webhook.aktif" ${s.webhook.aktif ? 'checked' : ''} style="width:auto">Aktifkan</label></div>
+              <input ${mati} type="checkbox" class="kotak" name="webhook.aktif" ${s.webhook.aktif ? 'checked' : ''}>Aktifkan</label></div>
           </div>`) : ''}
 
         <div class="form-actions">

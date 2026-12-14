@@ -200,6 +200,9 @@ function enhanceSelects(containerId) {
     btn.className = 'btn-dropdown select-enhanced-btn';
     btn.setAttribute('aria-haspopup', 'listbox');
     btn.setAttribute('aria-expanded', 'false');
+    /* Nama terbaca ikut dari select asli bila ada, supaya label yang
+       dipasang di select tidak hilang saat ia diganti tombol kustom. */
+    if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
 
     var btnText = document.createElement('span');
     btnText.className = 'sel-teks';
@@ -222,6 +225,10 @@ function enhanceSelects(containerId) {
       searchDiv.className = 'dropdown-search';
       searchInput = document.createElement('input');
       searchInput.type = 'text';
+      /* Tanpa ini satu-satunya kontrol di dropdown kustom tanpa nama
+         terbaca pembaca layar (audit 14 Desember 2026: saringan status
+         Antrean yang berpilihan 8 memunculkan kotak cari ini). */
+      searchInput.setAttribute('aria-label', 'Cari pilihan');
       searchInput.placeholder = 'Cari…';
       searchInput.className = 'dropdown-search-input';
       searchInput.addEventListener('click', function(e) { e.stopPropagation(); });

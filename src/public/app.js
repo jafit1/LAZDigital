@@ -4135,10 +4135,16 @@ function areaChart(series, denganLegenda){
      dekoratif: pada HP tidak ada cara memilih bulan atau membandingkan dua
      arus. Bidang selebar satu sel ini memberi target sentuh yang nyaman
      tanpa mengubah bentuk garis. */
+  /* Lebar bidang sentuh mengikuti jarak antar titik (100/(n-1) persen),
+     bukan clamp(28px,8%,56px) yang tetap: di 390px titik berjarak ~23px
+     sehingga bidang selebar 28px saling menimpa 58px total dan sentuhan
+     di zona tumpang selalu memilih bulan sesudahnya (audit 14 Des 2026).
+     Batas atas 56px tetap di CSS (.area-hit max-width). */
+  var lebarHit=n>1?(100/(n-1)).toFixed(2)+'%':'100%';
   var hit='';
   series.forEach(function(s,i){
     var x=(px(i)/W*100).toFixed(2);
-    hit+='<button type="button" class="area-hit" style="left:'+x+'%" data-bulan="'+esc(formatMonthYear(s.bulan))+'" data-himpun="'+esc(rp(Number(s.himpun)||0))+'" data-tasyaruf="'+esc(rp(Number(s.tasyaruf)||0))+'" onclick="areaChartPilih('+i+',this)" aria-label="Lihat data '+esc(formatMonthYear(s.bulan))+'"></button>';
+    hit+='<button type="button" class="area-hit" style="left:'+x+'%;width:'+lebarHit+'" data-bulan="'+esc(formatMonthYear(s.bulan))+'" data-himpun="'+esc(rp(Number(s.himpun)||0))+'" data-tasyaruf="'+esc(rp(Number(s.tasyaruf)||0))+'" onclick="areaChartPilih('+i+',this)" aria-label="Lihat data '+esc(formatMonthYear(s.bulan))+'"></button>';
   });
   return '<div class="area-wrap">'
     +'<div class="area-plot">'+ylab+'<div class="area-gambar">'+svg+penanda+hit+'<div class="area-tooltip" role="status" aria-live="polite"></div></div></div>'

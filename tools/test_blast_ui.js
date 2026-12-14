@@ -1211,6 +1211,64 @@ const HALAMAN = ['dasbor', 'perangkat', 'kirim', 'percakapan', 'massal', 'antrea
   await p.setViewportSize({ width: 1280, height: 900 });
   await p.waitForTimeout(400);
 
+  /* ---------- F3. SENTUH DI HP: KOTAK CENTANG DAN LABEL CARI DROPDOWN ----------
+     Audit 14 Desember 2026 di 390px: kotak centang grup/segmen massal,
+     sakelar setelan, dan izin pengguna masih 16px (bawaan peramban),
+     di bawah ukuran sentuh 24px yang dipakai .tandai di tempat lain.
+     Kotak cari di dalam dropdown kustom (lz-ui) juga tidak punya label:
+     ia muncul pada saringan status Antrean yang berpilihan lebih dari
+     enam. */
+  console.log('\n=== F3. KOTAK CENTANG HP DAN LABEL CARI DROPDOWN ===');
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForTimeout(300);
+  const ukurKotak = (pilih) => p.evaluate((sel) => {
+    const els = [...document.querySelectorAll(sel)]
+      .filter((e) => e.getBoundingClientRect().width > 0);
+    return { jumlah: els.length, ukuran: els.map((e) => Math.round(e.getBoundingClientRect().height)) };
+  }, pilih);
+
+  await pindah('massal');
+  await p.evaluate(() => {
+    const radio = Array.from(document.querySelectorAll('[name=carePenerima]')).find((r) => r.value === 'pilih');
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await p.waitForTimeout(300);
+  const kotakMassal = await ukurKotak('[data-grup], [data-segmen]');
+  cek('kotak centang grup/segmen massal >= 24px di 390px',
+    kotakMassal.jumlah > 0 && kotakMassal.ukuran.every((u) => u >= 24), kotakMassal);
+
+  const labelMassal = await p.evaluate(() => {
+    const semua = [...document.querySelectorAll('#isi input, #isi select, #isi textarea')]
+      .filter((e) => e.getBoundingClientRect().width > 0 && e.type !== 'hidden');
+    return semua.filter((e) => {
+      if (e.getAttribute('aria-label')) return false;
+      if (e.id && document.querySelector('label[for="' + e.id + '"]')) return false;
+      if (e.closest('label')) return false;
+      return true;
+    }).map((e) => e.id || e.name || e.type);
+  });
+  cek('semua isian Kiriman Massal berlabel terhubung di 390px', labelMassal.length === 0, labelMassal);
+
+  await pindah('setelan');
+  const kotakSetelan = await ukurKotak('#isi input[type=checkbox]');
+  cek('semua kotak centang Pengaturan Broadcast >= 24px di 390px',
+    kotakSetelan.jumlah > 0 && kotakSetelan.ukuran.every((u) => u >= 24), kotakSetelan);
+
+  await pindah('antrean');
+  await p.evaluate(() => {
+    const b = document.querySelector('#status') && document.querySelector('.toolbar .select-enhanced-btn');
+    if (b) b.click();
+  });
+  await p.waitForTimeout(300);
+  const cariDropdown = await p.evaluate(() => {
+    const inp = document.querySelector('.dropdown-search-input');
+    return inp ? (inp.getAttribute('aria-label') || '') : null;
+  });
+  cek('kotak cari dropdown kustom punya label',
+    typeof cariDropdown === 'string' && cariDropdown.length > 0, cariDropdown);
+  await p.evaluate(() => { document.body.click(); });
+  await p.setViewportSize({ width: 1280, height: 900 });
+
   console.log('\n=== G. TIDAK ADA GALAT ===');
   cek('tidak ada galat JavaScript sepanjang uji', galat.length === 0, galat.slice(0, 5));
 

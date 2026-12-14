@@ -258,6 +258,70 @@ function cek(n, c, i) {
     });
     cek('wilayah geser tabel bisa difokus keyboard', geser.jumlah === 0 || geser.fokus === 0, geser);
 
+    /* ---------- G. Pita tablet 641-1023px: nama pengguna tidak keluar layar,
+     * dasar halaman bisa digulir melewati bilah tab HP, dan bidang sentuh
+     * grafik dasbor tidak saling tumpang tindih (audit 14 Desember 2026).
+     * Di 768px nama pengguna terukur kanan di 856px: elemennya tampil
+     * tetapi seluruhnya terpotong layar kanan. Padding bawah .main di
+     * ≤640px hanya 14px karena tertimpa aturan padding ber-!important
+     * yang lebih spesifik, sehingga input terakhir halaman tertutup
+     * bilah tab permanen. .area-hit selebar clamp(28px,8%,56px) pada
+     * titik berjarak ~23px di 390px: tetangganya saling menimpa 58px
+     * dan sentuhan di zona tumpang selalu memilih bulan sesudahnya. */
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(400);
+    const namaTablet = await page.evaluate(() => {
+      const el = document.querySelector('.uc-name');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { tampil: getComputedStyle(el).display !== 'none' && r.width > 0, kanan: Math.round(r.right), lebar: window.innerWidth };
+    });
+    cek('nama pengguna tidak keluar layar di 768px (terukur kanan 856px)',
+      !!namaTablet && (!namaTablet.tampil || namaTablet.kanan <= namaTablet.lebar + 1), namaTablet);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+
+    await keView('penghimpunan');
+    const jangkau = await page.evaluate(async () => {
+      const semua = [...document.querySelectorAll('#content input, #content select, #content textarea')]
+        .filter((e) => e.getBoundingClientRect().width > 0);
+      const el = semua[semua.length - 1];
+      if (!el) return null;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((r) => setTimeout(r, 350));
+      const bar = document.getElementById('hpTabbar');
+      const rb = bar ? bar.getBoundingClientRect() : null;
+      return { bawah: Math.round(el.getBoundingClientRect().bottom), atasBar: rb ? Math.round(rb.top) : window.innerHeight };
+    });
+    cek('input terakhir halaman bisa digulir penuh melewati bilah tab HP',
+      !!jangkau && jangkau.bawah <= jangkau.atasBar + 1, jangkau);
+
+    const ruangBawah = await page.evaluate(() => {
+      const bar = document.getElementById('hpTabbar');
+      const main = document.querySelector('.main');
+      return {
+        paddingBawah: main ? parseFloat(getComputedStyle(main).paddingBottom) : -1,
+        tinggiBar: bar ? Math.round(bar.getBoundingClientRect().height) : -1,
+      };
+    });
+    cek('padding bawah halaman menampung bilah tab HP di 390px',
+      ruangBawah.paddingBawah >= ruangBawah.tinggiBar + 8, ruangBawah);
+
+    await keView('dashboard');
+    const tindihHit = await page.evaluate(() => {
+      const btns = [...document.querySelectorAll('.area-hit')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .sort((a, b) => a.left - b.left);
+      let total = 0;
+      for (let i = 0; i + 1 < btns.length; i++) {
+        total += Math.max(0, Math.min(btns[i].right, btns[i + 1].right) - Math.max(btns[i].left, btns[i + 1].left));
+      }
+      return { jumlah: btns.length, totalTumpang: Math.round(total) };
+    });
+    cek('bidang sentuh grafik dasbor tidak saling tumpang tindih di 390px',
+      tindihHit.jumlah > 0 && tindihHit.totalTumpang <= 1, tindihHit);
+
     cek('tidak ada galat JavaScript di layar', galatHalaman.length === 0, galatHalaman.slice(0, 3));
   } finally {
     await browser.close();
