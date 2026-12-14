@@ -5,6 +5,10 @@
  * berupa PDF. Penyimpanan TIDAK ke server: isian ikut penyimpanan browser
  * (localStorage) masing-masing Kantor Layanan. Acuan: UMP.pdf, dua formulir
  * yang bisa diajukan sendiri-sendiri:
+ *   F-08-A  usulan pendistribusian zakat (non amil) skema UMP, per asnaf,
+ *           kolom ASNAF | JUMLAH | PILAR / PROGRAM (berkas F08 pemilik).
+ *   F-08-B  usulan pendistribusian infak terikat (non amil) skema UMP,
+ *           per pilar, dengan kolom jumlah dan asnaf.
  *   F-08-C  usulan pendistribusian infak tidak terikat (non amil) skema UMP,
  *           per pilar, dengan kolom jumlah dan asnaf.
  *   F-08-D  pengajuan operasional kantor, sembilan baris biaya. tulisan KLL di
@@ -36,6 +40,10 @@
   var BIAYA = ['Biaya Pegawai', 'Biaya Sosialisasi, Kajian Rapat Kerja', 'Biaya Tali (Tlp, Air, Listrik)', 'Biaya Perjalanan Dinas',
     'Biaya Administrasi Umum', 'ATK dan Perlengkapan Kantor', 'Biaya Rapat & Konsumsi', 'BBM Amil', 'Operasional Kendaraan Amil'];
   var ASNAF = ['Fakir', 'Miskin', 'Amil', 'Muallaf', 'Riqab', 'Gharimin', 'Fi Sabilillah', 'Ibnu Sabil'];
+  /* Formulir A (Zakat): barisnya per asnaf, hanya tujuh (tanpa Amil karena
+     judulnya NON AMIL), kolomnya ASNAF | JUMLAH | PILAR / PROGRAM seperti
+     berkas "F08- Formulir KLL" pemilik. */
+  var ASNAF_ZAKAT = ['Fakir', 'Miskin', 'Muallaf', 'Riqab', 'Gharimin', 'Fi Sabilillah', 'Ibnu Sabil'];
   var BULAN = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var VA_BANK = 'BPD DIY Syariah';
 
@@ -78,12 +86,16 @@
   function baru(hari) {
     return {
       profil: { kll: '', tipe: 'KLL', rek: 'va', bank: '', rekening: '', atasNama: '', pemohon: '' },
-      form: { c: false, d: false },
+      form: { a: false, b: false, c: false, d: false },
       ttd: { jenis: 'basah', cara: 'gambar', gambar: '' },
       tanggal: sahTanggal(hari),
+      a: ASNAF_ZAKAT.map(function () { return { jumlah: 0, pilar: '' }; }),
+      b: PILAR.map(function () { return { jumlah: 0, asnaf: '', rincian: '' }; }),
       c: PILAR.map(function () { return { jumlah: 0, asnaf: '', rincian: '' }; }),
       d: BIAYA.map(function () { return { jumlah: 0, rincian: '' }; }),
-      gaji: false
+      gaji: false,
+      lampiranA: { lengkap: false, proposal: false },
+      lampiranB: { lengkap: false, proposal: false }
     };
   }
   function obj(v) { return (v && typeof v === 'object') ? v : {}; }
@@ -94,11 +106,19 @@
     ['kll', 'bank', 'rekening', 'atasNama', 'pemohon'].forEach(function (k) { b.profil[k] = potong(p[k], PANJANG[k]); });
     b.profil.tipe = p.tipe === 'ULL' ? 'ULL' : 'KLL';
     b.profil.rek = p.rek === 'manual' ? 'manual' : 'va';
-    b.form.c = f.c === true; b.form.d = f.d === true;
+    b.form.a = f.a === true; b.form.b = f.b === true; b.form.c = f.c === true; b.form.d = f.d === true;
     b.ttd.jenis = t.jenis === 'digital' ? 'digital' : 'basah';
     b.ttd.cara = t.cara === 'unggah' ? 'unggah' : 'gambar';
     b.ttd.gambar = sahTtd(t.gambar);
     b.tanggal = sahTanggal(x.tanggal);
+    b.a.forEach(function (r, i) {
+      var y = obj(Array.isArray(x.a) ? x.a[i] : null);
+      r.jumlah = angka(y.jumlah); r.pilar = potong(y.pilar, PANJANG.rincian);
+    });
+    b.b.forEach(function (r, i) {
+      var y = obj(Array.isArray(x.b) ? x.b[i] : null);
+      r.jumlah = angka(y.jumlah); r.asnaf = potong(y.asnaf, PANJANG.asnaf); r.rincian = potong(y.rincian, PANJANG.rincian);
+    });
     b.c.forEach(function (r, i) {
       var y = obj(Array.isArray(x.c) ? x.c[i] : null);
       r.jumlah = angka(y.jumlah); r.asnaf = potong(y.asnaf, PANJANG.asnaf); r.rincian = potong(y.rincian, PANJANG.rincian);
@@ -108,6 +128,9 @@
       r.jumlah = angka(y.jumlah); r.rincian = potong(y.rincian, PANJANG.rincian);
     });
     b.gaji = x.gaji === true;
+    var la = obj(x.lampiranA), lb = obj(x.lampiranB);
+    b.lampiranA.lengkap = la.lengkap === true; b.lampiranA.proposal = la.proposal === true;
+    b.lampiranB.lengkap = lb.lengkap === true; b.lampiranB.proposal = lb.proposal === true;
     return b;
   }
   function total(baris) {
@@ -120,7 +143,7 @@
   function sebutKantor(p) { return (p.tipe === 'ULL' ? 'Unit Layanan' : 'Kantor Layanan') + ' Lazismu'; }
   /* Kode pada kop, judul, dan pesan WA mengikuti jenis kantor yang dipilih. */
   function kodeKantor(p) { return obj(p).tipe === 'ULL' ? 'ULL' : 'KLL'; }
-  function dipilih(s) { return ['c', 'd'].filter(function (j) { return s.form[j]; }); }
+  function dipilih(s) { return ['a', 'b', 'c', 'd'].filter(function (j) { return s.form[j]; }); }
 
   /* Pemeriksaan sebelum PDF dibuat. Galat per isian (id elemen di layar);
      layar memilah mana yang milik langkah yang sedang dibuka. */
@@ -128,7 +151,7 @@
     var s = bersihkan(state), g = [];
     function salah(id, pesan) { g.push({ id: id, pesan: pesan }); }
     if (!s.profil.kll) salah('u_kantor', 'Kantor layanan belum dipilih.');
-    if (!s.form.c && !s.form.d) salah('f_c', 'Pilih minimal satu formulir.');
+    if (!s.form.a && !s.form.b && !s.form.c && !s.form.d) salah('f_a', 'Pilih minimal satu formulir.');
     if (s.profil.rek === 'manual') {
       if (!s.profil.bank) salah('u_bank', 'Nama bank belum diisi.');
       if (!s.profil.rekening) salah('u_rekening', 'Nomor rekening belum diisi.');
@@ -137,11 +160,13 @@
     }
     if (!s.profil.pemohon) salah('u_pemohon', 'Nama pemohon belum diisi.');
     if (!s.tanggal) salah('u_tanggal', 'Tanggal pengajuan belum diisi.');
-    var tc = total(s.c), td = total(s.d);
+    var ta = total(s.a), tb = total(s.b), tc = total(s.c), td = total(s.d);
+    if (s.form.a && !ta) salah('a_0', 'F-08-A: isi jumlah pada minimal satu asnaf.');
+    if (s.form.b && !tb) salah('b_0', 'F-08-B: isi jumlah pada minimal satu pilar.');
     if (s.form.c && !tc) salah('c_0', 'F-08-C: isi jumlah pada minimal satu pilar.');
     if (s.form.d && !td) salah('d_0', 'F-08-D: isi jumlah pada minimal satu biaya.');
     if (s.ttd.jenis === 'digital' && !s.ttd.gambar) salah('ttd', 'Tanda tangan digital belum dibuat. Gambar atau unggah dulu, atau pilih tanda tangan basah.');
-    return { galat: g, ada: { c: s.form.c, d: s.form.d }, totalC: tc, totalD: td };
+    return { galat: g, ada: { a: s.form.a, b: s.form.b, c: s.form.c, d: s.form.d }, totalA: ta, totalB: tb, totalC: tc, totalD: td };
   }
 
   /* Hapus latar foto tanda tangan. data: RGBA (ImageData.data), diubah di tempat.
@@ -182,6 +207,8 @@
   var SALAM = '\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645 \u0648\u0631\u062d\u0645\u0629 \u0627\u0644\u0644\u0647 \u0648\u0628\u0631\u0643\u0627\u062a\u0647';
   var SALAM_PENUTUP = '\u0648' + SALAM;
   var JUDUL = {
+    a: 'FORMULIR USULAN PENDISTRIBUSIAN ZAKAT (NON AMIL) {J} SEKEMA UMP',
+    b: 'FORMULIR USULAN PENDISTRIBUSIAN INFAK TERIKAT (NON AMIL) {J} SEKEMA UMP',
     c: 'FORMULIR USULAN PENDISTRIBUSIAN INFAK TIDAK TERIKAT (NON AMIL) {J} SEKEMA UMP',
     d: 'FORMULIR PENGAJUAN OPERASIONAL {J}'
   };
@@ -254,7 +281,7 @@
     var kc = [22, 30, 16, 5, W - 73], kx = [x0]; kc.forEach(function (w, i) { kx.push(kx[i] + w); });
     var jd = tb(judulFormulir(j, s.profil)), kl = tb(labelKantor(s.profil));
     var r1 = tinggi(jd, kc[4], 10, 7), r2 = tinggi(kl, kc[4], 10, 7), kh = r1 + r2;
-    isi(tb(j === 'c' ? 'F-08-C' : 'F-08-D'), kx[0], y, kc[0], kh, B, 'tengah');
+    isi(tb('F-08-' + String(j).toUpperCase()), kx[0], y, kc[0], kh, B, 'tengah');
     isi([{ t: 'FORMULIR', b: true }, { br: true }, { t: 'PENGAJUAN ' + kodeKantor(s.profil), b: true }], kx[1], y, kc[1], kh, B);
     isi(t('Judul'), kx[2], y, kc[2], r1, B); isi(tb(':'), kx[3], y, kc[3], r1, B, 'tengah'); isi(jd, kx[4], y, kc[4], r1, 10);
     isi(t(kodeKantor(s.profil)), kx[2], y + r1, kc[2], r2, B); isi(tb(':'), kx[3], y + r1, kc[3], r2, B, 'tengah'); isi(kl, kx[4], y + r1, kc[4], r2, 10);
@@ -272,20 +299,33 @@
     P.garis(x0 + dw, y + lh * 0.9, x0 + dw + P.lebar('Bantul'), y + lh * 0.9, 0.2); y += lh + 2.5;
     y += P.arab(SALAM, x0, y, 11) + 1;
 
-    var jumlah = j === 'c' ? p.totalC : p.totalD;
+    var jumlah = j === 'a' ? p.totalA : j === 'b' ? p.totalB : j === 'c' ? p.totalC : p.totalD;
     y += P.paragraf([{ t: 'Yang bertanda tangan dibawah ini pelaksana ' + sebutKantor(s.profil) + ' ' }, { t: s.profil.kll, b: true },
       { t: ' dengan ini mengusulkan uang muka program untuk pendistribusian dana ZISKA sebesar ' }, { t: 'Rp. ' + fmt(jumlah), b: true },
       { t: ' dengan rincian sebagai berikut :' }], x0, y, W, B) + 2;
 
-    /* Tabel rincian. */
-    var cols = j === 'c' ? [9, W - 106, 50, 47] : [9, W - 59, 50], cx = [x0]; cols.forEach(function (w, k) { cx.push(cx[k] + w); });
-    var kepala = j === 'c' ? ['NO', 'PILAR / PROGRAM', 'JUMLAH', 'ASNAF'] : ['NO', 'KETERANGAN', 'JUMLAH'];
+    /* Tabel rincian. A dari berkas: NO | ASNAF | JUMLAH | PILAR / PROGRAM.
+       B dan C sama: NO | PILAR / PROGRAM | JUMLAH | ASNAF. D tiga kolom. */
+    var empat = j === 'a' || j === 'b' || j === 'c';
+    var cols = j === 'a' ? [9, 42, 50, W - 101] : empat ? [9, W - 106, 50, 47] : [9, W - 59, 50], cx = [x0]; cols.forEach(function (w, k) { cx.push(cx[k] + w); });
+    var kepala = j === 'a' ? ['NO', 'ASNAF', 'JUMLAH', 'PILAR / PROGRAM']
+      : j === 'd' ? ['NO', 'KETERANGAN', 'JUMLAH'] : ['NO', 'PILAR / PROGRAM', 'JUMLAH', 'ASNAF'];
     var baris = [{ sel: kepala.map(t), tengah: true, min: 8 }];
-    (j === 'c' ? PILAR : BIAYA).forEach(function (n, k) {
-      var r = s[j][k], lab = [{ t: n.toUpperCase() }];
-      if (r.rincian) lab = lab.concat([{ br: true }, { t: r.rincian, kecil: true }]);
-      var sel = [t(String(k + 1)), lab, t(r.jumlah ? 'Rp. ' + fmt(r.jumlah) + ',00' : '')];
-      if (j === 'c') sel.push(t(r.asnaf));
+    (j === 'a' ? ASNAF_ZAKAT : j === 'd' ? BIAYA : PILAR).forEach(function (n, k) {
+      var r = s[j][k];
+      var uang = t(r.jumlah ? 'Rp. ' + fmt(r.jumlah) + ',00' : '');
+      var sel;
+      if (j === 'a') {
+        sel = [t(String(k + 1)), t(n.toUpperCase()), uang, t(r.pilar || '')];
+      } else if (j === 'd') {
+        var lab = [{ t: n.toUpperCase() }];
+        if (r.rincian) lab = lab.concat([{ br: true }, { t: r.rincian, kecil: true }]);
+        sel = [t(String(k + 1)), lab, uang];
+      } else {
+        var lab2 = [{ t: n.toUpperCase() }];
+        if (r.rincian) lab2 = lab2.concat([{ br: true }, { t: r.rincian, kecil: true }]);
+        sel = [t(String(k + 1)), lab2, uang, t(r.asnaf || '')];
+      }
       baris.push({ sel: sel, min: 7 });
     });
     var yt = y;
@@ -317,6 +357,18 @@
       if (s.gaji) { c.lineWidth = 0.45 * K; c.beginPath(); c.moveTo((x0 + 1.7) * K, (y + 2.2) * K); c.lineTo((x0 + 2.7) * K, (y + 3.2) * K); c.lineTo((x0 + 4.4) * K, (y + 0.9) * K); c.stroke(); }
       P.tulis(P.bungkus(t('Daftar Gaji'), W, B), x0 + 7, y + 2 - P.lh(B) / 2, W, B);
       y += 6;
+    }
+    if (j === 'a' || j === 'b') {
+      /* Lampiran A dan B dari berkas: formulir lengkap dan proposal
+         program, dicentang pemohon seperti daftar gaji di D. */
+      var lamp = j === 'a' ? s.lampiranA : s.lampiranB;
+      y += P.paragraf(t('Bersama ini kami lampirkan :'), x0, y, W, B) + 0.8;
+      [['Formulir pengajuan lengkap', lamp.lengkap], ['Proposal Program', lamp.proposal]].forEach(function (it) {
+        c.lineWidth = 0.25 * K; c.strokeRect((x0 + 1) * K, y * K, 4 * K, 4 * K);
+        if (it[1]) { c.lineWidth = 0.45 * K; c.beginPath(); c.moveTo((x0 + 1.7) * K, (y + 2.2) * K); c.lineTo((x0 + 2.7) * K, (y + 3.2) * K); c.lineTo((x0 + 4.4) * K, (y + 0.9) * K); c.stroke(); }
+        P.tulis(P.bungkus(t(it[0]), W, B), x0 + 7, y + 2 - P.lh(B) / 2, W, B);
+        y += 6;
+      });
     }
 
     var rek = s.profil.rek === 'manual'
@@ -384,6 +436,8 @@
   }
   function pesanWa(state) {
     var s = bersihkan(state), p = periksa(s), b = ['Assalamu\'alaikum. Pengajuan UMP ' + labelKantor(s.profil) + ', ' + tanggalPanjang(s.tanggal) + ':'];
+    if (p.ada.a) b.push('- F-08-A Usulan Zakat: Rp ' + fmt(p.totalA));
+    if (p.ada.b) b.push('- F-08-B Usulan Infak Terikat: Rp ' + fmt(p.totalB));
     if (p.ada.c) b.push('- F-08-C Usulan UMP Program: Rp ' + fmt(p.totalC));
     if (p.ada.d) b.push('- F-08-D Operasional ' + kodeKantor(s.profil) + ': Rp ' + fmt(p.totalD));
     b.push('Transfer: ' + (s.profil.rek === 'manual' ? s.profil.bank + ' ' + s.profil.rekening + ' a.n. ' + s.profil.atasNama : 'VA ' + VA_BANK));
@@ -516,7 +570,7 @@
   }
 
   akar.LZUmp = {
-    KUNCI: KUNCI, KUNCI_DAFTAR: KUNCI_DAFTAR, MAKS_RP: MAKS_RP, PANJANG: PANJANG, PILAR: PILAR, BIAYA: BIAYA, ASNAF: ASNAF, VA_BANK: VA_BANK, A4: A4, PX_MM: PX_MM,
+    KUNCI: KUNCI, KUNCI_DAFTAR: KUNCI_DAFTAR, MAKS_RP: MAKS_RP, PANJANG: PANJANG, PILAR: PILAR, BIAYA: BIAYA, ASNAF: ASNAF, ASNAF_ZAKAT: ASNAF_ZAKAT, VA_BANK: VA_BANK, A4: A4, PX_MM: PX_MM,
     esc: esc, angka: angka, fmt: fmt, sahTanggal: sahTanggal, tanggalPanjang: tanggalPanjang, sahTtd: sahTtd, labelKantor: labelKantor,
     baru: baru, bersihkan: bersihkan, total: total, periksa: periksa, bersihkanLatar: bersihkanLatar,
     gambarHalaman: gambarHalaman, halamanKanvas: halamanKanvas, namaBerkas: namaBerkas, pesanWa: pesanWa,

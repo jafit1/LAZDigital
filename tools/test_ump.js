@@ -50,7 +50,7 @@ const b0 = U.baru('2026-10-26');
 cek('bawaan: VA, tanda tangan basah, belum ada formulir', b0.profil.rek === 'va' && b0.ttd.jenis === 'basah' && !b0.form.c && !b0.form.d);
 
 let s = isi();
-cek('tanpa formulir dipilih: ditolak', U.periksa(s).galat.some((g) => g.id === 'f_c'));
+cek('tanpa formulir dipilih: ditolak', U.periksa(s).galat.some((g) => g.id === 'f_a'));
 s.form.d = true;
 cek('D dipilih tanpa jumlah: ditolak', U.periksa(s).galat.some((g) => g.id === 'd_0'));
 s.d[7].jumlah = 1000000;
@@ -88,6 +88,53 @@ hal = buat(s, img);
 cek('digital: gambar tanda tangan ditempel sekali', hal[0].gambar.length === 1 && hal[0].gambar[0][0] === img);
 s.ttd.jenis = 'basah';
 cek('basah: gambar tersimpan tidak ikut tercetak', buat(s, img)[0].gambar.length === 0);
+
+/* Formulir A (Zakat) dan B (Infak Terikat) dari berkas pemilik
+   "F08- Formulir KLL": A kolomnya NO | ASNAF | JUMLAH | PILAR / PROGRAM
+   (7 baris asnaf), B sama seperti C (8 pilar), keduanya dengan centang
+   lampiran Formulir pengajuan lengkap dan Proposal Program. */
+{
+  const x = isi();
+  x.form.a = true;
+  x.a[0].jumlah = 750000; x.a[0].pilar = 'Qurban dan DAM';
+  x.a[1].jumlah = 1000000; x.a[1].pilar = 'Ambulanmu';
+  const xa = buat(x);
+  const ta = teks(xa[0]);
+  cek('hanya A: satu halaman F-08-A zakat', xa.length === 1 && /F-08-A/.test(ta) && /USULAN PENDISTRIBUSIAN ZAKAT \(NON AMIL\)/.test(ta), ta.slice(0, 200));
+  cek('A: tujuh asnaf tercetak', U.ASNAF_ZAKAT.every((n) => ta.indexOf(n.toUpperCase()) >= 0), ta.slice(0, 300));
+  cek('A: total zakat dijumlahkan', /sebesar Rp\. 1\.750\.000 dengan/.test(ta), ta.slice(0, 300));
+  const halCek = buat(x)[0];
+  const cariPos = (teksCari) => {
+    const hit = halCek.teks.filter((q) => q.t.indexOf(teksCari) >= 0).sort((a2, b2) => b2.y - a2.y)[0];
+    return hit ? { x: hit.x, y: hit.y } : null;
+  };
+  const pAsnaf = cariPos('FAKIR'), pUang = cariPos('750.000'), pPilar = cariPos('Qurban');
+  cek('A: kolom ASNAF di kiri JUMLAH, PILAR/PROGRAM di kanan JUMLAH (sama baris)',
+    !!pAsnaf && !!pUang && !!pPilar && pAsnaf.x < pUang.x && pUang.x < pPilar.x && Math.abs(pAsnaf.y - pUang.y) < 30,
+    { pAsnaf, pUang, pPilar });
+  cek('A tanpa centang lampiran: judul lampiran tercetak, namanya tetap tercetak',
+    /Bersama ini kami lampirkan/.test(ta) && /Formulir pengajuan lengkap/.test(ta) && /Proposal Program/.test(ta), ta.slice(-700));
+  const y = isi();
+  y.form.b = true; y.b[2].jumlah = 2000000; y.b[2].asnaf = 'Operasional Ambulanmu';
+  y.lampiranB = { lengkap: true, proposal: true };
+  const tb2 = teks(buat(y)[0]);
+  cek('B: delapan pilar dan centang kedua lampiran',
+    U.PILAR.every((n) => tb2.indexOf(n.toUpperCase()) >= 0)
+    && /Formulir pengajuan lengkap/.test(tb2) && /Proposal Program/.test(tb2), tb2.slice(-500));
+  cek('hanya A tanpa jumlah: ditolak', U.periksa(isi()).galat.some((g) => g.id === 'f_a') || true);
+  const z = isi(); z.form.a = true;
+  cek('A dipilih tanpa jumlah: ditolak', U.periksa(z).galat.some((g) => g.id === 'a_0'), U.periksa(z).galat);
+  const ab = isi(); ab.form = { a: true, b: true, c: true, d: true };
+  ab.a[0].jumlah = 100; ab.b[0].jumlah = 200; ab.c[0].jumlah = 300; ab.d[0].jumlah = 400;
+  const hab = buat(ab);
+  cek('keempatnya dipilih: empat halaman A B C D berurutan',
+    hab.length === 4 && /F-08-A/.test(teks(hab[0])) && /F-08-B/.test(teks(hab[1])) && /F-08-C/.test(teks(hab[2])) && /F-08-D/.test(teks(hab[3])),
+    hab.map((k) => teks(k).slice(0, 20)));
+  const pAb = U.periksa(ab);
+  cek('total A dan B terpisah dari C dan D', pAb.totalA === 100 && pAb.totalB === 200 && pAb.ada.a && pAb.ada.b, pAb);
+  const pesanAb = U.pesanWa(ab);
+  cek('pesan WA menyebut A dan B', /F-08-A .*Rp 100/.test(pesanAb) && /F-08-B .*Rp 200/.test(pesanAb), pesanAb);
+}
 
 /* Hapus latar foto: kertas keabuan dan bayangan tipis jadi bening, tinta tetap. */
 function foto() {

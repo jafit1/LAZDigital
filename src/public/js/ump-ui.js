@@ -31,7 +31,7 @@
   var CEK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3 5 8.6 9.6 3.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var IKON_UNDUH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>';
   var IKON_WA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.5-.3Z"/></svg>';
-  var LANGKAH_ID = { 1: ['u_kantor', 'f_c', 'u_bank', 'u_rekening', 'u_atasnama', 'u_pemohon', 'u_tanggal'], 2: ['c_0', 'd_0'], 3: ['ttd'] };
+  var LANGKAH_ID = { 1: ['u_kantor', 'f_a', 'f_b', 'f_c', 'u_bank', 'u_rekening', 'u_atasnama', 'u_pemohon', 'u_tanggal'], 2: ['a_0', 'b_0', 'c_0', 'd_0'], 3: ['ttd'] };
 
   function panggil(fn, args) {
     return fetch('/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: fn, args: args }) })
@@ -111,7 +111,9 @@
       + '<option value="">Pilih kantor layanan</option>' + o + '</select></div>'
       + isian('u_pemohon', 'Nama pemohon', 'pemohon', p.pemohon, 'maxlength="60"')
       + '<div class="field"><label for="u_tanggal">Tanggal pengajuan</label><input type="date" id="u_tanggal" value="' + esc(S.tanggal) + '"></div></div></section>'
-      + '<section class="up-kartu"><h2>Formulir yang diajukan</h2><p class="up-ket">Pilih satu atau keduanya. Yang tidak dipilih tidak ikut dibuat.</p><div class="up-pilih">'
+      + '<section class="up-kartu"><h2>Formulir yang diajukan</h2><p class="up-ket">Pilih satu atau beberapa. Yang tidak dipilih tidak ikut dibuat.</p><div class="up-pilih">'
+      + opsi('checkbox', 'form', 'f_a', 'a', S.form.a, '<span class="up-kode">F-08-A</span>Usulan Zakat', 'Zakat (non amil) per asnaf, dengan pilar/program.')
+      + opsi('checkbox', 'form', 'f_b', 'b', S.form.b, '<span class="up-kode">F-08-B</span>Usulan Infak Terikat', 'Infak terikat (non amil) per pilar, dengan asnaf.')
       + opsi('checkbox', 'form', 'f_c', 'c', S.form.c, '<span class="up-kode">F-08-C</span>Usulan UMP Program', 'Infak tidak terikat (non amil) per pilar, dengan asnaf.')
       + opsi('checkbox', 'form', 'f_d', 'd', S.form.d, '<span class="up-kode">F-08-D</span>Operasional <span id="u_jenis_d">' + esc(p.tipe === 'ULL' ? 'ULL' : 'KLL') + '</span>', 'Sembilan pos biaya operasional kantor dan lampiran daftar gaji.')
       + '</div></section>'
@@ -128,9 +130,17 @@
 
   function baris(j, i, n) {
     var r = S[j][i], id = j + '_' + i, a = ' data-j="' + j + '" data-i="' + i + '"';
+    /* Formulir A di kertas berurutan NO | ASNAF | JUMLAH | PILAR/PROGRAM,
+       jadi isian layarnya mengikuti urutan yang sama: asnaf tetap (label),
+       jumlah, lalu pilar/program. B dan C: jumlah, asnaf, rincian. */
+    if (j === 'a') {
+      return '<div class="up-baris a' + (r.jumlah ? ' isi' : '') + '" id="b_' + id + '"><span class="up-no">' + (i + 1) + '</span><div class="up-nm">' + esc(n) + '</div>'
+        + '<div class="up-rp"><input id="' + id + '"' + a + ' data-f="jumlah" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Jumlah asnaf ' + esc(n) + '" value="' + (r.jumlah ? U.fmt(r.jumlah) : '') + '"></div>'
+        + '<div class="up-rc"><input' + a + ' data-f="pilar" maxlength="48" autocomplete="off" placeholder="Pilar / program" aria-label="Pilar atau program asnaf ' + esc(n) + '" value="' + esc(r.pilar || '') + '"></div></div>';
+    }
     return '<div class="up-baris ' + j + (r.jumlah ? ' isi' : '') + '" id="b_' + id + '"><span class="up-no">' + (i + 1) + '</span><div class="up-nm">' + esc(n) + '</div>'
       + '<div class="up-rp"><input id="' + id + '"' + a + ' data-f="jumlah" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Jumlah ' + esc(n) + '" value="' + (r.jumlah ? U.fmt(r.jumlah) : '') + '"></div>'
-      + (j === 'c' ? '<input id="' + id + '_a"' + a + ' data-f="asnaf" list="dl_asnaf" maxlength="30" autocomplete="off" placeholder="Asnaf" aria-label="Asnaf ' + esc(n) + '" value="' + esc(r.asnaf) + '">' : '')
+      + ((j === 'b' || j === 'c') ? '<input id="' + id + '_a"' + a + ' data-f="asnaf" list="dl_asnaf" maxlength="30" autocomplete="off" placeholder="Asnaf" aria-label="Asnaf ' + esc(n) + '" value="' + esc(r.asnaf) + '">' : '')
       + '<div class="up-rc"><input' + a + ' data-f="rincian" maxlength="48" autocomplete="off" placeholder="Rincian program (opsional)" aria-label="Rincian ' + esc(n) + '" value="' + esc(r.rincian) + '"></div></div>';
   }
   function kartuForm(j, kode, judul, ket, daftar, tambahan) {
@@ -144,8 +154,16 @@
       + '<div class="up-status">' + esc(p.pemohon) + ' &middot; ' + esc(U.tanggalPanjang(S.tanggal)) + ' &middot; ' + esc(rek) + '</div></div>'
       + '<button type="button" class="btn btn-sm" data-ke="1">Ubah</button></div></section>';
   }
+  function lampiranHtml(jenis) {
+    var lamp = jenis === 'a' ? S.lampiranA : S.lampiranB;
+    return '<div class="up-lampiran"><span class="up-lampiran-j">Bersama ini kami lampirkan:</span>'
+      + '<label class="up-cek"><input type="checkbox" id="u_lamp_' + jenis + '_lengkap"' + (lamp.lengkap ? ' checked' : '') + '> Formulir pengajuan lengkap</label>'
+      + '<label class="up-cek"><input type="checkbox" id="u_lamp_' + jenis + '_proposal"' + (lamp.proposal ? ' checked' : '') + '> Proposal Program</label></div>';
+  }
   function langkah2() {
     return ringkas()
+      + (S.form.a ? kartuForm('a', 'F-08-A', 'Usulan Zakat', 'Isi jumlah pada asnaf yang diajukan, lalu pilar/programnya. Asnaf yang kosong tetap tercetak kosong.', U.ASNAF_ZAKAT, lampiranHtml('a')) : '')
+      + (S.form.b ? kartuForm('b', 'F-08-B', 'Usulan Infak Terikat', 'Isi jumlah pada pilar yang diajukan. Pilar yang kosong tetap tercetak kosong.', U.PILAR, lampiranHtml('b')) : '')
       + (S.form.c ? kartuForm('c', 'F-08-C', 'Usulan UMP Program', 'Isi jumlah pada pilar yang diajukan. Pilar yang kosong tetap tercetak kosong.', U.PILAR) : '')
       + (S.form.d ? kartuForm('d', 'F-08-D', 'Operasional KLL', 'Isi jumlah pada pos biaya yang diajukan.', U.BIAYA,
         '<label class="up-cek"><input type="checkbox" id="u_gaji"' + (S.gaji ? ' checked' : '') + '> Lampirkan daftar gaji</label>') : '')
@@ -409,6 +427,10 @@
       if (t.value === 'gambar') pasangUlangPad();
     }
     else if (t.id === 'u_gaji') S.gaji = t.checked;
+    else if (t.id === 'u_lamp_a_lengkap') S.lampiranA.lengkap = t.checked;
+    else if (t.id === 'u_lamp_a_proposal') S.lampiranA.proposal = t.checked;
+    else if (t.id === 'u_lamp_b_lengkap') S.lampiranB.lengkap = t.checked;
+    else if (t.id === 'u_lamp_b_proposal') S.lampiranB.proposal = t.checked;
     else return;
     var box = $('um_err'); if (box && box.innerHTML) box.innerHTML = '';
     if (!t.dataset.tanpaSimpan) simpanNanti();
