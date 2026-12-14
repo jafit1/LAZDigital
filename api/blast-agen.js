@@ -103,6 +103,15 @@ function tokenSah(req) {
   return { ok: true };
 }
 
+/* Sidik token (12 hex pertama SHA-256) untuk laporan kesehatan. Tanpa ini
+   satu-satunya bunyi "Token agen tidak cocok" menyembunyikan apakah token
+   servernya kosong, berapa panjangnya, atau berbeda nilai dari yang di
+   gateway. Sidik memungkinkan perbandingan tanpa pernah menampilkan token. */
+function sidikToken(t) {
+  const { createHash } = require('crypto');
+  return createHash('sha256').update(String(t || ''), 'utf8').digest('hex').slice(0, 12);
+}
+
 /* --- halo: gateway memperkenalkan diri dan mengambil aturan kirim ---------- */
 async function halo({ data }) {
   const setelan = await ambilSetelan();
@@ -116,6 +125,9 @@ async function halo({ data }) {
     waktuServer: sekarang(),
     agen: bersihkanTeks(data.agen || 'gateway', 60),
     perangkat,
+    /* Sidik token server: gateway membandingkannya dengan sidik token
+       lokalnya supaya salah token ketahuan namanya, bukan sekadar 401. */
+    sidikTokenServer: sidikToken(process.env.BLAST_AGEN_TOKEN || ''),
     /* Jeda dan batas harian tetap ditentukan di sini, bukan di gateway, supaya
        satu tempat saja yang mengatur dan amil tidak perlu menyetelnya dua kali. */
     aturan: {

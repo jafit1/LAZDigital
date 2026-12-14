@@ -305,6 +305,8 @@ async function serahkan(id) { await lepasJeda(); await majukan(id); return antre
   r = await hit('halo', { agen: 'pc-kantor' });
   cek('gateway mendapat daftar perangkat miliknya',
     (r.tubuh.perangkat || []).some((p) => p.id === PERANGKAT), r.tubuh.perangkat);
+  cek('sidik token server diberikan tanpa membuka tokennya',
+    /^[0-9a-f]{12}$/.test(r.tubuh.sidikTokenServer || '') && !JSON.stringify(r.tubuh).includes(process.env.BLAST_AGEN_TOKEN || 'tidak-ada'), r.tubuh.sidikTokenServer);
   cek('aturan jeda ikut diberikan dari pusat',
     r.tubuh.aturan && typeof r.tubuh.aturan.jedaMinDetik === 'number', r.tubuh.aturan);
   cek('batas harian ikut diberikan',
