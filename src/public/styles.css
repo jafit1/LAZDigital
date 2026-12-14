@@ -253,8 +253,9 @@ html[data-theme="dark"] .tab.active{color:var(--accent2)}
 .empty .big{font-size:40px;opacity:.4;margin-bottom:10px}
 .link-box{display:flex;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 8px 8px 14px;align-items:center}
 .link-box input{border:none;background:none;padding:0}
-.spinner{width:42px;height:42px;border:4px solid var(--surface2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+/* .spinner dinonaktifkan 14 Desember 2026 (loading hanya motion graphic
+   logo); kelasnya dibiarkan agar markup lama tidak rusak bentuknya. */
+.spinner{width:42px;height:42px;border:4px solid var(--surface2);border-top-color:var(--accent);border-radius:50%}
 #boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg)}
 .upload-box{border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center;cursor:pointer;transition:.15s;background:var(--surface3)}
 .upload-box:hover{border-color:var(--accent);background:var(--accent-soft)}
@@ -334,7 +335,6 @@ input:checked+.slider:before{transform:translateX(20px)}
 @keyframes viewIn{0%{opacity:0;transform:translateY(10px) scale(.998)}100%{opacity:1;transform:none}}
 @keyframes cardIn{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
 @keyframes fadeUp{0%{opacity:0;transform:translateY(16px)}100%{opacity:1;transform:none}}
-@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
 @keyframes countUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes progressFill{from{width:0}to{width:var(--target-width,0)}}
 .view-anim{animation:viewIn .44s cubic-bezier(.22,.7,.2,1)}
@@ -487,10 +487,14 @@ html[data-theme="dark"] .activity-name{color:#e2e8f0}
 .saldo-item-value{font-family:var(--head);font-size:17px;font-weight:800;color:var(--ink)}
 html[data-theme="dark"] .saldo-item-value{color:#f1f5f9}
 
-/* ===== SKELETON LOADING ===== */
+/* ===== SKELETON LOADING =====
+   Statis sejak 14 Desember 2026: loading yang bergerak hanya motion
+   graphic logo (keputusan pemilik). Denyut shimmer bersama selubung
+   sibuk terbaca sebagai loading ganda. Bloknya tetap jadi penanda
+   bentuk konten, tanpa animasi. */
 .skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--surface3,#f8f9fa) 50%,var(--surface2) 75%);
-  background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:8px}
-html[data-theme="dark"] .skeleton{background:linear-gradient(90deg,var(--surface2) 25%,rgba(255,255,255,.04) 50%,var(--surface2) 75%);background-size:200% 100%}
+  border-radius:8px}
+html[data-theme="dark"] .skeleton{background:linear-gradient(90deg,var(--surface2) 25%,rgba(255,255,255,.04) 50%,var(--surface2) 75%)}
 .skeleton-text{height:14px;margin-bottom:8px}
 .skeleton-value{height:28px;width:60%;margin-bottom:12px}
 .skeleton-bar{height:8px;margin-bottom:12px}
@@ -4657,9 +4661,7 @@ html.plat-sentuh .btn-sm{min-height:36px}
   cursor:pointer;opacity:.85}
 .sp-ulang:hover{opacity:1}
 .sp-putar{flex:none;width:14px;height:14px;border-radius:50%;
-  border:2px solid var(--border);border-top-color:var(--accent);
-  animation:sp-berputar .7s linear infinite}
-@keyframes sp-berputar{to{transform:rotate(360deg)}}
+  border:2px solid var(--border);border-top-color:var(--accent)}
 
 /* Kolom hasil bacaan AI. Sebagian kontrol dibungkus span/div (subWrap,
    money-box, custom-dropdown), jadi pemilihnya keturunan, bukan anak. */
@@ -4789,6 +4791,13 @@ html.plat-sentuh .sp-ulang{min-height:34px;padding:6px 13px}
   [data-theme="dark"] .lz--sibuk{ background:rgba(16,18,22,.62); }
 }
 .lz--sibuk.tampil{ opacity:1; visibility:visible; }
+/* Isi selubung sibuk sejak 14 Desember 2026: motion graphic logo kecil
+   (LZLogo.muatKecil), bukan tiga batang. Ukurannya sengaja kecil supaya
+   menunggu setengah detik tidak terasa seperti hang. Loader sebaris di
+   konten memakai logo diam: animasi yang bergerak hanya selubung ini. */
+.lz--sibuk .lz-logo-svg{ width:88px; }
+.loader-wrap{ text-align:center; }
+.loader-wrap .lz-logo-svg{ width:56px; }
 /* Layar pembuka memenuhi seluruh jendela, jadi batang seukuran pemuat sebaris
    tenggelam di tengahnya — terbaca seperti noda, bukan penanda. Ia membesar
    mengikuti lebar layar, tapi ada batas atasnya: batang setinggi telapak

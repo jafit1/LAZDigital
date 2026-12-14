@@ -963,13 +963,17 @@ function closeSidebar() {
   if (scrim) scrim.classList.remove('show');
 }
 window.closeSidebar = closeSidebar;
+/* Satu-satunya loading yang bergerak adalah motion graphic logo
+   (LZLogo.muat). Dimulai di sini dan dilepas selesaiMemuat(). */
+const muatAwal = window.LZLogo ? LZLogo.muat({ tahan: true }) : null;
 function selesaiMemuat() {
+  if (muatAwal) muatAwal.selesai();
   $('#appView').classList.remove('hidden');
   const boot = $('#boot');
   if (boot) { boot.classList.add('lz-pergi'); setTimeout(() => { boot.style.display = 'none'; }, 500); }
 }
 let jamSibuk = null;
-const mulaiSibuk = () => { clearTimeout(jamSibuk); jamSibuk = setTimeout(() => { const e = $('#sibuk'); if (e) e.classList.add('tampil'); }, 260); };
+const mulaiSibuk = () => { clearTimeout(jamSibuk); jamSibuk = setTimeout(() => { const e = $('#sibuk'); if (e) { e.classList.add('tampil'); if (window.LZLogo) LZLogo.muatKecil(e.querySelector('.sibuk-logo') || e); } }, 260); };
 const selesaiSibuk = () => { clearTimeout(jamSibuk); const e = $('#sibuk'); if (e) e.classList.remove('tampil'); };
 
 let RUTE_SEBELUM = '';

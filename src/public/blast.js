@@ -3434,7 +3434,11 @@ function terapkanTema(gelap) {
 }
 function temaGelap() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 
+/* Satu-satunya loading yang bergerak adalah motion graphic logo
+   (LZLogo.muat). Dimulai di sini dan dilepas selesaiMemuat(). */
+const muatAwal = window.LZLogo ? LZLogo.muat({ tahan: true }) : null;
 function selesaiMemuat() {
+  if (muatAwal) muatAwal.selesai();
   const boot = $('#boot');
   $('#appView').classList.remove('hidden');
   if (!boot) return;
@@ -3457,7 +3461,7 @@ function mulaiSibuk() {
   clearTimeout(jamSibuk);
   jamSibuk = setTimeout(() => {
     const el = $('#sibuk');
-    if (el) el.classList.add('tampil');
+    if (el) { el.classList.add('tampil'); if (window.LZLogo) LZLogo.muatKecil(el.querySelector('.sibuk-logo') || el); }
   }, JEDA_SIBUK_MS);
 }
 function selesaiSibuk() {

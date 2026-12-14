@@ -9,7 +9,10 @@ var IKON_UNGGAH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" s
    pembuka — dulu keduanya berbeda (lima kotak di sini, tulisan beriak di
    sana), dan dua penanda "sedang memuat" yang berlainan di satu aplikasi
    membuat orang mengira keduanya menandakan hal yang berbeda. */
-var BOXES_SPINNER = '<div class="loader-wrap lz"><div class="lz-bar lz-bar-kecil" aria-hidden="true"><i></i><i></i><i></i></div></div>';
+/* Loader sebaris di konten: logo diam. Loading yang BERGERAK hanya
+   motion graphic pada selubung sibuk/boot (LZLogo.muat/muatKecil) —
+   dua animasi bersamaan terbaca sebagai loading ganda (14 Des 2026). */
+var BOXES_SPINNER = '<div class="loader-wrap">' + (window.LZLogo ? '<span class="lz-logo-svg lz-logo-statis" aria-hidden="true">' + LZLogo.svg() + '</span>' : '') + '</div>';
 
 /* "INGAT SAYA" TANPA MENYIMPAN SANDI.
    Dulu yang disimpan di sini adalah username DAN sandi asli (laz_creds, cuma
@@ -3676,7 +3679,7 @@ var LZ = (function(){
     sibuk.className='lz lz--full lz--sibuk';
     sibuk.setAttribute('role','status');
     sibuk.setAttribute('aria-live','polite');
-    sibuk.innerHTML='<div class="lz-bar" aria-hidden="true"><i></i><i></i><i></i></div>'
+    sibuk.innerHTML='<span class="sibuk-logo"></span>'
       + '<div class="lz-lama" id="lzSibukLama"></div>';
     document.body.appendChild(sibuk);
     return sibuk;
@@ -3703,6 +3706,8 @@ var LZ = (function(){
         tTampil=null;
         var s=buatSibuk();
         s.classList.add('tampil');
+        /* Motion graphic logo kecil — satu-satunya loading yang bergerak. */
+        try{ if(window.LZLogo) LZLogo.muatKecil(s.querySelector('.sibuk-logo')||s); }catch(e){}
         tLama=setTimeout(function(){
           pesanLama(document.getElementById('lzSibukLama'),'Masih memuat — koneksinya sedang lambat.');
           tLama=setTimeout(function(){

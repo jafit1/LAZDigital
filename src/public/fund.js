@@ -1638,7 +1638,11 @@ function closeSidebar() {
 }
 window.closeSidebar = closeSidebar;
 
+/* Satu-satunya loading yang bergerak adalah motion graphic logo
+   (LZLogo.muat). Dimulai di sini dan dilepas selesaiMemuat(). */
+const muatAwal = window.LZLogo ? LZLogo.muat({ tahan: true }) : null;
 function selesaiMemuat() {
+  if (muatAwal) muatAwal.selesai();
   const boot = $('#boot');
   $('#appView').classList.remove('hidden');
   if (!boot) return;
@@ -1647,7 +1651,7 @@ function selesaiMemuat() {
 }
 const JEDA_SIBUK_MS = 260;
 let jamSibuk = null;
-function mulaiSibuk() { clearTimeout(jamSibuk); jamSibuk = setTimeout(() => { const el = $('#sibuk'); if (el) el.classList.add('tampil'); }, JEDA_SIBUK_MS); }
+function mulaiSibuk() { clearTimeout(jamSibuk); jamSibuk = setTimeout(() => { const el = $('#sibuk'); if (el) { el.classList.add('tampil'); if (window.LZLogo) LZLogo.muatKecil(el.querySelector('.sibuk-logo') || el); } }, JEDA_SIBUK_MS); }
 function selesaiSibuk() { clearTimeout(jamSibuk); const el = $('#sibuk'); if (el) el.classList.remove('tampil'); }
 
 async function buka(kode) {

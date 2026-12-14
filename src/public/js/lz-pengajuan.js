@@ -164,6 +164,8 @@
   window.tutupModal = closeModal;
 
   async function inisialisasi() {
+    /* Satu-satunya loading yang bergerak adalah motion graphic logo. */
+    const muatAwal = window.LZLogo ? LZLogo.muat({ tahan: true }) : null;
     try {
       if (localStorage.getItem('sidebar_collapsed') === 'true') {
         const av = el('appView');
@@ -194,8 +196,10 @@
       tanganiHash();
 
       el('boot').classList.add('hidden');
+      if (muatAwal) muatAwal.selesai();
       el('appView').classList.remove('hidden');
     } catch (e) {
+      if (muatAwal) muatAwal.tutup();
       el('boot').innerHTML = `<div style="text-align:center;padding:30px">
         <h3 style="color:var(--red);margin-bottom:8px">Gagal Membuka Modul Pengajuan</h3>
         <p class="muted">${esc(e.message)}</p>

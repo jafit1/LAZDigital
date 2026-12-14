@@ -308,6 +308,26 @@
   }
 
 
+  /* Motion graphic kecil untuk selubung sibuk: logo yang sama dengan
+     layar muat, diputar di dalam wadah yang diberikan. Dipakai LZ.sibukMulai
+     (app.js) dan mulaiSibuk tiap modul, supaya loading yang bergerak di
+     seluruh aplikasi hanya logo ini (keputusan pemilik, 14 Des 2026).
+     Bila gerak dimatikan pemilik (laz_logo_diam), logo diam dipasang
+     sebagai gantinya supaya selubung tidak kosong. */
+  function muatKecil(wadah) {
+    if (!wadah) return null;
+    var s = wadah.querySelector('.lz-logo-svg');
+    if (!s) {
+      s = document.createElement('span');
+      s.className = 'lz-logo-svg ' + (kurangi() ? 'lz-logo-statis' : 'lz-logo-muat');
+      s.setAttribute('aria-hidden', 'true');
+      s.innerHTML = svgUtama();
+      wadah.appendChild(s);
+    }
+    if (!kurangi()) mainkan(s, SKALA_MUAT);
+    return s;
+  }
+
   var jadwal = 0;
   function nanti() {
     if (jadwal) return;
@@ -345,5 +365,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang); else pasang();
 
-  window.LZLogo = { html: html, muat: muat, statis: statis, mainkan: function (el) { el = el || logo(); if (el) mainkan(el); }, diam: diam, periksa: periksa };
+  window.LZLogo = { html: html, svg: svgUtama, muat: muat, muatKecil: muatKecil, statis: statis, mainkan: function (el) { el = el || logo(); if (el) mainkan(el); }, diam: diam, periksa: periksa };
 })();

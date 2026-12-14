@@ -226,12 +226,11 @@
   /* --- keadaan memuat --- */
   .kl-load{display:flex;align-items:center;justify-content:center;gap:9px;padding:36px 10px;
            color:var(--muted);font-size:12.5px;font-weight:600}
-  .kl-load i{display:block;width:14px;height:14px;border-radius:50%;border:2px solid var(--border);
-             border-top-color:var(--accent);animation:klSpin .7s linear infinite}
-  @keyframes klSpin{to{transform:rotate(360deg)}}
+  /* Logo diam: loading yang bergerak hanya motion graphic layar muat. */
+  .kl-load-logo{width:26px;display:block}
+  .kl-load-logo svg{display:block;width:100%;height:auto}
   .kl-dim{opacity:.4;transition:opacity .15s;pointer-events:none}
   @media (prefers-reduced-motion:reduce){
-    .kl-load i{animation:none;border-top-color:var(--border)}
     .kl-dim{transition:none}
   }
 
@@ -585,10 +584,11 @@ function isiSaldo(){
 /* ---------- tab 2: setoran rinci + UMP + belum LPJ ---------- */
 function isiSetoran(){
   var r=RINCI[BULAN];
+  var logoKl = window.LZLogo ? '<span class="lz-logo-svg lz-logo-statis kl-load-logo" aria-hidden="true">' + LZLogo.svg() + '</span>' : '';
   if(MUAT_RINCI || !r){
     return '<div class="kl-card">'+(MUAT_RINCI
-      ? '<div class="kl-load"><i></i> Memuat setoran '+esc(nmBulan(BULAN||''))+'…</div>'
-      : '<div class="kl-load"><i></i> Menyiapkan…</div>')+'</div>';
+      ? '<div class="kl-load">' + logoKl + ' Memuat setoran '+esc(nmBulan(BULAN||''))+'…</div>'
+      : '<div class="kl-load">' + logoKl + ' Menyiapkan…</div>')+'</div>';
   }
   var g=r.ringkas||{}, ls=r.bulanTersedia||[], i=ls.indexOf(BULAN);
   var nSetor=(r.setoran||[]).length, nUmp=(r.ump||[]).length;
