@@ -160,7 +160,12 @@ function petakanPasangan(app, jr, appDesc, jrDesc, appAmt, jrAmt) {
 
   /* Tahap 3: nominal dan uraian sama persis dan unik di kedua sisi, tanggal
      bisa jauh (terukur satu UMP Imogiri: aplikasi 1 Januari, jurnal
-     2 Februari). Keunikan kedua sisi yang menahan tebakan ini. */
+     2 Februari). Keunikan kedua sisi yang menahan tebakan ini.
+     DIBATASI 45 hari sejak 16 Desember 2026: tanpa batas, baris infak
+     tunai 15 Agustus Rp30.000 (donatur yang sama memberi tiap bulan)
+     dipasangkan ke baris jurnal 15 Desember Rp30.000, 122 hari jauh,
+     padahal itu dua transaksi berbeda. Akibatnya baris Agustus berubah
+     tanggal ke Desember dan baris Desember tidak pernah disisipkan. */
   kand = [];
   const hitungSisa = (amt, dsc, terpakai) => {
     const m = new Map();
@@ -179,7 +184,9 @@ function petakanPasangan(app, jr, appDesc, jrDesc, appAmt, jrAmt) {
     if (mApp.get(key) !== 1 || mJr.get(key) !== 1) continue;
     for (let k = 0; k < jr.length; k++) {
       if (pakaiJr.has(k) || jrA[k] + '|' + normTeks(jrD[k]) !== key) continue;
-      kand.push({ i, k, s: 1, dd: Math.abs(hariKe(appTgl[i]) - hariKe(jrTgl[k])), skor: 50 });
+      const ddJauh = Math.abs(hariKe(appTgl[i]) - hariKe(jrTgl[k]));
+      if (ddJauh > 45) continue;
+      kand.push({ i, k, s: 1, dd: ddJauh, skor: 50 });
     }
   }
   tahap('unik tanggal jauh', kand);

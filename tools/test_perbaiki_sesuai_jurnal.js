@@ -46,6 +46,10 @@ const barisJurnal = [
   [d(2026, 1, 15), 'Penerimaan Infak Umum', '', 250000, 'Donatur Tiga Infak Umum'],
   [d(2026, 1, 16), 'Kas Infak', 260000, '', 'Donatur Empat Infak Umum'],
   [d(2026, 1, 16), 'Penerimaan Infak Umum', '', 260000, 'Donatur Empat Infak Umum'],
+  [d(2026, 2, 2), 'Kas Infak', 45000, '', 'Donatur GeserJauh Infak Umum'],
+  [d(2026, 2, 2), 'Penerimaan Infak Umum', '', 45000, 'Donatur GeserJauh Infak Umum'],
+  [d(2026, 12, 15), 'Kas Infak', 30000, '', 'Donatur Jauh Infak Umum'],
+  [d(2026, 12, 15), 'Penerimaan Infak Umum', '', 30000, 'Donatur Jauh Infak Umum'],
   ['', 'PENYALURAN INFAK UMUM', '', '', ''],
   [d(2026, 2, 3), 'Penyaluran Infak Umum', 75000, '', 'Bantuan Salur Satu'],
   [d(2026, 2, 3), 'Kas Infak', '', 75000, 'Bantuan Salur Satu'],
@@ -99,6 +103,8 @@ async function utama() {
     himpunan('h3hantu', 'KW/202601/0003', '2026-01-11T17:00:00.000Z', 'Donatur Hantu', 777000, 'Donatur Hantu Zakat Mal'),
     himpunan('h4baru', 'KW/202612/0004', '2026-12-19T17:00:00.000Z', 'Donatur Baru', 123000, 'Donatur Baru Zakat Mal'),
     himpunan('h5geser', 'KW/202601/0005', '2026-01-13T17:00:00.000Z', 'Donatur Tiga', 250000, 'Donatur Tiga Infak Umum', 'Infak Umum'),
+    himpunan('h6geserjauh', 'KW/202601/0006', '2025-12-31T17:00:00.000Z', 'Donatur GeserJauh', 45000, 'Donatur GeserJauh Infak Umum', 'Infak Umum'),
+    himpunan('h7jauh', 'KW/202608/0007', '2026-08-14T17:00:00.000Z', 'Donatur Jauh', 30000, 'Donatur Jauh Infak Umum', 'Infak Umum'),
   ];
   const salurRows = [
     salur('s1', 'BPT/202602/0001', '2026-02-02T17:00:00.000Z', 75000, 'Bantuan Salur Satu', 'PENYALURAN INFAK UMUM'),
@@ -193,6 +199,25 @@ async function utama() {
   cek('baris jurnal yang belum masuk disisipkan dengan nomor kwitansi baru',
     byNama('Donatur Empat').length === 1 && /^KW\/202601\//.test(byNama('Donatur Empat')[0].noKwitansi || '')
     && Number(byNama('Donatur Empat')[0].jumlah) === 260000, byNama('Donatur Empat'));
+  /* Tahap 3 dibatasi 45 hari (kasus Sartini asli: aplikasi 15 Agt dipasangkan
+     jurnal 15 Des, 122 hari, padahal itu transaksi berbeda). 32 hari tetap
+     dibetulkan; 122 hari tidak dipasangkan dan baris jurnalnya disisipkan. */
+  cek('tanggal jauh 32 hari tetap dibetulkan (pasangan unik)',
+    byNama('Donatur GeserJauh').length === 1 && String(byNama('Donatur GeserJauh')[0].tanggal).slice(0, 10) === '2026-02-02',
+    byNama('Donatur GeserJauh'));
+  /* Jurnal uji ini mencakup Januari-Desember, jadi baris Agustus tanpa
+     pasangan jurnal di dalamnya memang terhapus sebagai baris hantu
+     (aturan 4 alat). Yang dijaga di sini invarian tahap 3: kwitansi
+     Agustus tidak boleh berubah tanggal menjadi Desember, dan baris
+     jurnal Desember masuk sebagai baris baru berkewitansi Desember.
+     Pada jurnal Desember asli (cakupan hanya Desember) baris Agustus
+     berada di luar cakupan dan dipertahankan apa adanya. */
+  const jauh = byNama('Donatur Jauh');
+  cek('tanggal jauh 122 hari TIDAK dipasangkan: tidak ada kwitansi Agustus bertanggal Desember',
+    !jauh.some((r) => r.noKwitansi === 'KW/202608/0007' && String(r.tanggal).slice(0, 10) === '2026-12-15')
+    && jauh.filter((r) => String(r.tanggal).slice(0, 10) === '2026-12-15').length === 1
+    && /^KW\/202612\//.test(jauh.find((r) => String(r.tanggal).slice(0, 10) === '2026-12-15').noKwitansi || ''),
+    jauh.map((r) => [r.noKwitansi, r.tanggal]));
 
   const S = baca('Pentasyarufan');
   cek('LPJ lama tidak disentuh', S.some((r) => r.section === 'UMP LPJ INFAK' && Number(r.jumlah) === 888000), S.map((r) => [r.section, r.jumlah]));
