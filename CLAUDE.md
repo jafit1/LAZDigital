@@ -1157,6 +1157,22 @@ Per 29 September 2026, dengan tambahan terakhir 27 November 2026 di bawah.
   Rp 130.327.657) dan beda aturan klasifikasi dana, lalu saldo dikembalikan
   ke mesin `saldoAwalAnalisa:2026` + transaksi. **Wajib mengingatkan pemilik
   di setiap balasan bahwa angka ini sementara dan perlu dibenarkan.**
+- **Tampilan saldo akhir mengikuti sheet Analisa, beku dari inputan web
+  (16 Desember 2026, keputusan pemilik).** `tools/pasang-analisa.js` membaca
+  sheet Analisa berkas `[2025] DATA-transaksi (1).xlsx` (608 baris pos, total
+  Saldo Kas Akhir Rp3.580.608.361; revisi kecil dari berkas tanpa "(1)",
+  selisih Rp2.912 di dua kantor) dan menyimpannya sebagai
+  `saldoFinalAnalisa:2026`, lalu MENGHAPUS `saldoFinalBatas:2026` supaya
+  delta transaksi web tidak pernah ditambahkan: Saldo Akhir KL/ULL tampil
+  persis sheet, tidak terhubung ke inputan web. Pembuka
+  `saldoAwalAnalisa:2026` disamakan dengan Saldo Kas Akhir sheet per
+  kantor/pos (104 pos). Semua baris sheet balance sendiri (0 tidak
+  balance). Ini menggantikan lampiran Data Final 30 November
+  (Rp3.009.680.081) untuk tampilan; lampiran lama masih bisa dipasang
+  kembali lewat `apiSimpanSaldoFinalAnalisa`, dan menghapus final lewat
+  `apiHapusSaldoFinalAnalisa` mengembalikan mesin transaksi. Tab Setoran
+  tetap memakai mesin transaksi (belum disamakan, seperti sebelumnya).
+  Dijaga `tools/test_pasang_analisa.js`.
 
 - **Rotasi penuh kode akses KL (23 November 2026, commit `e74267d`).**
   `apiRotasiKodeAksesKL` menerbitkan kode baru untuk semua kantor tanpa
