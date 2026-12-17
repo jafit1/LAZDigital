@@ -232,6 +232,19 @@ async function utama() {
   cek('berkas pulihkan berbentuk cadangan aplikasi',
     pulihkan && pulihkan.sheets && Array.isArray(pulihkan.sheets.Penghimpunan), Object.keys(pulihkan || {}));
 
+  /* ---------- D. MODE JAGA-HAPUS: jurnal parsial tidak boleh menghapus ----------
+     Dipakai bila jurnal yang tersedia hanya sebagian (mis. hanya bank,
+     tanpa kas): baris tanpa pasangan jurnal dipertahankan, sisipan dan
+     koreksi tetap berjalan. */
+  console.log('\n=== D. ALAT: MODE JAGA-HAPUS ===');
+  const keluarJaga = path.join(dasar, 'hasil-jaga');
+  jalankanAlat(['--out', keluarJaga, '--tulis', '--jagaHapus']);
+  const HJ = JSON.parse(fs.readFileSync(path.join(keluarJaga, 'Penghimpunan.json'), 'utf8'));
+  const olehNamaJ = (nama) => HJ.filter((r) => r.namaDonatur === nama);
+  cek('jaga-hapus: baris hantu dipertahankan', olehNamaJ('Donatur Hantu').length === 1, olehNamaJ('Donatur Hantu'));
+  cek('jaga-hapus: baris jurnal baru tetap disisipkan', olehNamaJ('Donatur Empat').length === 1, olehNamaJ('Donatur Empat'));
+  cek('jaga-hapus: koreksi nominal tetap jalan', olehNamaJ('Donatur Dua').length === 1 && Number(olehNamaJ('Donatur Dua')[0].jumlah) === 50000, olehNamaJ('Donatur Dua'));
+
   fs.rmSync(dasar, { recursive: true, force: true });
   console.log('\ntest_perbaiki_sesuai_jurnal.js  ' + ok + '/' + (ok + g) + (g ? ' ADA YANG GAGAL' : ' SEMUA LULUS'));
   process.exit(g ? 1 : 0);

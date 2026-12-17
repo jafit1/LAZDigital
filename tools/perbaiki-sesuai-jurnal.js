@@ -34,7 +34,10 @@
  *      Semua pasangan lain yang tanggalnya beda juga diselaraskan ke jurnal.
  *   4. Baris aplikasi tanpa pasangan DIHAPUS, hanya bila tanggalnya di dalam
  *      cakupan jurnal. Baris di luar cakupan (sesudah berkas jurnal terakhir)
- *      dipertahankan dan dilaporkan terpisah.
+ *      dipertahankan dan dilaporkan terpisah. Dengan --jagaHapus, langkah
+ *      ini dimatikan: semua baris tanpa pasangan dipertahankan (dipakai
+ *      bila jurnal yang tersedia hanya sebagian, mis. hanya bank tanpa
+ *      kas, supaya baris kas yang sah tidak ikut terhapus).
  *   5. Baris jurnal tanpa pasangan DISISIPKAN lewat jalur simpan resmi
  *      aplikasi, supaya id dan nomor kwitansi/bukti dibuat oleh mesin yang sama.
  *
@@ -201,12 +204,13 @@ function petakanPasangan(app, jr, appDesc, jrDesc, appAmt, jrAmt) {
 
 function argumen() {
   const a = process.argv.slice(2);
-  const hasil = { backup: '', out: '', jurnal: [], tahun: '2026', tulis: false };
+  const hasil = { backup: '', out: '', jurnal: [], tahun: '2026', tulis: false, jagaHapus: false };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--backup') hasil.backup = a[++i] || '';
     else if (a[i] === '--out') hasil.out = a[++i] || '';
     else if (a[i] === '--tahun') hasil.tahun = a[++i] || '2026';
     else if (a[i] === '--tulis') hasil.tulis = true;
+    else if (a[i] === '--jagaHapus') hasil.jagaHapus = true;
     else if (a[i] === '--jurnal') { while (a[i + 1] && !a[i + 1].startsWith('--')) hasil.jurnal.push(a[++i]); }
   }
   return hasil;
@@ -375,9 +379,19 @@ async function utama() {
 
     let hapusIdx = [];
     let dipertahankanIdx = [];
+    let jagaIdx = [];
     hasil.appSisa.forEach((i) => {
       const t = hasil.appTgl[i];
-      if (t && t >= cakupanDari && t <= cakupanSampai) hapusIdx.push(i);
+      if (t && t >= cakupanDari && t <= cakupanSampai) {
+        /* --jagaHapus: jurnal yang tersedia hanya sebagian (mis. hanya
+           bank, tanpa kas). Baris tanpa pasangan jurnal di dalam
+           cakupan BUKAN otomatis hantu: baris kas yang sah akan ikut
+           terhapus. Pertahankan semuanya; sisipan/koreksi tetap jalan.
+           Penghapusan karena koreksi nominal UMP (hapus+sisip) di bawah
+           tidak ikut dijaga karena itu satu transaksi yang sama. */
+        if (opt.jagaHapus) jagaIdx.push(i);
+        else hapusIdx.push(i);
+      }
       else dipertahankanIdx.push(i);
     });
     let sisipIdx = hasil.jrSisa.slice();
@@ -404,13 +418,14 @@ async function utama() {
     if (betTgl.length > 15) catat('    ... dan ' + (betTgl.length - 15) + ' baris lain (lengkap di laporan berkas)');
     catat('  HAPUS ' + hapusIdx.length + ' baris, ' + rp(hapusIdx.reduce((s2, i) => s2 + hasil.appA[i], 0)));
     hapusIdx.slice().sort((a2, b2) => hasil.appA[b2] - hasil.appA[a2]).forEach((i) => catat('    ' + hasil.appTgl[i] + '  ' + rp(hasil.appA[i]).padStart(14) + '  ' + grp.bukti(grp.app[i]) + '  ' + String(hasil.appD[i]).slice(0, 58)));
+    if (jagaIdx.length) catat('  JAGA-HAPUS ' + jagaIdx.length + ' baris, ' + rp(jagaIdx.reduce((s2, i) => s2 + hasil.appA[i], 0)) + ' dipertahankan walau tanpa pasangan jurnal (mode --jagaHapus)');
     catat('  TAMBAH ' + sisipIdx.length + ' baris, ' + rp(sisipIdx.reduce((s2, k) => s2 + hasil.jrA[k], 0)));
     sisipIdx.slice().sort((a2, b2) => hasil.jrA[b2] - hasil.jrA[a2]).forEach((k) => catat('    ' + hasil.jrTgl[k] + '  ' + rp(hasil.jrA[k]).padStart(14) + '  ' + String(hasil.jrD[k]).slice(0, 58)));
     catat('  DIPERTAHANKAN di luar cakupan jurnal: ' + dipertahankanIdx.length + ' baris, ' +
       rp(dipertahankanIdx.reduce((s2, i) => s2 + hasil.appA[i], 0)));
     dipertahankanIdx.forEach((i) => catat('    ' + hasil.appTgl[i] + '  ' + rp(hasil.appA[i]).padStart(14) + '  ' + String(hasil.appD[i]).slice(0, 58)));
 
-    rencana.push(Object.assign({}, grp, { hasil, hapusIdx, sisipIdx, betNom, betTgl, dipertahankanIdx }));
+    rencana.push(Object.assign({}, grp, { hasil, hapusIdx, sisipIdx, betNom, betTgl, dipertahankanIdx, jagaIdx }));
   }
 
   if (!opt.tulis) {
@@ -489,7 +504,7 @@ async function utama() {
     });
     const perBulanApp = Array(12).fill(0);
     const dipertahankanPerBulan = Array(12).fill(0);
-    const idxDipertahankan = new Set(rec.dipertahankanIdx.map((i) => rec.app[i].id));
+    const idxDipertahankan = new Set((rec.dipertahankanIdx || []).concat(rec.jagaIdx || []).map((i) => rec.app[i].id));
     barisObjek(rec.tabel).forEach((r) => {
       if (!v.saring(r)) return;
       const t = tanggalCadangan(r.tanggal);
