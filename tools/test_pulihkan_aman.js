@@ -34,7 +34,7 @@ const KERJA = fs.mkdtempSync(path.join(os.tmpdir(), 'uji-pulih-'));
 process.chdir(KERJA);
 for (const k of ['DATABASE_URL', 'POSTGRES_URL', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN',
   'GDRIVE_REFRESH_TOKEN', 'GDRIVE_CLIENT_ID', 'GDRIVE_CLIENT_SECRET', 'GDRIVE_FOLDER_ID']) delete process.env[k];
-process.env.CRON_SECRET = 'rahasia-cron-uji-7c1e';
+process.env.CRON_SECRET = 'rahasia-cron-uji-7c1e'; // gitleaks:allow (nilai uji, bukan rahasia)
 process.env.SETUP_ADMIN_PASSWORD = 'Contoh1234';
 
 const engine = require(path.join(AKAR, 'api', '_engine.js'));

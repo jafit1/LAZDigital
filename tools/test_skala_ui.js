@@ -259,7 +259,7 @@ const BATAS = {
           arah: document.documentElement.getAttribute('data-arah'),
           luber: document.documentElement.scrollWidth <= window.innerWidth + 2,
           lebarGulir: document.documentElement.scrollWidth,
-          judul: ukur('.page-head h2'),
+          judul: ukur('.page-head h1, .page-head h2'),
           nilai: ukur('.kpi-v2-value, .stat .val, .ai-isi'),
           tabel: ukur('table'),
           tombol: ukur('.btn'),

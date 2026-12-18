@@ -3332,8 +3332,15 @@ halaman.setelan = {
       for (const medan of $$('[name]', ev.target)) {
         if (medan.disabled) continue;
         const jalur = medan.name.split('.');
+        /* Nama medan berasal dari formulir setelan, tetapi jalurnya tetap
+           dijaga: __proto__/constructor/prototype tidak boleh menembus
+           prototipe saat objek setelan dirakit. */
+        if (jalur.some((b) => b === '__proto__' || b === 'constructor' || b === 'prototype')) continue;
         let simpul = setelan;
-        for (let i = 0; i < jalur.length - 1; i++) simpul = (simpul[jalur[i]] = simpul[jalur[i]] || {});
+        for (let i = 0; i < jalur.length - 1; i++) {
+          if (!Object.prototype.hasOwnProperty.call(simpul, jalur[i])) simpul[jalur[i]] = {};
+          simpul = simpul[jalur[i]];
+        }
         let nilai = medan.type === 'checkbox' ? medan.checked : medan.value;
         if (medan.type === 'number') nilai = Number(nilai);
         simpul[jalur[jalur.length - 1]] = nilai;

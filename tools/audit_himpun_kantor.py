@@ -1,10 +1,14 @@
 """Audit penghimpunan per kantor: replikasi aturan engine + kanonik nama."""
 import json
+import os
 import re
 import urllib.request
 from collections import defaultdict
 
-TOKEN = "0f3de460-b64b-4fda-bc3b-8c5dc58cac45"
+# Token sesi dibaca dari lingkungan, bukan ditulis di repositori publik.
+TOKEN = os.environ.get("LAZ_TOKEN", "").strip()
+if not TOKEN:
+    raise SystemExit("Setel LAZ_TOKEN (token sesi login) sebelum menjalankan alat ini.")
 URL = "https://lazdigital.my.id/api/rpc"
 SAMPAI = "2026-11-20"
 

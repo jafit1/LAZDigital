@@ -7,7 +7,7 @@
   --accent-soft:#fff1e6; --accent-soft2:#ffe3cc;
   --bg:#f5f6f8; --surface:#ffffff; --surface2:#f1f3f5; --surface3:#fafbfc;
   --text:#1b1f24; --text2:#3d444d; --muted:#666E78; --border:#e6e8ec; --border2:#eef0f3;
-  --green:#14713F; --red:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
+  --green:#14713F; --red:#C62F3B; --red-solid:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
   --green-bg:#e7f7ee; --red-bg:#fdeaea; --amber-bg:#fff4e0; --blue-bg:#e8f0fe; --purple-bg:#f1ebfe;
   --shadow:0 1px 2px 0 rgba(0,0,0,0.05);
   --shadow-lg:0 10px 15px -3px rgba(0,0,0,0.05),0 4px 6px -4px rgba(0,0,0,0.05);
@@ -53,6 +53,7 @@ h1,h2,h3,h4{font-family:var(--head);font-weight:700;letter-spacing:-.015em}
 a{color:inherit}
 .muted{color:var(--muted)}
 .hidden{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .gradient-text{background:linear-gradient(92deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 
 /* ===== BUTTONS ===== */
@@ -61,7 +62,7 @@ a{color:inherit}
 .btn:active{transform:translateY(0);scale:0.98}
 .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:1px solid rgba(0,0,0,0.05);color:#fff;box-shadow:0 4px 12px rgba(234,106,30,.15);border-radius:var(--radius-sm);text-shadow:none;transition:all 0.2s ease}
 .btn-primary:hover{box-shadow:0 6px 16px rgba(234,106,30,.25);filter:none;opacity:0.95;background:linear-gradient(135deg,var(--accent),var(--accent2))}
-.btn-danger{background:var(--red);border:1px solid rgba(0,0,0,0.05);color:#fff;box-shadow:0 4px 12px rgba(229,72,77,.12)}
+.btn-danger{background:var(--red-solid);border:1px solid rgba(0,0,0,0.05);color:#fff;box-shadow:0 4px 12px rgba(229,72,77,.12)}
 .btn-danger:hover{filter:brightness(1.05);box-shadow:0 6px 16px rgba(229,72,77,.22)}
 .btn-ghost{background:transparent;border-color:transparent;box-shadow:none}
 .btn-ghost:hover{background:var(--surface2)}
@@ -157,7 +158,7 @@ html[data-theme="dark"] .nav-item.active{color:var(--accent2)}
 /* ===== MAIN ===== */
 .main{max-width:1280px;width:100%;margin:0 auto;padding:20px 24px;transition:margin .26s}
 .page-head{margin-bottom:16px;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.page-head h2{font-size:24px;font-weight:700}
+.page-head h1,.page-head h2{font-size:24px;font-weight:700}
 .page-head .desc{color:var(--muted);font-size:13.5px;margin-top:2px}
 
 /* ===== STAT CARDS ===== */
@@ -177,7 +178,7 @@ html[data-theme="dark"] .nav-item.active{color:var(--accent2)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;box-shadow:var(--shadow);margin-bottom:16px}
 .card.clickable{cursor:pointer;transition:.16s}
 .card.clickable:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);border-color:var(--accent-soft2)}
-.card h3{font-size:16px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h2,.card h3{font-size:16px;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .card h3 .more{font-size:12px;font-weight:600;color:var(--accent);opacity:.85}
 .card .desc{color:var(--muted);font-size:12.5px;margin-bottom:14px}
 .row{display:flex;gap:12px;flex-wrap:wrap}
@@ -290,7 +291,7 @@ input:checked+.slider:before{transform:translateX(20px)}
   .sidebar.open{transform:translateX(0)}
   .main{margin:0 auto;padding:18px 16px}
   .topbar{display:flex}
-  .page-head h2{font-size:22px}
+  .page-head h1,.page-head h2{font-size:22px}
   .stat .val{font-size:21px}
   .modal{max-width:100%}
   .modal-foot{position:sticky;bottom:0;background:var(--surface)}
@@ -908,7 +909,7 @@ html[data-theme="dark"] .wc-t { color: #f8fafc; }
   border-color: transparent;
 }
 .cbtn.hide-btn:hover {
-  background: var(--red) !important;
+  background: var(--red-solid) !important;
   color: #fff !important;
 }
 
@@ -1536,7 +1537,7 @@ img, video { max-width: 100%; height: auto; }
 @media (max-width: 767px) {
   .main { padding: 14px 10px !important; max-width: 100vw !important; box-sizing: border-box !important; }
   .page-head { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important; margin-bottom: 14px !important; }
-  .page-head h2 { font-size: 20px !important; line-height: 1.3 !important; word-break: break-word; }
+  .page-head h1,.page-head h2 { font-size: 20px !important; line-height: 1.3 !important; word-break: break-word; }
   .page-head .desc, .page-head .muted { font-size: 13px !important; }
   .page-head-aksi { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; align-items: center !important; width: 100% !important; margin-left: 0 !important; }
   .page-head-aksi .btn { flex: 1 1 auto !important; min-width: 0 !important; font-size: 13px !important; padding: 8px 12px !important; justify-content: center !important; text-align: center !important; }
@@ -1809,7 +1810,7 @@ img, video { max-width: 100%; height: auto; }
   --ink:#241F1C; --ink2:#968D87;
   --border:#ECE5E1; --border2:#F4EEEB;
 
-  --green:#14713F; --red:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
+  --green:#14713F; --red:#C62F3B; --red-solid:#C62F3B; --amber:#8A5A00; --blue:#2563C9; --purple:#6D3BD1;
   --green-bg:#E6F6EF; --red-bg:#FDEDEB; --amber-bg:#FFF3E3; --blue-bg:#EDF2FE; --purple-bg:#F2ECFE;
 
   --radius:18px; --radius-sm:12px;
@@ -1829,11 +1830,12 @@ html[data-theme="dark"]{
 
   --bg:#141010; --surface:#1D1817; --surface2:#262020; --surface3:#191414;
   --text:#F6F0EC; --text2:#D5CAC4; --muted:#9C918B;
-  /* Warna teks status tema gelap: biru dan ungu tema terang hanya 4,30:1
-     dan 4,06:1 di latar gelapnya, jadi sedikit dinaikkan. Hijau/merah/amber
-     tetap nilai lama: versi lebih terang gagal untuk teks putih di atas
-     latar hijau (uji skala UI, 11 Des 2026). */
-  --green:#12A06A; --red:#E5544B; --amber:#EFA13C; --blue:#6B97FF; --purple:#A685FF;
+  /* Warna teks status tema gelap: biru, ungu, dan merah tema terang hanya
+     4,30:1, 4,06:1, dan 4,35:1 di latar gelapnya, jadi sedikit dinaikkan.
+     Hijau dan amber tetap nilai lama. Untuk latar merah berisi teks putih
+     (tombol bahaya, toast gagal), --red-solid tetap merah gelap supaya teks
+     putih tidak kehilangan kontras. */
+  --green:#12A06A; --red:#EC6057; --red-solid:#C62F3B; --amber:#EFA13C; --blue:#6B97FF; --purple:#A685FF;
   --ink:#F6F0EC; --ink2:#9C918B;
   --border:#302827; --border2:#282120;
 
@@ -2391,7 +2393,7 @@ body.rz-active .wc{transition:none !important}
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:18px 22px 16px;border-bottom:1px solid var(--border2);
 }
-.form-card-h h3{margin:0;font-size:16px}
+.form-card-h h2,.form-card-h h3{margin:0;font-size:16px}
 .form-hint{font-size:11.5px;color:var(--muted);white-space:nowrap}
 .form-hint::before{content:"⌨ ";opacity:.6}
 
@@ -2502,7 +2504,7 @@ html[data-theme="dark"] .form-actions{
    dipadatkan. Halaman dipakai penuh sampai tepi.
    ================================================================ */
 .form-card-h{padding:12px 18px 11px}
-.form-card-h h3{font-size:14.5px}
+.form-card-h h2,.form-card-h h3{font-size:14.5px}
 .fform{padding:2px 18px 4px}
 .fsec{padding:10px 0;border-bottom:1px solid var(--border2)}
 .fsec:last-child{border-bottom:none;padding-bottom:2px}
@@ -3245,7 +3247,7 @@ html[data-theme="dark"] .lap-sub-row > td{background:rgba(255,255,255,.03)}
 .imp-periksa-j{font-size:14px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:8px}
 .imp-periksa-n{
   display:inline-block;min-width:22px;padding:1px 8px;border-radius:999px;text-align:center;
-  background:var(--red);color:#fff;font-size:12px;font-weight:700;
+  background:var(--red-solid);color:#fff;font-size:12px;font-weight:700;
 }
 .imp-periksa-k{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
 .imp-periksa-umum{
@@ -3525,6 +3527,7 @@ html[data-theme="dark"] .kpi-v2:first-child .kpi-v2-value .rp-neg{background:#fe
 }
 .kll-pil:hover{border-color:var(--accent);color:var(--accent-d)}
 .kll-pil.on{background:var(--accent-d);border-color:transparent;color:#fff}
+html[data-theme="dark"] .kll-pil.on{color:#231A17}
 .kll-urut{font-size:12px;padding:5px 8px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
 
 .kll-jml{font-size:12px;color:var(--muted);margin-bottom:8px}
@@ -5188,7 +5191,7 @@ input.kotak{ width:20px; height:20px; cursor:pointer; accent-color:var(--accent)
   background:var(--surface);
 }
 .tombol-bahaya:hover{
-  color:#fff; background:var(--red); border-color:var(--red);
+  color:#fff; background:var(--red-solid); border-color:var(--red-solid);
 }
 @supports not (border-color: color-mix(in srgb, red 50%, blue)) {
   .tombol-bahaya{ border-color:var(--border); }
@@ -5617,7 +5620,7 @@ html[data-theme="dark"] .ai-alat:hover{ color:var(--accent2); background:rgba(23
 /* Sedang merekam harus terlihat TANPA harus membaca apa pun: mikrofon yang
    diam-diam masih menyala adalah masalah, bukan sekadar tampilan. */
 .ai-alat.merekam{
-  border-color:var(--red); color:#fff; background:var(--red);
+  border-color:var(--red-solid); color:#fff; background:var(--red-solid);
   animation:aiRekam 1.2s ease-in-out infinite;
 }
 @keyframes aiRekam{ 0%,100%{ box-shadow:0 0 0 0 rgba(229,72,77,.5) } 50%{ box-shadow:0 0 0 7px rgba(229,72,77,0) } }
@@ -5860,11 +5863,11 @@ html[data-theme="dark"] .lingkup-luas{ background:rgba(59,130,246,.16); }
 }
 .sidebar{ width:var(--u-sisi); }
 
-.page-head h2{ font-size:var(--u-judul); }
+.page-head h1,.page-head h2{ font-size:var(--u-judul); }
 .page-head .desc{ font-size:13px; }
 
 .card{ padding:var(--u-kartu-y) var(--u-kartu-x); }
-.card h3{ font-size:var(--u-kartu-judul); }
+.card h2,.card h3{ font-size:var(--u-kartu-judul); }
 
 .stat .val,.kpi-v2-value{ font-size:var(--u-nilai); }
 .stat{ padding:15px; }
@@ -6786,7 +6789,7 @@ html[data-theme="dark"] .tn-icon.kepala-tema:hover{ color:var(--accent2) !import
 .kpi-surat .sr-kpi{text-align:left;cursor:pointer;font:inherit;color:inherit;border:1px solid var(--border)}
 .kpi-surat .sr-kpi:hover{border-color:var(--kpi-accent,var(--accent))}
 .kpi-surat .kpi-v2-icon{width:12px;height:12px;border-radius:50%}
-.sr-nav-angka{position:absolute;top:4px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--red);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;line-height:1}
+.sr-nav-angka{position:absolute;top:4px;right:4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--red-solid);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;line-height:1}
 .tn-item{position:relative}
 .sr-kecil{font-size:12px}
 .sr-merah{color:var(--red)}
@@ -7350,9 +7353,9 @@ body.jrb-modal-open, html.jrb-modal-open{overflow:hidden !important}
 }
 
 /* Status toast galat (dipakai surat.js, lz-pengajuan.js, asesmen-mustahik.js) dan tombol hentikan AI */
-.toast.err, .toast.toast--danger{background:var(--red) !important;color:#fff !important}
+.toast.err, .toast.toast--danger{background:var(--red-solid) !important;color:#fff !important}
 .ai-stop{border-color:var(--red);color:var(--red);background:var(--red-bg)}
-.ai-stop:hover{background:var(--red);color:#fff;border-color:var(--red)}
+.ai-stop:hover{background:var(--red-solid);color:#fff;border-color:var(--red-solid)}
 
 /* Penjaga akhir mobile drawer & topbar (< 1024px): ditulis setelah bagian 15/31/55
    supaya aturan global .topnav/.tn-brand/.tn-right/.app.collapsed tidak lagi

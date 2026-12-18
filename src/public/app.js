@@ -667,7 +667,7 @@ function _goInti(view){window.REK_HOST='';window.LAY_HOST='';document.querySelec
 function _saldoRinciHeader(judul, gol){
   var hari = window.SALDO_RINCI_SAMPAI || today();
   var pil = gol ? '<select id="srGol" style="height:34px;width:auto;min-width:100px"><option value="kll"'+(gol==='kll'?' selected':'')+'>KLL</option><option value="ull"'+(gol==='ull'?' selected':'')+'>ULL</option></select>' : '';
-  return '<div class="page-head"><div><h2>'+judul+'</h2>'
+  return '<div class="page-head"><div><h1>'+judul+'</h1>'
     + '<div class="desc">Saldo awal = Saldo Kas Akhir sheet Analisa 2025. Hak amil dipindah ke dana Amil kantor yang sama.</div></div></div>'
     + '<div class="card" style="margin-bottom:14px">'
     + '<div class="toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0;border:0">'
@@ -698,7 +698,7 @@ function saldoRinciMuat(gol){
   var args=gol==='daerah'?[TOKEN,sampai]:[TOKEN,sampai,gol];
   gas(fn).apply(null,args).then(function(d){
     var host=el('srHasil'); if(!host) return;
-    var h='<div class="card"><h3>Ringkasan</h3>'
+    var h='<div class="card"><h2>Ringkasan</h2>'
       + '<div class="desc">'+esc(d.sumber||'')+' · posisi '+esc(d.sampai||'')+'</div>'
       + '<div style="display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 14px">'
       + '<div><div class="muted" style="font-size:11px">Saldo pembuka 2025</div><div style="font-size:18px;font-weight:700">'+rp(d.pembuka)+'</div></div>'
@@ -728,7 +728,7 @@ function saldoRinciMuat(gol){
    dan dikirim ke contact person masing-masing. */
 function viewKodeAksesKL(){
   var c=el('content'); if(!c) return;
-  c.innerHTML='<div class="page-head"><div><h2>Kode Akses Saldo KL</h2>'
+  c.innerHTML='<div class="page-head"><div><h1>Kode Akses Saldo KL</h1>'
     + '<div class="desc">Satu link untuk semua KL. Tiap KL hanya bisa membuka saldonya sendiri dengan kodenya.</div></div></div>'
     + '<div class="card">'
     + '<div class="toolbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 0 12px">'
@@ -1070,7 +1070,7 @@ function renderDashboard(d){
   var pubBtn=canDo('dashboard','view')?'<button class="btn btn-ghost" onclick="openLinkHarian()">\uD83D\uDCC5 Link Harian</button>':'';
   var editBtn='<button class="btn '+(window.DASH_EDIT?'btn-primary':'btn-ghost')+'" id="dashEditBtn" onclick="toggleDashEdit()">'+(window.DASH_EDIT?'\u2705 Selesai':'\u2699\uFE0F Atur Layout')+'</button>';
   var hr=new Date().getHours();var salam=hr<11?'Selamat pagi':hr<15?'Selamat siang':hr<19?'Selamat sore':'Selamat malam';
-  var h='<div class="dash-hero"><div class="dash-hero-in"><div><div class="dh-greet">'+salam+', '+esc((ME&&ME.nama||'').split(' ')[0]||'Sahabat')+' \uD83D\uDC4B</div><div class="dh-sub">Ringkasan amanah '+esc(SETTINGS.namaLembaga||'Lembaga Amil Zakat')+' \u2014 '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+'</div></div><div style="display:flex;gap:10px;flex-wrap:wrap">'+editBtn+pubBtn+'</div></div></div>';
+  var h='<div class="dash-hero"><div class="dash-hero-in"><div><h1 class="dh-greet">'+salam+', '+esc((ME&&ME.nama||'').split(' ')[0]||'Sahabat')+' \uD83D\uDC4B</h1><div class="dh-sub">Ringkasan amanah '+esc(SETTINGS.namaLembaga||'Lembaga Amil Zakat')+' \u2014 '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})+'</div></div><div style="display:flex;gap:10px;flex-wrap:wrap">'+editBtn+pubBtn+'</div></div></div>';
   // Month and Date Filter Controls (moved below public link for better UX)
   var monthsOpts = (d.availableMonths||[]).map(function(m){return '<option value="'+m+'" '+(m===window.DASH_SELECTED_MONTH?'selected':'')+'>'+formatMonthYear(m)+'</option>';}).join('');
   var filterControls = '<div class="dash-filters" style="display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;align-items:flex-end">' +
@@ -1224,9 +1224,9 @@ function viewPenghimpunan(){
    }).catch(handleErr);
 }
 function renderPenghimpunan(rows){
-  var h='<div class="page-head"><div><h2>Input Penghimpunan</h2><div class="desc">Catat penerimaan dana</div></div></div>';
+  var h='<div class="page-head"><div><h1>Input Penghimpunan</h1><div class="desc">Catat penerimaan dana</div></div></div>';
   if(canDo('penghimpunan','create'))h+='<div class="card form-card">'
-    +'<div class="form-card-h"><h3>Form Penerimaan Dana</h3>'
+    +'<div class="form-card-h"><h2>Form Penerimaan Dana</h2>'
       +'<div class="form-card-aksi">'
       /* Tombol kamera: langsung membuka kamera dengan bingkai kwitansi.
          Fotonya menemani formulir saat mengisi, tidak ikut tersimpan. */
@@ -1265,7 +1265,7 @@ function renderPenghimpunan(rows){
   '</div>';
   
   h+= filterHtml;
-  h+='<div style="overflow:auto"><table id="himpunTable"><thead><tr><th>No. Kwitansi</th><th>Tanggal</th><th>Donatur</th><th>Jenis / Detail</th><th>Metode</th><th>Jumlah</th><th>Kwitansi WA</th><th></th></tr></thead><tbody>';
+  h+='<div style="overflow:auto"><table id="himpunTable"><thead><tr><th>No. Kwitansi</th><th>Tanggal</th><th>Donatur</th><th>Jenis / Detail</th><th>Metode</th><th>Jumlah</th><th>Kwitansi WA</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
   if(!rows.length)h+='<tr><td colspan="8"><div class="empty"><div class="big">'+SVG_ICONS.bsrKosong+'</div>Belum ada penghimpunan.</div></td></tr>';
   var baris=[];
   HIMPUN_IDX={};
@@ -1617,9 +1617,9 @@ function viewPentasyarufan(){gas('apiListPentasyarufan')(TOKEN).then(function(ro
     CACHE.tasyaruf=sorted;renderPentasyarufan(sorted);
   }).catch(handleErr);}
 function renderPentasyarufan(rows){
-  var h='<div class="page-head"><div><h2>Input Pentasyarufan</h2><div class="desc">Catat penyaluran dana</div></div></div>';
+  var h='<div class="page-head"><div><h1>Input Pentasyarufan</h1><div class="desc">Catat penyaluran dana</div></div></div>';
   if(canDo('pentasyarufan','create'))h+='<div class="card form-card">'
-    +'<div class="form-card-h"><h3>Form Penyaluran Dana</h3><span class="form-hint">Ctrl + Enter untuk menyimpan</span></div>'
+    +'<div class="form-card-h"><h2>Form Penyaluran Dana</h2><span class="form-hint">Ctrl + Enter untuk menyimpan</span></div>'
     +'<div id="tasyarufFormHost"></div>'
     +'<div class="form-actions"><button class="btn btn-ghost" onclick="formTasyaruf(\'\',\'tasyarufFormHost\')">'+SVG_ICONS.putar+' Reset</button>'
     +'<button class="btn btn-primary" onclick="saveTasyaruf(\'\')">Simpan Penyaluran</button></div></div>';
@@ -1654,7 +1654,7 @@ function renderPentasyarufan(rows){
   '</div>';
   
   h+= filterHtml;
-  h+='<div style="overflow:auto"><table id="tasyTable"><thead><tr><th>No. Bukti</th><th>Tanggal</th><th>Penerima</th><th>Ashnaf</th><th>Program</th><th>Jumlah</th><th>Status</th><th></th></tr></thead><tbody>';
+  h+='<div style="overflow:auto"><table id="tasyTable"><thead><tr><th>No. Bukti</th><th>Tanggal</th><th>Penerima</th><th>Ashnaf</th><th>Program</th><th>Jumlah</th><th>Status</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
   if(!rows.length)h+='<tr><td colspan="8"><div class="empty"><div class="big">'+SVG_ICONS.bsrKosong+'</div>Belum ada pentasyarufan.</div></td></tr>';
   var baris=[];
   rows.forEach(function(r){
@@ -2746,7 +2746,7 @@ function renderLaporanShell(){
   var tabs=[['himpun','Detail Penghimpunan'],['memanjang','Rekap Bulanan'],['salur','Detail Pentasyarufan'],
             ['harian','Cetak Harian'],['kwitansi','Cetak Kwitansi'],['a2','Formulir'],
             ['jurnal','Jurnal Penerimaan'],['closing','Closing Bulanan'],['broadcast','Broadcast WhatsApp']];
-  var h='<div class="page-head"><div><h2>Laporan</h2><div class="desc">Rekap per kantor layanan, jurnal, dan broadcast</div></div></div>';
+  var h='<div class="page-head"><div><h1>Laporan</h1><div class="desc">Rekap per kantor layanan, jurnal, dan broadcast</div></div></div>';
   h+='<div class="lap-tabs">'+tabs.map(function(t){
     return '<button class="lap-tab'+(LAP_TAB===t[0]?' on':'')+'" data-tab="'+t[0]+'" onclick="setLapTab(\''+t[0]+'\')">'+t[1]+'</button>';
   }).join('')+'</div>';
@@ -3181,7 +3181,7 @@ function viewUsers(){
 }
 function renderUsers(rows){var add=canDo('users','create')?'<button class="btn btn-primary" onclick="formUser()">+ Tambah User</button>':'';
   var h='<div class="page-head"><div><h1>Manajemen User</h1><div class="desc">Akun dan hak aksesnya</div></div>'+add+'</div>';
-  h+='<div class="table-wrap"><div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Kantor</th><th>Status</th><th>Hak Akses</th><th></th></tr></thead><tbody>';
+  h+='<div class="table-wrap"><div style="overflow:auto"><table><thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Kantor</th><th>Status</th><th>Hak Akses</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
   /* patokan sama dengan Rekening & KLL: apa pun selain 'false' berarti aktif,
      jadi nilai lama yang tersimpan sebagai boolean maupun teks sama-sama terbaca */
   rows.forEach(function(u){var act=String(u.aktif)!=='false';var pc=u.role==='superadmin'?'Semua akses':countPerm(u.permissions)+' izin';
@@ -3260,7 +3260,7 @@ function delUser(id){uiConfirm('Hapus user ini?').then(function(__ok){if(!__ok)r
 function viewSettings(){gas('apiGetSettings')(TOKEN).then(function(s){SETTINGS=s;renderSettings(s);}).catch(handleErr);}
 var SET_TAB='lembaga';
 function renderSettings(s){
-  var h='<div class="page-head"><div><h2>Pengaturan</h2><div class="desc">Identitas lembaga, rekening, unit layanan & tampilan</div></div></div>';
+  var h='<div class="page-head"><div><h1>Pengaturan</h1><div class="desc">Identitas lembaga, rekening, unit layanan & tampilan</div></div></div>';
   var tabSet=['lembaga|Identitas Lembaga','rekening|No. Rekening','layanan|KLL / ULL','fundraising|Fundraising','hakamil|Hak Amil','saldoawal|Saldo Awal','tampilan|Tampilan'];
   if(canDo('settings','edit')) tabSet.push('perawatan|Perawatan Data');
   h+='<div class="lap-tabs">'+tabSet.map(function(t){var p=t.split('|');return '<button class="lap-tab'+(SET_TAB===p[0]?' on':'')+'" data-tab="'+p[0]+'" onclick="setTab(\''+p[0]+'\')">'+p[1]+'</button>';}).join('')+'</div><div id="setBody"></div>';
@@ -4663,7 +4663,7 @@ function _namaDalamGrup(a, grup){
 function viewSaldo(){
   if(!SALDO_TGL) SALDO_TGL = today();
   var c = el('content');
-  c.innerHTML = '<div class="page-head saldo-head"><div><h2>Saldo Kas &amp; Bank</h2><div class="desc">Posisi uang di tiap rekening dan kas</div></div>'
+  c.innerHTML = '<div class="page-head saldo-head"><div><h1>Saldo Kas &amp; Bank</h1><div class="desc">Posisi uang di tiap rekening dan kas</div></div>'
     + '<div class="saldo-head-alat">'
     + '<div class="field" style="margin:0;min-width:150px"><label>Posisi per tanggal</label><input type="date" id="saldoTgl" value="'+esc(SALDO_TGL)+'" max="'+today()+'" onchange="SALDO_TGL=this.value;SALDO_BUKA={};viewSaldo();"></div>'
     + (canDo('settings','edit') ? '<button class="btn btn-ghost" onclick="go(\'settings\');setTimeout(function(){setTab(\'saldoawal\');},300);">Saldo awal</button>' : '')
@@ -4876,7 +4876,7 @@ function viewKll(fokus){
   if(!KLL_TGL) KLL_TGL = today();
   if(fokus) KLL_BUKA = fokus;
   var c = el('content');
-  c.innerHTML = '<div class="page-head saldo-head"><div><h2>Saldo KLL &amp; ULL</h2><div class="desc">Setoran, hak amil, uang muka (UMP), dan kekurangan yang belum LPJ tiap kantor layanan</div></div>'
+  c.innerHTML = '<div class="page-head saldo-head"><div><h1>Saldo KLL &amp; ULL</h1><div class="desc">Setoran, hak amil, uang muka (UMP), dan kekurangan yang belum LPJ tiap kantor layanan</div></div>'
     + '<div class="saldo-head-alat" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">'
     + '<div class="field" style="margin:0;min-width:170px"><label>Periode Bulanan</label><select id="kllBulan" onchange="KLL_BULAN=this.value;viewKll();">'+_opsiBulanKll()+'</select></div>'
     + (KLL_BULAN ? '' : '<div class="field" style="margin:0;min-width:145px"><label>Posisi per tanggal</label><input type="date" id="kllTgl" value="'+esc(KLL_TGL)+'" max="'+today()+'" onchange="KLL_TGL=this.value;viewKll();"></div>')
@@ -4966,8 +4966,8 @@ function renderKll(hanyaTabel){
       + _kllPil('status','nol','Sudah nol', KLL_STATUS==='nol')
       + '  </div>'
       + '  <div class="kll-saring">'
-      + '    <span class="kll-saring-l">Urut</span>'
-      + '    <select class="kll-urut" onchange="kllSaring(\'urut\',this.value)">'
+      + '    <label class="kll-saring-l" for="kllUrut">Urut</label>'
+      + '    <select id="kllUrut" class="kll-urut" onchange="kllSaring(\'urut\',this.value)">'
       +        ['sisa|Sisa saldo terbesar','setoran|Setoran terbesar','belumlpj|Belum LPJ terbesar','nama|Nama A–Z']
              .map(function(o){ var v=o.split('|'); return '<option value="'+v[0]+'"'+(KLL_URUT===v[0]?' selected':'')+'>'+v[1]+'</option>'; }).join('')
       + '    </select>'
@@ -5053,8 +5053,8 @@ function daerahGambar(jagaFokus){
   var adaSaring = DAERAH_BULAN || DAERAH_PILAR || DAERAH_CARI;
 
   var h = '<div class="daerah-alat">'
-    + '<div class="kll-saring"><span class="kll-saring-l">Bulan</span>'
-    + '<select class="kll-urut" onchange="daerahSaring(\'bulan\',this.value)">'
+    + '<div class="kll-saring"><label class="kll-saring-l" for="daerahBulan">Bulan</label>'
+    + '<select id="daerahBulan" class="kll-urut" onchange="daerahSaring(\'bulan\',this.value)">'
     + '<option value=""'+(DAERAH_BULAN?'':' selected')+'>Semua bulan '+r.tahun+'</option>'
     + (r.perBulan||[]).map(function(b){
         return '<option value="'+esc(b.bulan)+'"'+(DAERAH_BULAN===b.bulan?' selected':'')+'>'+esc(namaBulan(b.bulan))+' — '+rp(b.saldo)+'</option>';
@@ -5606,12 +5606,13 @@ function renderDashboard(d){
      bar, bukan popover melayang, supaya kalender rentang di dalamnya tidak
      berebut dengan popover induknya dan tidak terpotong di layar sempit. */
   var periodeLengkap = dashPeriodeLabel(d);
+  var periodeAngka = dashPeriodeAngka(d);
   var periodeChip = '<button type="button" class="dh-quick-btn dh-periode" id="dashPeriodeBtn"'
     + ' aria-expanded="false" aria-controls="dashPeriodePanel"'
-    + ' title="Periode: ' + esc(periodeLengkap) + '" aria-label="Periode: ' + esc(periodeLengkap) + '"'
+    + ' title="Periode: ' + esc(periodeLengkap) + '" aria-label="Periode: ' + esc(periodeLengkap) + ', ' + esc(periodeAngka) + '"'
     + ' onclick="toggleDashPeriode()">'
     + SVG_ICONS.kalender
-    + '<span class="dh-periode-teks" aria-hidden="true">' + esc(dashPeriodeAngka(d)) + '</span>'
+    + '<span class="dh-periode-teks" aria-hidden="true">' + esc(periodeAngka) + '</span>'
     + '<span class="dh-car" aria-hidden="true">\u25BE</span>'
     + '</button>';
 
@@ -5639,7 +5640,7 @@ function renderDashboard(d){
   var hero='<div class="dh">' +
     '<div class="dh-content">' +
       '<div class="dh-row">' +
-        '<div class="dh-greeting"><div class="dh-hi">'+esc(salamRender((SETTINGS&&SETTINGS.salamJudul)||SALAM_DEFAULT,{nama:nm}))+'</div>'+
+        '<div class="dh-greeting"><h1 class="dh-hi">'+esc(salamRender((SETTINGS&&SETTINGS.salamJudul)||SALAM_DEFAULT,{nama:nm}))+'</h1>'+
         '<div class="dh-sub">'+esc(salamSub(today))+'</div></div>'+
         '<div class="dh-acts">' +
           '<div class="dh-act-row">' + periodeSeg + aksiDock + periodeChip + '<span class="dh-pisah" aria-hidden="true"></span>' + menuBtn + temaBtn + '</div>' +
@@ -8005,7 +8006,7 @@ function openDeleteByDateModal(type) {
     '</div>';
   
   var f = '<button class="btn btn-ghost" onclick="closeModal()">Batal</button>' +
-    '<button class="btn btn-primary" style="background:var(--red);border-color:var(--red)" onclick="eksekusiHapusRentangTanggal(\'' + type + '\')">Ya, Hapus Data</button>';
+    '<button class="btn btn-primary" style="background:var(--red-solid);border-color:var(--red-solid)" onclick="eksekusiHapusRentangTanggal(\'' + type + '\')">Ya, Hapus Data</button>';
   
   openModal(title, b, f);
 }
@@ -8973,7 +8974,7 @@ function renderMutasi(rows) {
 
   var h = '<div class="page-head">' +
     '  <div>' +
-    '    <h2>Mutasi Rekening Bank</h2>' +
+    '    <h1>Mutasi Rekening Bank</h1>' +
     '    <div class="desc">Riwayat mutasi bank yang pernah diimpor</div>' +
     '  </div>' +
     '  <button class="btn btn-primary" onclick="openImportMutasiModal()">'+SVG_ICONS.unggah+' Impor Berkas Mutasi</button>' +
@@ -9718,7 +9719,7 @@ function sinkronDonaturJalankan() {
 function renderDonatur(rows) {
   var h = '<div class="page-head">' +
     '  <div>' +
-    '    <h2>Database Donatur</h2>' +
+    '    <h1>Database Donatur</h1>' +
     '    <div class="desc">Tercatat otomatis dari penghimpunan; KLL/ULL tidak dihitung donatur</div>' +
     '  </div>' +
     '  <div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -10182,16 +10183,16 @@ function renderLog(d){
     return '<option value="'+o[0]+'"'+(LOG_FILTER.jenis===o[0]?' selected':'')+'>'+o[1]+'</option>';
   }).join('');
 
-  var h = '<div class="page-head"><div><h2>Log Aktivitas</h2>'
+  var h = '<div class="page-head"><div><h1>Log Aktivitas</h1>'
     + '<div class="desc">Riwayat siapa mengubah apa</div></div>'
     + '</div>';
 
   h += '<div class="lap-filter">'
-    + '<div class="lap-filter-f grow"><label>Cari</label><input id="log_cari" value="'+esc(LOG_FILTER.cari)+'" placeholder="nama, aksi, nomor bukti, IP…" oninput="logKetik()"></div>'
-    + '<div class="lap-filter-f"><label>Pengguna</label><select id="log_user" onchange="logRefresh()">'+opsiUser+'</select></div>'
-    + '<div class="lap-filter-f"><label>Jenis</label><select id="log_jenis" onchange="logRefresh()">'+opsiJenis+'</select></div>'
-    + '<div class="lap-filter-f"><label>Dari tanggal</label><input type="date" id="log_dari" value="'+esc(LOG_FILTER.dari)+'" onchange="logRefresh()"></div>'
-    + '<div class="lap-filter-f"><label>Sampai tanggal</label><input type="date" id="log_sampai" value="'+esc(LOG_FILTER.sampai)+'" onchange="logRefresh()"></div>'
+    + '<div class="lap-filter-f grow"><label for="log_cari">Cari</label><input id="log_cari" value="'+esc(LOG_FILTER.cari)+'" placeholder="nama, aksi, nomor bukti, IP…" oninput="logKetik()"></div>'
+    + '<div class="lap-filter-f"><label for="log_user">Pengguna</label><select id="log_user" onchange="logRefresh()">'+opsiUser+'</select></div>'
+    + '<div class="lap-filter-f"><label for="log_jenis">Jenis</label><select id="log_jenis" onchange="logRefresh()">'+opsiJenis+'</select></div>'
+    + '<div class="lap-filter-f"><label for="log_dari">Dari tanggal</label><input type="date" id="log_dari" value="'+esc(LOG_FILTER.dari)+'" onchange="logRefresh()"></div>'
+    + '<div class="lap-filter-f"><label for="log_sampai">Sampai tanggal</label><input type="date" id="log_sampai" value="'+esc(LOG_FILTER.sampai)+'" onchange="logRefresh()"></div>'
     + '<button class="btn btn-ghost lap-filter-reset" onclick="logReset()">Reset</button>'
     + '</div>';
 

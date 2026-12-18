@@ -74,7 +74,14 @@ async function bacaDaftar(){
    tidak ada, atau sebaliknya. */
 async function tulisDaftar(d){ if (!PAKAI_PG() && PAKAI_REDIS) await redis(['SET', KUNCI_DAFTAR, JSON.stringify(d)]); }
 
+/* Nama salinan hanya huruf, angka, garis bawah, dan tanda hubung. Dipakai
+   di simpan, baca, dan hapus supaya nama seperti "../../x" tidak bisa
+   menulis atau menghapus berkas di luar data/cadangan/ (mode berkas lokal).
+   Sebelumnya hanya bacaSalinan yang membersihkan nama. */
+function namaSalinanAman(nama){ return String(nama || '').replace(/[^A-Za-z0-9_\-]/g, ''); }
 async function simpanSalinan(nama, teks, jenis){
+  nama = namaSalinanAman(nama);
+  if (!nama) throw new Error('Nama salinan tidak sah.');
   if (PAKAI_PG()) {
     await lazpg.sql(
       'INSERT INTO cadangan (nama, jenis, waktu, ukuran, isi) VALUES ($1,$2,now(),$3,$4) '
@@ -94,7 +101,7 @@ async function simpanSalinan(nama, teks, jenis){
   await tulisDaftar(d);
 }
 async function bacaSalinan(nama){
-  nama = String(nama || '').replace(/[^A-Za-z0-9_\-]/g, '');
+  nama = namaSalinanAman(nama);
   if (!nama) return null;
   if (PAKAI_PG()) {
     const r = await lazpg.sql('SELECT isi FROM cadangan WHERE nama=$1', [nama]);
@@ -107,6 +114,8 @@ async function bacaSalinan(nama){
   return redis(['GET', AWALAN_KUNCI + nama]);
 }
 async function hapusSalinan(nama){
+  nama = namaSalinanAman(nama);
+  if (!nama) return;
   if (PAKAI_PG()) { await lazpg.sql('DELETE FROM cadangan WHERE nama=$1', [nama]); return; }
   if (!PAKAI_REDIS) { try { fs.unlinkSync(path.join(DIR_LOKAL, nama + '.json')); } catch (e) {} return; }
   await redis(['DEL', AWALAN_KUNCI + nama]);
@@ -315,4 +324,4 @@ module.exports = async (req, res) => {
   }
 };
 
-module.exports._internal = { jalankanCadangan, jalankanPulihkan, bacaDaftar, bacaSalinan, simpanSalinan };
+module.exports._internal = { jalankanCadangan, jalankanPulihkan, bacaDaftar, bacaSalinan, simpanSalinan, hapusSalinan };

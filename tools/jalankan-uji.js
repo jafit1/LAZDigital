@@ -145,6 +145,8 @@ const DAFTAR = [
   { label: 'Sinkronisasi Saldo KL/UL: mesin (muat/simpan/log/audit)', berkas: 'test_sinkron_kl.js' },
   { label: 'Sinkronisasi Saldo KL/UL: halaman', berkas: 'test_sinkron_kl_ui.js' },
   { label: 'Teks terbaca di tema gelap', berkas: 'test_kontras_gelap.js' },
+  { label: 'Audit keamanan: token keras, xlsx 0.20.3, cadangan tanpa path traversal, setelan blast', berkas: 'test_keamanan_audit.js' },
+  { label: 'Audit aksesibilitas mendalam: axe-core semua tampilan dan halaman modul, label, kontras gelap', berkas: 'test_audit_mendalam.js' },
   /* sendiri: mengukur milidetik hitung tata letak, gagal palsu kalau prosesor
      dibagi dengan uji lain (terukur 78 ms lawan batas 45 ms saat bersamaan,
      15,8 ms saat sendirian). Dijalankan paling akhir, tanpa teman. */

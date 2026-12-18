@@ -2,13 +2,13 @@
  *
  * KENAPA INI PERLU DIJAGA.
  *
- * Pada 2 Oktober 2026 pustaka xlsx diturunkan dari CDN 0.20.3 ke salinan lokal
- * 0.18.5 (src/public/js/vendor/xlsx.full.min.js) supaya boot aplikasi tidak
- * menunggu CDN. Ada kemungkinan satu fungsi yang hanya ada di 0.20.3 dipakai
- * di suatu sudut aplikasi: tidak ada galat saat halaman dibuka, baru meledak
- * ("XLSX.xxx is not a function") ketika orang menekan tombolnya. Uji ini
- * mencari semua pemanggilan XLSX.* di src/public dan memeriksa tiap namanya
- * ada di berkas lokal. Hasil saat ditulis: 8 fungsi dipakai, semuanya ada.
+ * Pada 2 Oktober 2026 pustaka xlsx diturunkan dari CDN ke salinan lokal
+ * supaya boot aplikasi tidak menunggu CDN. Salinan lokal itu sempat versi
+ * 0.18.5; audit keamanan 18 Desember 2026 menggantinya ke 0.20.3 (tarball
+ * resmi SheetJS) karena 0.18.5 terkena CVE-2023-30533 dan CVE-2024-22363.
+ * Uji ini mencari semua pemanggilan XLSX.* di src/public dan memeriksa tiap
+ * namanya ada di berkas lokal. Hasil saat ditulis: 8 fungsi dipakai,
+ * semuanya ada.
  *
  *   node tools/test_xlsx_lokal.js
  */
@@ -47,8 +47,8 @@ function namaDipakai(teks) {
 const ada = (nama) => (nama.startsWith('utils.') ? X.utils && X.utils[nama.slice(6)] : X[nama]) !== undefined;
 
 console.log('\n=== A. VERSI DAN PEMBACA ===');
-cek('salinan lokal versi 0.18.5 (sama dengan package.json)', X.version === '0.18.5', X.version);
-cek('package.json meminta xlsx 0.18.x', /"xlsx":\s*"\^?0\.18\./.test(fs.readFileSync(path.join(AKAR, 'package.json'), 'utf8')));
+cek('salinan lokal versi 0.20.3 (sama dengan package.json)', X.version === '0.20.3', X.version);
+cek('package.json meminta tarball resmi SheetJS 0.20.3', /"xlsx":\s*"https:\/\/cdn\.sheetjs\.com\/xlsx-0\.20\.3\/xlsx-0\.20\.3\.tgz"/.test(fs.readFileSync(path.join(AKAR, 'package.json'), 'utf8')));
 {
   /* Pembanding: pemindai ini harus MENEMUKAN nama yang tidak ada, kalau tidak ia tidak menjaga apa pun. */
   const palsu = namaDipakai('XLSX.fungsiYangTidakAda(1); XLSX.utils.juga_tidak_ada(2); XLSX.read(x);');

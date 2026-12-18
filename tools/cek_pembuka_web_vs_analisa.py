@@ -2,11 +2,15 @@
 Fokus: total per kantor, bukan per pos, karena pemetaan pos sudah diuji terpisah.
 """
 import json
+import os
 import urllib.request
 from collections import defaultdict
 import openpyxl
 
-TOKEN = "0f3de460-b64b-4fda-bc3b-8c5dc58cac45"
+# Token sesi dibaca dari lingkungan, bukan ditulis di repositori publik.
+TOKEN = os.environ.get("LAZ_TOKEN", "").strip()
+if not TOKEN:
+    raise SystemExit("Setel LAZ_TOKEN (token sesi login) sebelum menjalankan alat ini.")
 URL = "https://lazdigital.my.id/api/rpc"
 XLSX = r"C:\Users\T14s G1 AMD R5 4560U\Downloads\Telegram Desktop\[2025] DATA-transaksi.xlsx"
 
