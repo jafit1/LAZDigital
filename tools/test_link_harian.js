@@ -304,7 +304,12 @@ const srv = http.createServer(async (req, res) => {
       await page.waitForTimeout(150);
       cek('"Semua kantor" mengembalikan semua setoran', (await page.$$('.lh-baris')).length === 2);
 
-      /* Tampilan bulanan: kartu rinci per kantor, Daerah teratas, belum setor di bawah. */
+      /* Tampilan bulanan: kartu rinci per kantor, Daerah teratas, belum setor
+         dipisah KLL dan ULL beserta jumlahnya (permintaan pemilik, 21 Des 2026). */
+      await rpc('apiSaveLayanan', [TOKEN, { tipe: 'KLL', nama: 'Sepi Dua', aktif: 'true' }]);
+      await rpc('apiSaveLayanan', [TOKEN, { tipe: 'ULL', nama: 'Masjid Sepi', aktif: 'true' }]);
+      await page.evaluate(() => muat(''));
+      await page.waitForTimeout(500);
       cek('ada pilihan Harian dan Bulanan', (await page.$('#lhModeH')) !== null && (await page.$('#lhModeB')) !== null);
       await page.click('#lhModeB');
       await page.waitForSelector('.lh-rk-daftar', { timeout: 5000 });
@@ -314,17 +319,42 @@ const srv = http.createServer(async (req, res) => {
         daerahAtas: document.querySelector('.lh-rk-db').classList.contains('daerah'),
         rinciKota: (() => { const k = [...document.querySelectorAll('.lh-rk-db')].find((e) => /Kota Contoh/.test(e.textContent)); return k ? [...k.querySelectorAll('.lh-rk-dc')].map((d) => d.getAttribute('data-l')) : []; })(),
         belum: [...document.querySelectorAll('.lh-rk-belum .lh-nama-d')].map((x) => x.textContent),
-        lompat: !!document.querySelector('.lh-lompat'),
+        lompat: [...document.querySelectorAll('.lh-lompat')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+        lompatKLL: !!document.querySelector('#lhLompatKLL'),
+        lompatULL: !!document.querySelector('#lhLompatULL'),
+        kelompok: [...document.querySelectorAll('.lh-rk-belum')].map((g) => ({
+          tipe: g.getAttribute('data-tipe'),
+          id: g.id,
+          judul: (document.getElementById(g.id) && document.getElementById(g.id).previousElementSibling)
+            ? document.getElementById(g.id).previousElementSibling.textContent.replace(/\s+/g, ' ').trim() : '',
+          nama: [...g.querySelectorAll('.lh-nama-d')].map((x) => x.textContent)
+        })),
+        kepala: document.getElementById('lhInfo').textContent.replace(/\s+/g, ' ').trim(),
         pemilihBulan: !!document.querySelector('#lhBulan') && !document.getElementById('lhBlnBaris').classList.contains('hidden'),
         tanggalTersembunyi: document.getElementById('lhTglBaris').classList.contains('hidden'),
         teks: document.body.innerText
       }));
       cek('bulanan: Daerah di kartu teratas', bln.daerahAtas, bln.kartu);
       cek('bulanan: rincian zakat, infak terikat, infak umum, total per kantor', bln.rinciKota.join(',') === 'Zakat,Infak Terikat,Infak Umum,Total', bln.rinciKota);
-      cek('bulanan: kantor belum setor bulan ini di bawah', bln.belum.length === 1 && /Sepi Contoh/.test(bln.belum[0]), bln.belum);
-      cek('bulanan: ada shortcut ke yang belum setor', bln.lompat);
+      cek('bulanan: kantor belum setor bulan ini di bawah', bln.belum.length === 3 && /Sepi Contoh/.test(bln.belum.join()) && /Sepi Dua/.test(bln.belum.join()) && /Masjid Sepi/.test(bln.belum.join()), bln.belum);
+      cek('bulanan: shortcut ke yang belum setor dipisah KLL dan ULL beserta jumlahnya',
+        bln.lompat.length === 2 && bln.lompatKLL && bln.lompatULL && /KLL 2 kantor/.test(bln.lompat[0]) && /ULL 1 kantor/.test(bln.lompat[1]), bln.lompat);
+      cek('bulanan: kepala memisahkan jumlah KLL dan ULL yang sudah dan belum setor',
+        /KLL 1 setor\s*·\s*2 belum/.test(bln.kepala) && /ULL 1 setor\s*·\s*1 belum/.test(bln.kepala), bln.kepala);
+      cek('bulanan: daftar belum setor dipisah KLL dan ULL dengan jumlah masing-masing',
+        bln.kelompok.length === 2
+        && bln.kelompok[0].tipe === 'KLL' && bln.kelompok[0].id === 'lhBelumKLL'
+        && /KLL belum setor/.test(bln.kelompok[0].judul) && /2 kantor/.test(bln.kelompok[0].judul)
+        && bln.kelompok[0].nama.length === 2 && bln.kelompok[0].nama.every((x) => /^KLL /.test(x))
+        && bln.kelompok[1].tipe === 'ULL' && bln.kelompok[1].id === 'lhBelumULL'
+        && /ULL belum setor/.test(bln.kelompok[1].judul) && /1 kantor/.test(bln.kelompok[1].judul)
+        && bln.kelompok[1].nama.length === 1 && /^ULL Masjid Sepi$/.test(bln.kelompok[1].nama[0]),
+        bln.kelompok);
       cek('bulanan: pemilih bulan tampil, pemilih tanggal harian disembunyikan', bln.pemilihBulan && bln.tanggalTersembunyi);
       cek('bulanan: kantor tanpa setoran sama sekali diberi keterangan', /Belum pernah setor 6 bulan terakhir/.test(bln.teks) || /Terakhir setor/.test(bln.teks));
+      const pdfOps = await page.evaluate(() => pdfSusun(DATA, null).map((h) => h.ops.filter((o) => o.j === 't').map((o) => o.v).join(' ')).join('\n'));
+      cek('unduh PDF bulan: daftar belum setor juga dipisah KLL dan ULL beserta jumlahnya',
+        /KLL BELUM SETOR [^\n]*\(2\)/.test(pdfOps) && /ULL BELUM SETOR [^\n]*\(1\)/.test(pdfOps), pdfOps.slice(-600));
       /* Ganti bulan dan tahun lewat pemilih: yang belum setor ikut berubah. */
       /* Pemilih bulan dan tahun memakai dropdown bertema (bukan bawaan browser). */
       await page.waitForSelector('#lhBlnBaris .select-enhanced-btn', { timeout: 5000 });
@@ -338,9 +368,13 @@ const srv = http.createServer(async (req, res) => {
       await page.waitForTimeout(600);
       const blnLalu = await page.evaluate(() => ({
         belum: [...document.querySelectorAll('.lh-rk-belum .lh-nama-d')].map((x) => x.textContent).sort(),
+        kelompok: [...document.querySelectorAll('.lh-rk-belum')].map((g) => ({ tipe: g.getAttribute('data-tipe'), n: g.querySelectorAll('.lh-nama-d').length })),
         pilihan: [document.getElementById('lhBulan').value, document.getElementById('lhTahun').value]
       }));
-      cek('bulanan: pilih bulan dan tahun lain, yang belum setor ikut berubah', blnLalu.belum.length === 2 && /Masjid/.test(blnLalu.belum.join()) && /Sepi/.test(blnLalu.belum.join()) && !/Kota/.test(blnLalu.belum.join()), blnLalu.belum);
+      cek('bulanan: pilih bulan dan tahun lain, yang belum setor ikut berubah', blnLalu.belum.length === 4 && /Masjid/.test(blnLalu.belum.join()) && /Sepi/.test(blnLalu.belum.join()) && !/Kota/.test(blnLalu.belum.join()), blnLalu.belum);
+      cek('bulanan: jumlah KLL dan ULL belum setor mengikuti bulan yang dipilih',
+        blnLalu.kelompok.length === 2 && blnLalu.kelompok[0].tipe === 'KLL' && blnLalu.kelompok[0].n === 2
+        && blnLalu.kelompok[1].tipe === 'ULL' && blnLalu.kelompok[1].n === 2, blnLalu.kelompok);
       cek('bulanan: pemilih bulan dan tahun mengikuti pilihan', blnLalu.pilihan[1] + '-' + blnLalu.pilihan[0] === BULAN_LALU.slice(0, 7), blnLalu.pilihan);
       await pilih('lhBulan', HARI_INI.slice(5, 7));
       await pilih('lhTahun', HARI_INI.slice(0, 4));
@@ -362,10 +396,14 @@ const srv = http.createServer(async (req, res) => {
           judul: [...document.querySelectorAll('.lh-judul span')].map((x) => x.textContent),
           barisBulan: barisBulan.length,
           total: jumlah ? jumlah.lastElementChild.textContent : '',
+          kelompok: [...document.querySelectorAll('.lh-rk-belum')].map((g) => ({ tipe: g.getAttribute('data-tipe'), n: g.querySelectorAll('.lh-nama-d').length, id: g.id })),
           teks: document.getElementById('lhIsi').innerText
         };
       });
       cek('semua bulan: dua tabel, rekap per bulan dan total per kantor', th.tabel === 2 && /Rekap per bulan/.test(th.judul.join()) && /Total per kantor/.test(th.judul.join()), th.judul);
+      cek('semua bulan: belum setor sepanjang tahun dipisah KLL dan ULL beserta jumlahnya',
+        th.kelompok.length === 2 && th.kelompok[0].tipe === 'KLL' && th.kelompok[0].id === 'lhBelumKLL' && th.kelompok[0].n === 2
+        && th.kelompok[1].tipe === 'ULL' && th.kelompok[1].id === 'lhBelumULL' && th.kelompok[1].n === 1, th.kelompok);
       cek('semua bulan: baris bulan berhenti di bulan berjalan', th.barisBulan === Number(HARI_INI.slice(5, 7)), th.barisBulan);
       cek('semua bulan: total setahun di layar sama dengan angka server', th.total === jmlKini.toLocaleString('id-ID'), [th.total, jmlKini]);
       cek('semua bulan: kantor dan totalnya ikut tampil', /Kota Contoh/.test(th.teks) && /Sepi Contoh/.test(th.teks), th.teks.slice(0, 200));
@@ -403,7 +441,7 @@ const srv = http.createServer(async (req, res) => {
       await page.waitForSelector('.lh-rk-daftar', { timeout: 5000 });
       await page.fill('#lhCari', 'sepi');
       await page.waitForTimeout(150);
-      cek('bulanan: cari kantor menyaring daftar', (await page.$$('.lh-rk-db')).length === 0 && (await page.$$('.lh-rk-nol')).length === 1, 'cari sepi');
+      cek('bulanan: cari kantor menyaring daftar', (await page.$$('.lh-rk-db')).length === 0 && (await page.$$('.lh-rk-nol')).length === 3, 'cari sepi');
       await page.fill('#lhCari', '');
       await page.waitForTimeout(1000);
       cek('bulanan: tetap di tampilan bulanan setelah halaman memperbarui sendiri', (await page.$('.lh-rk-daftar')) !== null);

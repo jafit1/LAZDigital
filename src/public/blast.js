@@ -2069,7 +2069,14 @@ function pasangTinggiPercakapan(el) {
        dan yang bergerak saat orang menggulir jadi tidak bisa ditebak. */
     const induk = pc.closest('.main');
     const napas = induk ? (parseFloat(getComputedStyle(induk).paddingBottom) || 18) : 18;
-    const tinggi = Math.max(MINIMAL, Math.round(window.innerHeight - kotak.top - napas));
+    /* kotak.top diukur terhadap LAYAR, bukan dokumen. Kalau halaman sempat
+       tergulir 1 px saja (mis. fokus kotak tulis), nilainya ikut mengecil dan
+       tinggi panel bertambah 1 px - halaman jadi bisa tergulir demi panel yang
+       lebih tinggi, lalu bertambah lagi. Tambahkan scrollY supaya angkanya
+       tetap, dan potong ke bawah karena sisa pecahan 0,5 px saja sudah cukup
+       membuat scrollHeight melebihi layar. */
+    const atas = kotak.top + (window.scrollY || 0);
+    const tinggi = Math.max(MINIMAL, Math.floor(window.innerHeight - atas - napas));
     /* Dibandingkan dulu. Menulis nilai yang sama tetap memicu ResizeObserver
        di sebagian peramban, dan itu berarti putaran yang tidak pernah henti. */
     if (pc.style.height === tinggi + 'px') return;

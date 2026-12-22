@@ -73,8 +73,10 @@
     .lh-label{ position:relative; font-size:12.5px; font-weight:600; color:#fff; opacity:.92; }
     .lh-total{ position:relative; font-family:var(--head); font-size:40px; font-weight:800; line-height:1.1; margin-top:2px; letter-spacing:-.015em;
       font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:#fff; }
-    .lh-info{ position:relative; font-size:13px; color:#fff; opacity:.95; margin-top:4px; text-align:right; padding-bottom:6px; }
+    .lh-info{ position:relative; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; font-size:13px; color:#fff; opacity:.95; margin-top:4px; text-align:right; padding-bottom:6px; }
     .lh-info b{ font-weight:800; color:#fff; }
+    .lh-info-kel{ display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:8px; white-space:nowrap;
+      background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.24); }
     /* Per metode: keping putih bening di dalam kartu angka. */
     .lh-metode-baris{ position:relative; display:flex; flex-wrap:wrap; gap:6px; margin-top:16px; padding-top:14px;
       border-top:1px solid rgba(255,255,255,.26); }
@@ -105,8 +107,8 @@
     .lh-cari-hapus{ position:absolute; right:6px; top:50%; transform:translateY(-50%); width:26px; height:26px; border:0; border-radius:8px;
       background:var(--surface2); color:var(--text2); cursor:pointer; font-size:14px; line-height:1; }
 
-    .lh-judul{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 2px 8px; }
-    .lh-judul span:first-child{ font-family:var(--head); font-weight:800; font-size:14.5px; color:var(--text); }
+    .lh-judul{ display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 10px; margin:0 2px 8px; }
+    .lh-judul > span:first-child{ font-family:var(--head); font-weight:800; font-size:14.5px; color:var(--text); }
     .lh-hasil{ font-size:12px; color:var(--muted); }
     .lh-judul .lh-hapus-saring{ border:0; background:none; color:var(--accent-d); font-weight:700; font-size:12px; cursor:pointer; padding:0; }
 
@@ -118,11 +120,11 @@
     .lh-baris.lh-baru{ background:color-mix(in srgb,var(--green) 11%,var(--surface)); }
     .lh-av{ width:36px; height:36px; flex:none; border-radius:10px; display:grid; place-items:center; font-family:var(--head);
       font-weight:700; font-size:12.5px; color:var(--accent-d); background:var(--accent-soft); border:1px solid var(--accent-soft2); }
-    .lh-baris.kantor .lh-av{ color:#2563eb; background:color-mix(in srgb,#3b82f6 14%,var(--surface)); }
+    .lh-baris.kantor .lh-av{ color:var(--blue); background:var(--blue-bg); }
     .lh-isi{ flex:1; min-width:0; }
     .lh-nama-d{ font-weight:700; font-size:14.5px; color:var(--text); overflow-wrap:anywhere; }
-    .lh-kantor{ display:inline-block; margin-left:6px; font-size:10px; font-weight:800; color:#2563eb;
-      background:color-mix(in srgb,#3b82f6 12%,var(--surface)); border-radius:6px; padding:1px 6px; vertical-align:2px; }
+    .lh-kantor{ display:inline-block; margin-left:6px; font-size:10px; font-weight:800; color:var(--blue);
+      background:var(--blue-bg); border-radius:6px; padding:1px 6px; vertical-align:2px; }
     .lh-ket{ font-size:12.5px; color:var(--muted); margin-top:1px; overflow-wrap:anywhere; }
     .lh-kanan{ text-align:right; flex:none; }
     .lh-jumlah{ font-family:var(--head); font-weight:800; font-size:15.5px; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -191,10 +193,17 @@
     .lh-th td:first-child{ font-weight:600; color:var(--text); }
     .lh-th td.nol{ color:var(--muted); }
     .lh-th tr.jumlah td{ font-weight:800; border-top:1px solid var(--text); }
-    .lh-lompat{ display:block; width:100%; margin-bottom:16px; padding:11px 16px; border-radius:12px; cursor:pointer; font:inherit; font-size:13px; font-weight:600;
-      text-align:left; color:var(--red); background:var(--red-bg); border:1px solid color-mix(in srgb,var(--red) 28%,var(--border)); transition:transform .12s; }
+    .lh-lompat-baris{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .lh-lompat{ display:flex; align-items:center; gap:6px; flex:1 1 240px; min-width:0; margin-bottom:0; padding:10px 13px; border-radius:12px; cursor:pointer; font:inherit; font-size:12.5px; font-weight:600;
+      text-align:left; color:var(--red); background:var(--red-bg); border:1px solid color-mix(in srgb,var(--red) 24%,var(--border)); transition:transform .12s; }
     .lh-lompat:hover{ transform:translateY(-1px); } .lh-lompat b{ font-weight:800; }
-    .lh-judul-kanan{ display:flex; align-items:center; gap:10px; }
+    .lh-judul-kanan{ display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 10px; }
+    /* Keping jenis kantor: KLL memakai aksen, ULL memakai biru token supaya
+       terbaca di tema terang maupun gelap. */
+    .lh-tipe{ display:inline-flex; align-items:center; justify-content:center; padding:1px 6px; border-radius:6px; font-family:var(--head);
+      font-size:10px; font-weight:800; letter-spacing:.03em; line-height:1.55; vertical-align:1px; }
+    .lh-tipe.kll{ color:var(--accent-d); background:var(--accent-soft); border:1px solid var(--accent-soft2); }
+    .lh-tipe.ull{ color:var(--blue); background:var(--blue-bg); border:1px solid color-mix(in srgb,var(--blue) 22%,var(--border)); }
     .lh-tampil{ padding:2px; border-radius:10px; } .lh-tampil button{ height:26px; padding:0 11px; font-size:12px; border-radius:8px; }
     .lh-rk-daftar{ background:var(--glass-card); border:1px solid var(--glass-bd); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); margin-bottom:22px; }
     .lh-rk-dh,.lh-rk-db{ display:grid; grid-template-columns:minmax(190px,1.7fr) repeat(3,minmax(0,1fr)) minmax(0,1.15fr); gap:0 12px; align-items:center; padding:11px 16px; }
@@ -221,10 +230,13 @@
     .lh-rk-d span{ display:block; font-size:10.5px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .lh-rk-d b{ display:block; font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:1px; }
     .lh-rk-d.nol b{ color:var(--muted); font-weight:500; }
+    .lh-belum-kel{ margin-bottom:22px; scroll-margin-top:76px; }
+    .lh-belum-kel .lh-rk-belum{ margin-bottom:0; }
     .lh-rk-belum{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; margin-bottom:22px; }
     .lh-rk-nol{ display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:14px; background:var(--surface); min-width:0;
-      border:1px solid color-mix(in srgb,var(--red) 28%,var(--border)); }
+      border:1px solid var(--border); }
     .lh-rk-nol .lh-av{ color:var(--red); background:var(--red-bg); border-color:transparent; }
+    .lh-rk-belum[data-tipe="ULL"] .lh-rk-nol .lh-av{ color:var(--blue); background:var(--blue-bg); }
     @media(min-width:1280px){ html .lh-wrap.lh-lebar, html:is([data-perangkat="laptop"],[data-perangkat="desktop"]) .lh-wrap.lh-lebar{ max-width:1100px; } }
 
     .lh-kosong{ text-align:center; color:var(--muted); font-size:13px; padding:34px 12px; background:var(--surface);
@@ -243,6 +255,8 @@
     .lh-galat{ max-width:420px; margin:80px auto; text-align:center; background:var(--surface); border:1px solid var(--border);
       border-radius:18px; padding:28px 22px; color:var(--text2); font-size:14px; line-height:1.6; }
     .lh-galat b{ display:block; font-family:var(--head); font-size:17px; color:var(--text); margin-bottom:6px; }
+    .lh-galat-aksi{ margin-top:14px; }
+    .lh-coba{ height:38px; padding:0 18px; border-radius:11px; border:0; background:var(--grad-accent); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
     .lh-kaki{ text-align:center; font-size:12px; line-height:1.6; color:var(--muted); margin-top:24px; }
 
     /* Menyesuaikan perangkat (lz-perangkat.js): HP dan tablet dapat tombol dan isian lebih besar dan huruf 16px
@@ -262,7 +276,7 @@
       .lh-head{ padding:14px 14px 16px; border-radius:14px; }
       .lh-utama{ padding:17px 16px; }
       .lh-total{ font-size:32px; }
-      .lh-info{ text-align:left; padding-bottom:0; width:100%; }
+      .lh-info{ text-align:left; padding-bottom:0; width:100%; justify-content:flex-start; }
       .lh-tgl-baris{ flex:1 1 100%; }
       .lh-tgl-baris .custom-dropdown,.lh-tgl-baris .datepicker-enhanced{ flex:1; width:auto; min-width:0; }
       .lh-bln-baris{ flex-wrap:wrap; }
@@ -282,7 +296,7 @@
       .lh-rk-dc::before{ content:attr(data-l); display:block; font-size:10.5px; font-weight:600; color:var(--muted); }
       .lh-rk-dt{ grid-column:1 / -1; display:flex; justify-content:space-between; align-items:baseline; background:none; padding:2px 2px 0; }
       .lh-rk-dt::before{ display:inline; font-size:12px; }
-      .lh-judul-kanan{ gap:8px; }
+      .lh-judul-kanan{ gap:8px; width:100%; justify-content:space-between; }
     }
   </style>
 </head>
@@ -324,10 +338,27 @@
     function cocok(teks){ var q = CARI.trim().toLowerCase(); return !q || String(teks || '').toLowerCase().indexOf(q) >= 0; }
     function segarkanKendali(){ if (window.tandaiPerluEnhance) window.tandaiPerluEnhance(); }
 
+    /* Batas tunggu 25 detik dan pesan yang bisa dibaca manusia. Tanpa ini,
+       koneksi yang putus di tengah jalan hanya memunculkan "Unexpected token"
+       atau halaman diam tanpa penjelasan. */
     function panggil(fn, args){
-      return fetch('/api/rpc', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fn: fn, args: args || [] }) })
-        .then(function(r){ return r.json(); })
-        .then(function(j){ if (j && j.__error) throw new Error(j.__error); return j.result; });
+      var pengendali = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var pewaktu = pengendali ? setTimeout(function(){ pengendali.abort(); }, 25000) : null;
+      function selesai(){ if (pewaktu) { clearTimeout(pewaktu); pewaktu = null; } }
+      return fetch('/api/rpc', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ fn: fn, args: args || [] }),
+        signal: pengendali ? pengendali.signal : undefined })
+        .then(function(r){
+          if (!r.ok) throw new Error('Server sedang bermasalah (HTTP ' + r.status + '). Coba lagi sebentar.');
+          return r.text();
+        }, function(e){
+          throw new Error(e && e.name === 'AbortError' ? 'Koneksi terlalu lama. Coba lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.');
+        })
+        .then(function(teks){
+          var j; try { j = JSON.parse(teks); } catch (e) { throw new Error('Jawaban server tidak bisa dibaca. Coba lagi.'); }
+          if (j && j.__error) throw new Error(j.__error);
+          return j.result;
+        })
+        .then(function(v){ selesai(); return v; }, function(e){ selesai(); throw e; });
     }
 
     /* Jawaban lama tidak boleh menimpa pilihan yang lebih baru. Tanpa nomor
@@ -383,14 +414,20 @@
       PEWAKTU = setTimeout(function(){ if (document.hidden) { jadwal(); return; } muat(TGL, true); }, JEDA);
     }
     document.addEventListener('visibilitychange', function(){ if (!document.hidden && !OPSI_TAHUN && DATA && DATA.tanggal === DATA.hariIni) muat(TGL, true); });
+    window.addEventListener('online', function(){ if (!OPSI_TAHUN && DATA && DATA.tanggal === DATA.hariIni) muat(TGL, true); });
 
     function galat(pesan){
       selesaiMuat();
       $('boot').classList.add('hidden'); MUAT.selesai();
       var r = $('root'); r.classList.remove('hidden');
       KERANGKA = '';
+      /* Link yang sudah dimatikan tidak akan hidup lagi dengan mencoba ulang;
+         gangguan jaringan jelas berbeda dan tombol coba lagi menolong. */
+      var bisaUlang = !/tidak valid|dimatikan/i.test(String(pesan || ''));
       r.innerHTML = '<div class="lh-galat" id="lhGalat"><b>Link tidak bisa dibuka</b>' + esc(pesan)
-        + '<br>Minta link terbaru ke petugas Lazismu.</div>';
+        + '<br>Minta link terbaru ke petugas Lazismu.'
+        + (bisaUlang ? '<div class="lh-galat-aksi"><button type="button" class="lh-coba" onclick="muat(\'\')">Coba lagi</button></div>' : '')
+        + '</div>';
     }
 
     function kunciBaris(x){ return [x.nama, x.jumlah, x.jam, x.metode, x.dana, x.kantor].join('|'); }
@@ -562,14 +599,50 @@
       var yb = $('lhTahun'); if (yb && yb.value !== TAHUN) yb.value = TAHUN;
     }
 
+    /* Ringkasan per jenis: admin KL dan UL perlu melihat jumlah kantor yang
+       sudah dan belum setor di kelompoknya sendiri, bukan satu angka gabungan. */
+    function tipeKel(k){ return k && k.tipe === 'ULL' ? 'ULL' : (k && k.tipe === 'KLL' ? 'KLL' : ''); }
+    function hitungKelompok(daftar){
+      var out = { KLL: { sudah: 0, belum: 0, n: 0 }, ULL: { sudah: 0, belum: 0, n: 0 } };
+      (daftar || []).forEach(function(k){
+        if (!k.terdaftar) return;
+        var t = tipeKel(k); if (!t) return;
+        out[t].n++;
+        if (Number(k.total) > 0) out[t].sudah++; else out[t].belum++;
+      });
+      return out;
+    }
+    function infoKelompok(daftar){
+      var j = hitungKelompok(daftar);
+      return ['KLL', 'ULL'].map(function(t){
+        var x = j[t];
+        return '<span class="lh-info-kel"><b>' + t + '</b> <span><b>' + x.sudah + '</b> setor &middot; <b>' + x.belum + '</b> belum</span></span>';
+      }).join('');
+    }
+    function blokBelum(kelompok, tipe, periode, ketKosong){
+      if (!kelompok || !kelompok.length) return '';
+      var kls = tipe.toLowerCase();
+      return '<div class="lh-belum-kel">'
+        + '<div class="lh-judul"><span><span class="lh-tipe ' + kls + '">' + tipe + '</span> belum setor ' + esc(periode) + '</span> '
+        + '<span class="lh-hasil">' + kelompok.length + ' kantor</span></div>'
+        + '<div class="lh-rk-belum" id="lhBelum' + tipe + '" data-tipe="' + tipe + '">' + kelompok.map(function(k){
+          var ket = k.terakhir ? 'Terakhir setor ' + tglPanjang(k.terakhir).replace(/^\w+, /, '') : (ketKosong || 'Belum pernah setor 6 bulan terakhir');
+          return '<div class="lh-rk-nol"><div class="lh-av">' + esc(inisial(k.kantor)) + '</div>'
+            + '<div class="lh-isi"><div class="lh-nama-d">' + esc(k.kantor) + '</div><div class="lh-ket">' + esc(ket) + '</div></div></div>';
+        }).join('') + '</div></div>';
+    }
+    function lompatKe(id){
+      var e = $(id); if (!e) return;
+      var s = e.parentNode || e;
+      if (s.scrollIntoView) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function kepalaBulanan(){
       var R = DATA.rekap || { bulan: DATA.bulan, kantor: [] };
       var totalB = R.kantor.reduce(function(a, k){ return a + k.total; }, 0);
-      var daftar = R.kantor.filter(function(k){ return k.terdaftar; });
-      var belum = daftar.filter(function(k){ return !k.total; }).length;
       $('lhLabel').textContent = 'Setoran KLL & ULL ' + nmBulan(R.bulan);
       $('lhTotal').textContent = rp(totalB);
-      $('lhInfo').innerHTML = '<b>' + (daftar.length - belum) + '</b> dari ' + daftar.length + ' kantor sudah setor &middot; <b>' + belum + '</b> belum';
+      $('lhInfo').innerHTML = infoKelompok(R.kantor);
       var per = { Zakat: 0, 'Infak Terikat': 0, 'Infak Umum': 0 };
       R.kantor.forEach(function(k){ per.Zakat += k.zakat; per['Infak Terikat'] += k.infakTerikat; per['Infak Umum'] += k.infakUmum; });
       $('lhMetode').innerHTML = Object.keys(per).map(function(m){ return '<span class="lh-pil">' + m + ' <b>' + rp(per[m]) + '</b></span>'; }).join('');
@@ -589,11 +662,9 @@
     function kepalaTahunan(){
       var T = DATA.rekapTahun || { tahun: TAHUN, bulan: [], kantor: [] };
       var jml = rekapJumlah(T.kantor);
-      var daftar = (T.kantor || []).filter(function(k){ return k.terdaftar; });
-      var belum = daftar.filter(function(k){ return !k.total; }).length;
       $('lhLabel').textContent = 'Setoran KLL & ULL Tahun ' + T.tahun;
       $('lhTotal').textContent = rp(jml.total);
-      $('lhInfo').innerHTML = '<b>' + (daftar.length - belum) + '</b> dari ' + daftar.length + ' kantor sudah setor &middot; <b>' + belum + '</b> belum';
+      $('lhInfo').innerHTML = infoKelompok(T.kantor);
       var per = { Zakat: jml.zakat, 'Infak Terikat': jml.infakTerikat, 'Infak Umum': jml.infakUmum };
       if (jml.lain) per.Lainnya = jml.lain;
       $('lhMetode').innerHTML = Object.keys(per).map(function(m){ return '<span class="lh-pil">' + m + ' <b>' + rp(per[m]) + '</b></span>'; }).join('');
@@ -608,9 +679,17 @@
       var semua = R.kantor.filter(function(k){ return cocok(k.kantor); });
       var setor = semua.filter(function(k){ return k.total > 0 || k.tipe === 'Daerah'; });
       var belum = semua.filter(function(k){ return k.terdaftar && !k.total && k.tipe !== 'Daerah'; });
+      var belumKLL = belum.filter(function(k){ return tipeKel(k) === 'KLL'; });
+      var belumULL = belum.filter(function(k){ return tipeKel(k) === 'ULL'; });
       var h = '';
-      if (belum.length && !CARI) h += '<button type="button" class="lh-lompat" onclick="document.getElementById(\'lhBelum\').scrollIntoView({behavior:\'smooth\',block:\'start\'})">'
-        + '<b>' + belum.length + '</b> kantor belum setor ' + esc(nmBulan(R.bulan)) + ' &#8595;</button>';
+      if (belum.length && !CARI) {
+        h += '<div class="lh-lompat-baris">';
+        if (belumKLL.length) h += '<button type="button" class="lh-lompat" id="lhLompatKLL" onclick="lompatKe(\'lhBelumKLL\')">'
+          + '<span class="lh-tipe kll">KLL</span> <b>' + belumKLL.length + ' kantor</b> belum setor ' + esc(nmBulan(R.bulan)) + ' &#8595;</button>';
+        if (belumULL.length) h += '<button type="button" class="lh-lompat" id="lhLompatULL" onclick="lompatKe(\'lhBelumULL\')">'
+          + '<span class="lh-tipe ull">ULL</span> <b>' + belumULL.length + ' kantor</b> belum setor ' + esc(nmBulan(R.bulan)) + ' &#8595;</button>';
+        h += '</div>';
+      }
 
       h += '<div class="lh-judul"><span>Setoran ' + esc(nmBulan(R.bulan)) + '</span><span class="lh-judul-kanan"><span class="lh-hasil">' + (CARI ? semua.length + ' cocok' : setor.length + ' kantor') + '</span>'
         + '<span class="lh-mode lh-tampil" role="group" aria-label="Bentuk tampilan">'
@@ -621,14 +700,7 @@
       else h += '<div class="lh-rk-daftar"><div class="lh-rk-dh"><span>Kantor</span><span>Zakat</span><span>Infak Terikat</span><span>Infak Umum</span><span>Total</span></div>'
         + setor.map(barisDaftar).join('') + '</div>';
 
-      if (belum.length) {
-        h += '<div class="lh-judul" id="lhBelum"><span>Belum setor ' + esc(nmBulan(R.bulan)) + '</span><span class="lh-hasil">' + belum.length + ' kantor</span></div>';
-        h += '<div class="lh-rk-belum">' + belum.map(function(k, n){
-          var ket = k.terakhir ? 'Terakhir setor ' + tglPanjang(k.terakhir).replace(/^\w+, /, '') : 'Belum pernah setor 6 bulan terakhir';
-          return '<div class="lh-rk-nol"><div class="lh-av">' + esc(inisial(k.kantor)) + '</div>'
-            + '<div class="lh-isi"><div class="lh-nama-d">' + esc(k.kantor) + '</div><div class="lh-ket">' + esc(ket) + '</div></div></div>';
-        }).join('') + '</div>';
-      }
+      h += blokBelum(belumKLL, 'KLL', nmBulan(R.bulan)) + blokBelum(belumULL, 'ULL', nmBulan(R.bulan));
       $('lhIsi').innerHTML = h;
     }
     /* Satu baris per kantor, rincian sejajar di kolom supaya angka mudah dibandingkan. */
@@ -665,6 +737,8 @@
       var semua = (T.kantor || []).filter(function(k){ return cocok(k.kantor); });
       var setor = semua.filter(function(k){ return k.total > 0 || k.tipe === 'Daerah'; });
       var belum = semua.filter(function(k){ return k.terdaftar && !k.total && k.tipe !== 'Daerah'; });
+      var belumKLL = belum.filter(function(k){ return tipeKel(k) === 'KLL'; });
+      var belumULL = belum.filter(function(k){ return tipeKel(k) === 'ULL'; });
       var jml = rekapJumlah(T.kantor);
       var batas = DATA.tanggal.slice(0, 7);
       var bulan = (T.bulan || []).filter(function(b){ return b.bulan <= batas; });
@@ -698,13 +772,10 @@
         h += '</tbody></table></div>';
       }
 
-      if (belum.length && !CARI) {
-        h += '<div class="lh-judul"><span>Belum setor sepanjang tahun</span><span class="lh-hasil">' + belum.length + ' kantor</span></div>';
-        h += '<div class="lh-rk-belum">' + belum.map(function(k){
-          return '<div class="lh-rk-nol"><div class="lh-av">' + esc(inisial(k.kantor)) + '</div>'
-            + '<div class="lh-isi"><div class="lh-nama-d">' + esc(k.kantor) + '</div>'
-            + '<div class="lh-ket">Belum ada setoran di ' + esc(String(T.tahun)) + '</div></div></div>';
-        }).join('') + '</div>';
+      if (!CARI) {
+        var ketTahun = 'Belum ada setoran di ' + String(T.tahun);
+        h += blokBelum(belumKLL, 'KLL', 'sepanjang tahun ' + T.tahun, ketTahun)
+          + blokBelum(belumULL, 'ULL', 'sepanjang tahun ' + T.tahun, ketTahun);
       }
       $('lhIsi').innerHTML = h;
     }
@@ -864,9 +935,12 @@
          di layar kartunya tetap ada sebagai penanda. */
       var setor = semua.filter(function(k){ return k.total > 0; });
       var belum = semua.filter(function(k){ return k.terdaftar && !k.total && k.tipe !== 'Daerah'; });
+      var belumKLL = belum.filter(function(k){ return tipeKel(k) === 'KLL'; });
+      var belumULL = belum.filter(function(k){ return tipeKel(k) === 'ULL'; });
       var jml = rekapJumlah(semua);
-      var aktif = semua.filter(function(k){ return k.terdaftar; });
-      var info = jml.n + ' transaksi  ·  ' + (aktif.length - belum.length) + ' dari ' + aktif.length + ' kantor sudah setor';
+      var jKel = hitungKelompok(semua);
+      var info = jml.n + ' transaksi  ·  KLL ' + jKel.KLL.sudah + '/' + jKel.KLL.n
+        + '  ·  ULL ' + jKel.ULL.sudah + '/' + jKel.ULL.n + ' sudah setor';
       var daftar = [];
       var periode = tahunPenuh ? ('Tahun ' + tahunPenuh) : nmBulan(R.bulan);
       var judul = 'Rekap Setoran KLL & ULL';
@@ -913,14 +987,17 @@
       cur = pdfJumlahBaris(daftar, cur, PDF_KOL_BULAN, ['', 'JUMLAH', pdfAngka(jml.zakat), pdfAngka(jml.infakTerikat),
         pdfAngka(jml.infakUmum), pdfAngka(jml.lain), String(jml.n), pdfAngka(jml.total)], ctx);
 
-      if (belum.length) {
-        cur.y += 12;
+      function pdfBelum(tipe, daftarBelum){
+        if (!daftarBelum.length) return;
+        cur.y += 10;
         if (cur.y > PDF_BATAS - 22) cur = pdfHalamanLanjut(daftar, s, periode, judul, null);
-        pdfTxt(cur.hal, (tahunPenuh ? 'BELUM ADA SETORAN ' : 'BELUM SETOR ') + periode.toUpperCase() + ' (' + belum.length + ')',
+        pdfTxt(cur.hal, tipe + (tahunPenuh ? ' BELUM ADA SETORAN ' : ' BELUM SETOR ') + periode.toUpperCase() + ' (' + daftarBelum.length + ')',
           PDF_KIRI, cur.y, 7, true, '#555');
         cur.y += 12;
-        pdfParagraf(daftar, cur, belum.map(function(k){ return k.kantor; }).join(', '), ctx, 7.4);
+        cur = pdfParagraf(daftar, cur, daftarBelum.map(function(k){ return k.kantor; }).join(', '), ctx, 7.4);
       }
+      pdfBelum('KLL', belumKLL);
+      pdfBelum('ULL', belumULL);
       return daftar;
     }
     function pdfGambarHalaman(hal, nomor, total, kaki){
