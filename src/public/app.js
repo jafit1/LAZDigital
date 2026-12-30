@@ -1027,27 +1027,39 @@ function umpAdminPdf(id){
   var rec = _umpAdminCari(id); if (!rec) return;
   if (!window.UmpLPJ || !window.LZPdf) { toast('Pembuat PDF belum termuat, coba lagi sebentar', true); return; }
   toast('Menyiapkan PDF LPJ...');
+  try{ if(window.LZ && LZ.sibukMulai) LZ.sibukMulai(); }catch(e){}
   window.UmpLPJ.buatPdf(rec, {
     ambilBerkas: function(bid){ return gas('apiUmpAdminBerkasAmbil')(TOKEN, bid); },
     ttdGambar: (rec.formulir && rec.formulir.ttd && rec.formulir.ttd.jenis === 'digital') ? rec.formulir.ttd.gambar : ''
   }).then(function(blob){
     _umpAdminUnduhBlob(blob, window.UmpLPJ.namaBerkas(rec));
-    toast('PDF LPJ terunduh');
-  }).catch(handleErr);
+    try{ if(window.LZ && LZ.sibukSelesai) LZ.sibukSelesai(); }catch(e){}
+    toast('PDF LPJ berhasil dibuat dan diunduh');
+  }).catch(function(e){
+    try{ if(window.LZ && LZ.sibukSelesai) LZ.sibukSelesai(); }catch(x){}
+    handleErr(e);
+  });
 }
 function umpAdminF08(id){
   var rec = _umpAdminCari(id); if (!rec || !rec.formulir) return;
   if (!window.LZUmp || !window.LZPdf) { toast('Pembuat PDF belum termuat, coba lagi sebentar', true); return; }
   var s = window.LZUmp.bersihkan(JSON.parse(JSON.stringify(rec.formulir)));
+  toast('Menyiapkan PDF Formulir F-08...');
+  try{ if(window.LZ && LZ.sibukMulai) LZ.sibukMulai(); }catch(e){}
   _umpAdminMuatGambar(s.ttd && s.ttd.jenis === 'digital' ? s.ttd.gambar : '').then(function(img){
     var hal = window.LZUmp.halamanKanvas(s, function(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, img);
     return window.LZPdf.buat(hal.map(function(c){ return c.toDataURL('image/jpeg', 0.92); }), { lebar: 595.28, tinggi: 841.89, margin: 0 });
   }).then(function(blob){
     _umpAdminUnduhBlob(blob, window.LZUmp.namaBerkas(s));
-    toast('PDF Formulir F-08 terunduh');
-  }).catch(handleErr);
+    try{ if(window.LZ && LZ.sibukSelesai) LZ.sibukSelesai(); }catch(e){}
+    toast('PDF Formulir F-08 berhasil dibuat dan diunduh');
+  }).catch(function(e){
+    try{ if(window.LZ && LZ.sibukSelesai) LZ.sibukSelesai(); }catch(x){}
+    handleErr(e);
+  });
 }
 function umpAdminVerifikasi(id){
+  if (window.__umpVerifSibuk) return;
   var rec = _umpAdminCari(id); if (!rec) return;
   var n = (rec.rincian || []).length;
   confirmDialog({
@@ -1056,10 +1068,16 @@ function umpAdminVerifikasi(id){
     okText: 'Verifikasi', cancelText: 'Batal'
   }).then(function(ok){
     if (!ok) return;
+    window.__umpVerifSibuk = true;
+    toast('Memverifikasi LPJ ' + (rec.nomor || '') + '...');
     gas('apiUmpAdminVerifikasi')(TOKEN, id).then(function(){
-      toast('LPJ diverifikasi dan dicatat ke Pentasyarufan');
+      window.__umpVerifSibuk = false;
+      toast('LPJ berhasil diverifikasi dan dicatat ke Pentasyarufan');
       return umpAdminMuat();
-    }).catch(handleErr);
+    }).catch(function(e){
+      window.__umpVerifSibuk = false;
+      handleErr(e);
+    });
   });
 }
 function umpAdminUnduhData(){

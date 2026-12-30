@@ -75,6 +75,9 @@ function buatPdfUji() {
     if (url === '/api/rpc' && req.method === 'POST') {
       let b = ''; for await (const c of req) b += c;
       const j = JSON.parse(b || '{}');
+      /* Jeda kecil supaya uji bisa memastikan selubung loading benar-benar tampil
+         selama permintaan berjalan (tanpa jeda, permintaan lokal selesai sebelum dicek). */
+      if (j.fn === 'apiUmpKLPengajuanSimpan' || j.fn === 'apiUmpKLBerkasUnggah') await new Promise((r) => setTimeout(r, 350));
       res.setHeader('Content-Type', 'application/json');
       try { const o = await engine.runRPC(DB, j.fn, j.args || [], { ip: '127.0.0.1', ua: 'uji' }); DB = o.db; res.end(JSON.stringify({ result: o.result })); }
       catch (e) { res.end(JSON.stringify({ __error: e.message })); }
@@ -96,23 +99,46 @@ function buatPdfUji() {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => galatHalaman.push('KL: ' + String(e.message || e).slice(0, 160)));
 
-    await page.goto(A + '/saldo-kl.html', { waitUntil: 'domcontentloaded' });
+    await page.goto(A + '/saldo-kl.html?tab=ump', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(600);
     await page.fill('#klKode', kode);
     await page.click('#klBtn');
     await page.waitForSelector('.kl-hero', { timeout: 20000 });
     cek('Halaman saldo-kl terbuka dengan kode akses KL', await page.evaluate(() => document.querySelectorAll('.kl-tab').length === 3));
     cek('Tiga tab: saldo, setoran, ump', await page.evaluate(() => [...document.querySelectorAll('.kl-tab')].map((x) => x.getAttribute('data-t')).join(',') === 'saldo,setoran,ump'));
-
-    await page.click('.kl-tab[data-t="ump"]');
     await page.waitForSelector('button:has-text("Buat Pengajuan UMP Baru")', { timeout: 15000 });
+    cek('Alamat ?tab=ump (link /ump-kl) langsung membuka tab UMP & LPJ', await page.evaluate(() => { const t = document.querySelector('.kl-tab.on'); return !!t && t.getAttribute('data-t') === 'ump'; }));
     cek('Tab UMP & LPJ bisa dibuka dan tanpa gulir mendatar di 390px', await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
     cek('Tombol pengajuan baru dan penjelasan tampil', /Pengajuan & LPJ UMP/.test(await page.textContent('#klIsi')));
+
+    const ringkV = (await rpc('apiUmpKLHalaman', [kode])).ringkasan;
+    const fmtRp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    const teksRing = await page.textContent('#klIsi');
+    cek('Ringkasan di /ump-kl menampilkan saldo akhir, UMP, dan UMP belum LPJ',
+      /Saldo akhir/.test(teksRing) && /UMP belum LPJ/.test(teksRing)
+      && teksRing.includes(fmtRp(ringkV.saldoAkhir)) && teksRing.includes(fmtRp(ringkV.umpKeluar)) && teksRing.includes(fmtRp(ringkV.belumLpj)),
+      { ringkV });
+    cek('UMP belum LPJ = UMP keluar - LPJ - UMP kembali', Math.abs((ringkV.umpKeluar - ringkV.sudahLpj - ringkV.umpKembali) - ringkV.belumLpj) < 0.01, ringkV);
+    const saldoServer = (await rpc('apiSaldoKLPublik', [kode, ''])).total;
+    cek('Saldo akhir di ringkasan sama dengan saldo halaman saldo KL', Math.abs(ringkV.saldoAkhir - saldoServer) < 0.01, { saldoRingkasan: ringkV.saldoAkhir, saldoServer });
 
     await page.click('button:has-text("Buat Pengajuan UMP Baru")');
     await page.waitForSelector('input[data-form="d"]', { timeout: 10000 });
     cek('Formulir F-08 A/B/C/D tampil', /Formulir yang diajukan/.test(await page.textContent('#klIsi')));
+    cek('Penanda wajib memakai bintang merah', await page.evaluate(() => { const b = document.querySelector('.ump-bintang'); return !!b && getComputedStyle(b).color !== ''; }));
     cek('Formulir pengajuan tanpa gulir mendatar di 390px', await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
+
+    // Simpan tanpa nama pemohon: harus ditolak dengan tanda merah & pop-up, bukan diam-diam
+    await page.click('button:has-text("Simpan Pengajuan & Isi LPJ")');
+    await page.waitForTimeout(250);
+    cek('Simpan tanpa nama pemohon ditolak: kolom bertanda merah dan pop-up tampil',
+      await page.evaluate(() => document.querySelectorAll('.ump-salah').length > 0 && document.getElementById('umpToast').classList.contains('show')));
+    cek('Pesan galat menyebut nama pemohon', /pemohon/i.test(await page.textContent('.ump-galat')));
+    cek('Masih di layar formulir setelah gagal simpan', !/Rincian Penggunaan/.test(await page.textContent('#klIsi')));
+    await page.fill('input[data-ump="profil.pemohon"]', 'Budi Uji');
+    await page.waitForTimeout(100);
+    cek('Tanda merah kolom pemohon hilang setelah diisi',
+      await page.evaluate(() => { const l = document.querySelector('[data-ump-salah="profil.pemohon"]'); return !l || !l.classList.contains('ump-salah'); }));
     const ukuranForm = await page.evaluate(() => {
       const btn = document.querySelector('.ump-form .datepicker-enhanced-btn');
       const inp = document.querySelector('input[data-ump="profil.pemohon"]');
@@ -139,17 +165,52 @@ function buatPdfUji() {
     cek('Memilih tanggal di kalender custom mengubah nilai isian', /^\d{4}-\d{2}-\d{2}$/.test(tglBaru) && tglBaru !== tglAwal, { tglAwal, tglBaru });
     await page.locator('input[data-form="d"]').check();
     await page.waitForSelector('input[data-ump="d.0.jumlah"]', { timeout: 10000 });
-    await page.fill('input[data-ump="profil.pemohon"]', 'Budi Uji');
+    const bedaPilihan = await page.evaluate(() => {
+      const a = document.querySelector('input[data-form="a"]').closest('label');
+      const d = document.querySelector('input[data-form="d"]').closest('label');
+      const ca = getComputedStyle(a), cd = getComputedStyle(d);
+      return { tidak: ca.borderColor + '|' + ca.backgroundColor, pilih: cd.borderColor + '|' + cd.backgroundColor };
+    });
+    cek('Pilihan formulir yang dicentang tampil beda dari yang tidak dipilih', bedaPilihan.tidak !== bedaPilihan.pilih, bedaPilihan);
     await page.fill('input[data-ump="d.0.jumlah"]', '1000000');
     cek('Total formulir terhitung live (Rp 1.000.000)', /Rp 1\.000\.000/.test(await page.textContent('.ump-total-baris')));
     await page.click('button:has-text("Simpan Pengajuan & Isi LPJ")');
+    await page.waitForFunction(() => document.getElementById('umpSibuk') && document.getElementById('umpSibuk').classList.contains('tampil'), null, { timeout: 3000 });
+    cek('Selubung loading sederhana tampil saat menyimpan pengajuan', /Menyimpan/i.test(await page.textContent('#umpSibuk')));
     await page.waitForFunction(() => /Rincian Penggunaan/.test((document.getElementById('klIsi') || {}).textContent || ''), null, { timeout: 20000 });
     cek('Pengajuan tersimpan dan masuk layar LPJ', true);
+    cek('Selubung loading tertutup setelah selesai', await page.evaluate(() => !document.getElementById('umpSibuk').classList.contains('tampil')));
+    cek('Pop-up berhasil muncul setelah simpan pengajuan', /berhasil disimpan/i.test(await page.textContent('#umpToast')));
     cek('Layar LPJ tanpa gulir mendatar di 390px', await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
+
+    // Ubah Formulir: harus membuka isian lama, bisa diubah, dan tidak membuat record baru.
+    await page.click('button:has-text("Kembali ke daftar")');
+    await page.waitForSelector('button:has-text("Ubah Formulir")', { timeout: 10000 });
+    await page.click('button:has-text("Ubah Formulir")');
+    await page.waitForSelector('input[data-ump="d.0.jumlah"]', { timeout: 10000 });
+    cek('Ubah Formulir membuka isian lama dengan benar',
+      (await page.inputValue('input[data-ump="profil.pemohon"]')) === 'Budi Uji'
+      && (await page.inputValue('input[data-ump="d.0.jumlah"]')) === '1000000'
+      && /Ubah Pengajuan UMP/.test(await page.textContent('#klIsi')));
+    await page.fill('input[data-ump="profil.pemohon"]', 'Budi Uji Diubah');
+    await page.click('button:has-text("Simpan Pengajuan & Isi LPJ")');
+    await page.waitForFunction(() => /Rincian Penggunaan/.test((document.getElementById('klIsi') || {}).textContent || ''), null, { timeout: 20000 });
+    const halUbah = await rpc('apiUmpKLHalaman', [kode]);
+    cek('Hasil Ubah Formulir tersimpan ke record yang sama dan tidak membuat record baru',
+      halUbah.pengajuan.length === 1 && halUbah.pengajuan[0].pemohon === 'Budi Uji Diubah' && halUbah.pengajuan[0].nominalDiajukan === 1000000,
+      { jumlah: halUbah.pengajuan.length, pemohon: halUbah.pengajuan[0] && halUbah.pengajuan[0].pemohon });
 
     await page.click('button:has-text("Tambah Rincian")');
     await page.waitForSelector('input[oninput*="ubahBaris(0,\'uraian\'"]', { timeout: 10000 });
     cek('Tanggal rincian LPJ juga memakai pemilih tanggal custom', await page.evaluate(() => !!document.querySelector('.ump-rincian .datepicker-enhanced-btn')));
+
+    // Simpan Draf saat rincian masih kosong: harus ditolak, kolom bertanda merah, pop-up muncul.
+    await page.click('button:has-text("Simpan Draf")');
+    await page.waitForTimeout(250);
+    cek('Simpan Draf dengan rincian kosong ditolak: penanda merah & pop-up tampil',
+      await page.evaluate(() => document.querySelectorAll('.ump-rincian .ump-salah').length > 0
+        && document.getElementById('umpToast').classList.contains('show')
+        && /Gagal menyimpan draf/i.test(document.getElementById('umpToast').textContent)));
     // Pilih sumber dana Infak Terikat lewat dropdown custom: kolom pilar harus muncul dan bisa dipilih.
     await page.click('.ump-rincian .select-enhanced-btn');
     await page.waitForTimeout(250);
@@ -169,18 +230,27 @@ function buatPdfUji() {
     cek('Kembali ke Infak Umum: pilihan pilar hilang', await page.evaluate(() => !document.getElementById('ump_pilar_0') && window.UmpKL._keadaan().aktif.rincian[0].dana === 'infak_umum'));
     await page.fill('input[oninput*="ubahBaris(0,\'uraian\'"]', 'Beli ATK rapat');
     await page.fill('input[oninput*="ubahBaris(0,\'nominal\'"]', '400000');
+    cek('Tanda merah kolom uraian & nominal hilang setelah diisi',
+      await page.evaluate(() => {
+        const u = document.querySelector('[data-ump-salah="r.0.uraian"]'), n = document.querySelector('[data-ump-salah="r.0.nominal"]');
+        return (!u || !u.classList.contains('ump-salah')) && (!n || !n.classList.contains('ump-salah'));
+      }));
     const fJpg = path.join(process.env.LAZ_DATA_LOKAL, 'nota.jpg');
     const fPdf = path.join(process.env.LAZ_DATA_LOKAL, 'nota.pdf');
     fs.writeFileSync(fJpg, Buffer.from(JPG_B64, 'base64'));
     fs.writeFileSync(fPdf, buatPdfUji());
     await page.locator('input[type="file"][onchange*="pilihBerkas(this,0,\'nota\')"]').setInputFiles([fJpg, fPdf]);
+    await page.waitForFunction(() => document.getElementById('umpSibuk') && document.getElementById('umpSibuk').classList.contains('tampil'), null, { timeout: 3000 });
+    cek('Selubung loading tampil saat mengunggah berkas', /Mengunggah/i.test(await page.textContent('#umpSibuk')));
     await page.waitForFunction(() => document.querySelectorAll('.ump-berkas').length === 2 && /nota\.pdf/.test((document.getElementById('klIsi') || {}).textContent || ''), null, { timeout: 20000 });
     cek('Dua nota terunggah (gambar dan PDF) dan tampil sebagai berkas', await page.evaluate(() => document.querySelectorAll('.ump-berkas').length === 2));
+    cek('Pop-up berhasil muncul setelah unggah berkas', /berkas berhasil diunggah/i.test(await page.textContent('#umpToast')));
     cek('Ringkasan menampilkan total rincian Rp 400.000 dan sisa Rp 600.000',
       /Rp 400\.000/.test(await page.textContent('#ump_sum_total')) && /Rp 600\.000/.test(await page.textContent('#ump_sum_sisa')));
 
     await page.click('button:has-text("Kirim LPJ")');
-    await page.waitForFunction(() => /LPJ terkirim/.test((document.querySelector('.ump-pesan') || {}).textContent || ''), null, { timeout: 20000 });
+    await page.waitForFunction(() => /LPJ berhasil dikirim/i.test((document.getElementById('umpToast') || {}).textContent || ''), null, { timeout: 20000 });
+    cek('Pop-up berhasil muncul setelah kirim LPJ', /LPJ berhasil dikirim/i.test(await page.textContent('#umpToast')));
     const recServer = (await rpc('apiUmpKLHalaman', [kode])).pengajuan[0];
     cek('Server mencatat LPJ dikirim: total 400.000, sisa 600.000, 2 nota (JPG + PDF)',
       recServer.status === 'dikirim' && recServer.totalRincian === 400000 && recServer.sisa === 600000
@@ -253,6 +323,7 @@ function buatPdfUji() {
     cek('Dialog verifikasi meminta konfirmasi', /Verifikasi LPJ\?/.test(await adm.textContent('.cd-card')));
     await adm.click('.cd-ok');
     await adm.waitForFunction(() => [...document.querySelectorAll('#umpAdminBody tbody .badge')].some((x) => /Diverifikasi/.test(x.textContent || '')), null, { timeout: 20000 });
+    cek('Pop-up berhasil muncul setelah verifikasi admin', /berhasil diverifikasi/i.test(await adm.textContent('#toast')));
     const barisLpj = DB.sheets.Pentasyarufan.slice(1).map((b) => { const h = DB.sheets.Pentasyarufan[0], o = {}; h.forEach((k, i) => o[k] = b[i]); return o; }).filter((r) => /^UMP\s+LPJ\s+INFAK/.test(String(r.section)) && r.keterangan === 'Beli ATK rapat');
     cek('Verifikasi admin menulis 1 baris Pentasyarufan UMP LPJ INFAK (400.000, program Infak Umum, nama kantor)',
       barisLpj.length === 1 && Number(barisLpj[0].jumlah) === 400000 && barisLpj[0].program === 'Penyaluran Infak - Umum' && barisLpj[0].namaPenerima === 'KLL Kota Contoh' && /^BPT\//.test(barisLpj[0].noBukti), barisLpj[0]);

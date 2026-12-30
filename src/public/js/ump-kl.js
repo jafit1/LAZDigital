@@ -3,7 +3,8 @@
  * Login memakai kode akses KL yang sama dengan saldo (kodeAksesKL). Semua data
  * disimpan di server lewat /api/rpc:
  *   apiUmpKLHalaman         membaca pengajuan, UangMuka 2027+ (dan 2026 bila
- *                            setelan menyalakan data lama), master formulir
+ *                            setelan menyalakan data lama), master formulir,
+ *                            dan ringkasan saldo akhir / UMP / UMP belum LPJ
  *   apiUmpKLPengajuanSimpan menyimpan pengajuan F-08 A/B/C/D atau membuat
  *                            pengajuan LPJ dari baris UangMuka yang sudah ada
  *   apiUmpKLLpjSimpan       menyimpan draf / mengirim LPJ (rincian + lampiran)
@@ -11,7 +12,8 @@
  *   apiUmpKLBerkasAmbil     mengambil isi berkas untuk PDF LPJ
  *
  * Tampilan mengikuti gaya saldo-kl.html (kelas .kl-card, .kl-input, .kl-btn).
- * Semua teks di-escape sebelum masuk HTML. */
+ * Semua teks di-escape sebelum masuk HTML. Pilihan, isian wajib, tanda salah,
+ * selubung loading, dan pop-up pesan memakai elemen yang disiapkan saldo-kl.html. */
 (function () {
   'use strict';
 
@@ -20,10 +22,10 @@
     layar: 'daftar',      // 'daftar' | 'pengajuan' | 'lpj'
     draf: null, editId: '',
     aktif: null,
-    pesan: '', galatForm: [], unggah: null, sibukPdf: false
+    pesan: '', galatForm: [], unggah: null, sibukPdf: false,
+    salah: {}, sibuk: false
   };
 
-  var BULAN = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   var DANA_LABEL = { zakat: 'Zakat', infak_umum: 'Infak Umum', infak_terikat: 'Infak Terikat', amil: 'Amil' };
   var STATUS_LABEL = { draf: 'Draf', dikirim: 'Dikirim', diverifikasi: 'Diverifikasi' };
 
@@ -54,28 +56,55 @@
       .then(function (j) { if (j && j.__error) throw new Error(j.__error); return j.result; });
   }
   function gambar() { if (typeof window.gambarIsi === 'function') window.gambarIsi(); }
+  function toast(pesan, salah) { if (typeof window.umpToast === 'function') window.umpToast(pesan, salah === true); }
+  function sibukMulai(teks) { A.sibuk = true; if (window.umpSibuk && window.umpSibuk.mulai) window.umpSibuk.mulai(teks || 'Memuat...'); }
+  function sibukSelesai() { A.sibuk = false; if (window.umpSibuk && window.umpSibuk.selesai) window.umpSibuk.selesai(); }
+
+  function bintang() { return ' <span class="ump-bintang" aria-hidden="true">*</span>'; }
+  /* Label dengan bintang dalam satu elemen: label .ump-form memakai flex kolom,
+     jadi bintang yang terpisah akan jatuh ke baris sendiri di atas input. */
+  function lbl(teks) { return '<span class="ump-lbl">' + e(teks) + bintang() + '</span>'; }
+  function errKolom(k) { return A.salah[k] ? '<span class="ump-err-kolom">' + e(A.salah[k]) + '</span>' : ''; }
+  function klsSalah(k) { return A.salah[k] ? ' ump-salah' : ''; }
+  function bersihkanSalah(kunci) {
+    if (!kunci) return;
+    delete A.salah[kunci];
+    try {
+      var nodes = document.querySelectorAll('[data-ump-salah="' + String(kunci).replace(/"/g, '\\"') + '"]');
+      for (var i = 0; i < nodes.length; i++) {
+        nodes[i].classList.remove('ump-salah');
+        var p = nodes[i].querySelector('.ump-err-kolom');
+        if (p && p.parentNode) p.parentNode.removeChild(p);
+      }
+    } catch (err) {}
+  }
 
   // ---------------------------------------------------------------- status & muat
   function setKode(kode) {
     var k = String(kode || '').trim().toUpperCase();
     if (k !== A.kode) {
       A.kode = k; A.data = null; A.layar = 'daftar'; A.draf = null; A.aktif = null; A.editId = '';
-      A.pesan = ''; A.galatForm = []; A.unggah = null;
+      A.pesan = ''; A.galatForm = []; A.unggah = null; A.salah = {};
     }
   }
   function reset() {
     A.kode = ''; A.data = null; A.layar = 'daftar'; A.draf = null; A.aktif = null; A.editId = '';
-    A.pesan = ''; A.galatForm = []; A.unggah = null; A.sibukPdf = false;
+    A.pesan = ''; A.galatForm = []; A.unggah = null; A.sibukPdf = false; A.salah = {};
   }
   function muat() {
     if (!A.kode) return Promise.resolve(null);
+    if (A.sibuk) return Promise.resolve(null);
+    A.galatForm = [];
+    sibukMulai('Memuat data UMP & LPJ...');
     return rpc('apiUmpKLHalaman', [A.kode]).then(function (d) {
-      A.data = d; A.galatForm = [];
-      gambar();
+      A.data = d; A.galatForm = []; A.salah = {};
+      gambar(); sibukSelesai();
       return d;
     }).catch(function (err) {
-      A.galatForm = [((err && err.message) || String(err))];
-      gambar();
+      var m = (err && err.message) || String(err);
+      A.galatForm = [m];
+      gambar(); sibukSelesai();
+      toast('Gagal memuat data UMP & LPJ: ' + m, true);
       return null;
     });
   }
@@ -90,17 +119,36 @@
   function pesanHtml() {
     var h = '';
     if (A.galatForm && A.galatForm.length) {
-      h += '<div class="ump-galat" role="alert">' + A.galatForm.map(function (x) { return '<div>' + e(x) + '</div>'; }).join('') + '</div>';
+      var unik = [];
+      A.galatForm.forEach(function (x) { if (unik.indexOf(x) < 0) unik.push(x); });
+      h += '<div class="ump-galat" role="alert">' + unik.map(function (x) { return '<div>' + e(x) + '</div>'; }).join('') + '</div>';
     }
     if (A.pesan) h += '<div class="ump-pesan" role="status">' + e(A.pesan) + '</div>';
     return h;
+  }
+
+  function ringkasanHtml() {
+    var r = (A.data && A.data.ringkasan) || {};
+    var saldo = Number(r.saldoAkhir) || 0;
+    var belum = Number(r.belumLpj) || 0;
+    return '<div class="kl-card ump-ringkasan">'
+      + '<div class="kl-label"><span class="dot"></span> Ringkasan<span class="n">tahun ' + e(r.tahun || '') + '</span></div>'
+      + '<div class="ump-rek-angka">'
+      + '<div><span>Saldo akhir</span><b class="' + (saldo < 0 ? 'ump-minus' : '') + '">' + e(rp(saldo)) + '</b></div>'
+      + '<div><span>UMP</span><b>' + e(rp(r.umpKeluar)) + '</b></div>'
+      + '<div><span>UMP belum LPJ</span><b class="' + (belum > 0 ? 'ump-lebih' : '') + '">' + e(rp(belum)) + '</b></div>'
+      + '</div>'
+      + '<p class="kl-note">UMP belum LPJ dihitung dari data LPJ: UMP keluar dikurangi LPJ yang sudah tercatat'
+      + (Number(r.umpKembali) > 0 ? ' dan UMP dikembalikan (' + e(rp(r.umpKembali)) + ')' : '')
+      + '. Total LPJ tercatat: <b>' + e(rp(r.sudahLpj)) + '</b>.</p>'
+      + '</div>';
   }
 
   // ---------------------------------------------------------------- daftar
   function layarDaftar() {
     var d = A.data || {};
     var list = d.pengajuan || [];
-    var h = '';
+    var h = ringkasanHtml();
 
     h += '<div class="kl-card">'
       + '<div class="kl-label"><span class="dot"></span> Pengajuan &amp; LPJ UMP<span class="n">' + list.length + ' pengajuan</span></div>'
@@ -186,8 +234,8 @@
     return '<div class="ump-baris a">'
       + '<span class="ump-no">' + (i + 1) + '</span>'
       + '<span class="ump-nm">' + e(nama) + '</span>'
-      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="a.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Jumlah F-08-A ' + e(nama) + '" placeholder="0">'
-      + '<input class="kl-input ump-teks" type="text" data-ump="a.' + i + '.pilar" value="' + e(r.pilar || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Pilar atau program F-08-A ' + e(nama) + '" placeholder="Pilar / program" maxlength="48">'
+      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="a.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Jumlah F-08-A ' + e(nama) + '" placeholder="0">'
+      + '<input class="kl-input ump-teks" type="text" data-ump="a.' + i + '.pilar" value="' + e(r.pilar || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Pilar atau program F-08-A ' + e(nama) + '" placeholder="Pilar / program" maxlength="48">'
       + '</div>';
   }
   function barisInputBC(j, i) {
@@ -197,9 +245,9 @@
     return '<div class="ump-baris bc">'
       + '<span class="ump-no">' + (i + 1) + '</span>'
       + '<span class="ump-nm">' + e(nama) + '</span>'
-      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="' + j + '.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Jumlah F-08-' + kode + ' ' + e(nama) + '" placeholder="0">'
-      + '<input class="kl-input ump-teks" type="text" data-ump="' + j + '.' + i + '.asnaf" value="' + e(r.asnaf || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Asnaf F-08-' + kode + ' ' + e(nama) + '" placeholder="Asnaf" maxlength="30">'
-      + '<input class="kl-input ump-teks" type="text" data-ump="' + j + '.' + i + '.rincian" value="' + e(r.rincian || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Rincian F-08-' + kode + ' ' + e(nama) + '" placeholder="Rincian" maxlength="48">'
+      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="' + j + '.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Jumlah F-08-' + kode + ' ' + e(nama) + '" placeholder="0">'
+      + '<input class="kl-input ump-teks" type="text" data-ump="' + j + '.' + i + '.asnaf" value="' + e(r.asnaf || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Asnaf F-08-' + kode + ' ' + e(nama) + '" placeholder="Asnaf" maxlength="30">'
+      + '<input class="kl-input ump-teks" type="text" data-ump="' + j + '.' + i + '.rincian" value="' + e(r.rincian || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Rincian F-08-' + kode + ' ' + e(nama) + '" placeholder="Rincian" maxlength="48">'
       + '</div>';
   }
   function barisInputD(i) {
@@ -208,8 +256,8 @@
     return '<div class="ump-baris d">'
       + '<span class="ump-no">' + (i + 1) + '</span>'
       + '<span class="ump-nm">' + e(nama) + '</span>'
-      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="d.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Jumlah F-08-D ' + e(nama) + '" placeholder="0">'
-      + '<input class="kl-input ump-teks" type="text" data-ump="d.' + i + '.rincian" value="' + e(r.rincian || '') + '" oninput="UmpKL.ubahPengajuan(this)" aria-label="Rincian F-08-D ' + e(nama) + '" placeholder="Rincian" maxlength="48">'
+      + '<input class="kl-input ump-nilai" type="number" inputmode="numeric" min="0" step="1" data-ump="d.' + i + '.jumlah" value="' + e(r.jumlah || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Jumlah F-08-D ' + e(nama) + '" placeholder="0">'
+      + '<input class="kl-input ump-teks" type="text" data-ump="d.' + i + '.rincian" value="' + e(r.rincian || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" aria-label="Rincian F-08-D ' + e(nama) + '" placeholder="Rincian" maxlength="48">'
       + '</div>';
   }
   function totalFormHtml() {
@@ -223,6 +271,11 @@
       + '</div>';
   }
 
+  function nilaiSalahForm(k) {
+    if (!A.salah[k]) return '';
+    return '<div class="ump-err-kolom" style="margin:4px 0 8px">' + e(A.salah[k]) + '</div>';
+  }
+
   function layarPengajuan() {
     var s = A.draf;
     var h = '<div class="kl-card"><div class="kl-label"><span class="dot"></span> ' + (A.editId ? 'Ubah' : 'Buat') + ' Pengajuan UMP<span class="n">Formulir F-08 A/B/C/D</span></div>'
@@ -231,11 +284,15 @@
 
     h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> Data Pengajuan</div><div class="ump-form">'
       + '<label>Kantor<input class="kl-input" value="' + e(namaKantor()) + '" readonly></label>'
-      + '<label>Nama pemohon<input class="kl-input" type="text" data-ump="profil.pemohon" value="' + e(s.profil.pemohon || '') + '" oninput="UmpKL.ubahPengajuan(this)" maxlength="60" autocomplete="off"></label>'
-      + '<label>Tanggal pengajuan<input class="kl-input" type="date" data-ump="tanggal" value="' + e(s.tanggal || '') + '" oninput="UmpKL.ubahPengajuan(this)" onchange="UmpKL.ubahPengajuan(this)"></label>'
+      + '<label class="' + (A.salah['profil.pemohon'] ? 'ump-salah' : '') + '" data-ump-salah="profil.pemohon">' + lbl('Nama pemohon')
+      + '<input class="kl-input" type="text" data-ump="profil.pemohon" value="' + e(s.profil.pemohon || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" maxlength="60" autocomplete="off">' + errKolom('profil.pemohon') + '</label>'
+      + '<label class="' + (A.salah['tanggal'] ? 'ump-salah' : '') + '" data-ump-salah="tanggal">' + lbl('Tanggal pengajuan')
+      + '<input class="kl-input" type="date" data-ump="tanggal" value="' + e(s.tanggal || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" onchange="UmpKL.ubahIsianPengajuan(this)">' + errKolom('tanggal') + '</label>'
       + '</div></div>';
 
-    h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> Formulir yang diajukan</div><div class="ump-pilih">';
+    h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> Formulir yang diajukan' + bintang() + '</div>'
+      + nilaiSalahForm('form')
+      + '<div class="ump-pilih' + (A.salah['form'] ? ' ump-salah' : '') + '" data-ump-salah="form">';
     [['a', 'F-08-A', 'Usulan Zakat (non amil) per asnaf'], ['b', 'F-08-B', 'Usulan Infak Terikat (non amil) per pilar'],
       ['c', 'F-08-C', 'Usulan Infak Umum (non amil) per pilar'], ['d', 'F-08-D', 'Operasional KLL/ULL (9 pos biaya)']]
       .forEach(function (x) {
@@ -245,7 +302,8 @@
     h += '</div>' + totalFormHtml() + '</div>';
 
     if (s.form.a) {
-      h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> F-08-A · Usulan Zakat (non amil)<span class="n">per asnaf</span></div>'
+      h += '<div class="kl-card' + (A.salah['form.a'] ? ' ump-kartu-salah' : '') + '"><div class="kl-label"><span class="dot"></span> F-08-A · Usulan Zakat (non amil)<span class="n">per asnaf · isi minimal 1 baris' + bintang() + '</span></div>'
+        + nilaiSalahForm('form.a')
         + s.a.map(function (_, i) { return barisInputA(i); }).join('')
         + '<div class="ump-lampiran"><span>Bersama ini kami lampirkan:</span>'
         + '<label class="ump-cek"><input type="checkbox" data-lamp="lampiranA.lengkap"' + (s.lampiranA && s.lampiranA.lengkap ? ' checked' : '') + ' onchange="UmpKL.ubahForm(this)"> <span>Formulir pengajuan lengkap</span></label>'
@@ -253,7 +311,8 @@
         + '</div>';
     }
     if (s.form.b) {
-      h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> F-08-B · Usulan Infak Terikat (non amil)<span class="n">per pilar</span></div>'
+      h += '<div class="kl-card' + (A.salah['form.b'] ? ' ump-kartu-salah' : '') + '"><div class="kl-label"><span class="dot"></span> F-08-B · Usulan Infak Terikat (non amil)<span class="n">per pilar · isi minimal 1 baris' + bintang() + '</span></div>'
+        + nilaiSalahForm('form.b')
         + s.b.map(function (_, i) { return barisInputBC('b', i); }).join('')
         + '<div class="ump-lampiran"><span>Bersama ini kami lampirkan:</span>'
         + '<label class="ump-cek"><input type="checkbox" data-lamp="lampiranB.lengkap"' + (s.lampiranB && s.lampiranB.lengkap ? ' checked' : '') + ' onchange="UmpKL.ubahForm(this)"> <span>Formulir pengajuan lengkap</span></label>'
@@ -261,12 +320,14 @@
         + '</div>';
     }
     if (s.form.c) {
-      h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> F-08-C · Usulan Infak Umum (non amil)<span class="n">per pilar</span></div>'
+      h += '<div class="kl-card' + (A.salah['form.c'] ? ' ump-kartu-salah' : '') + '"><div class="kl-label"><span class="dot"></span> F-08-C · Usulan Infak Umum (non amil)<span class="n">per pilar · isi minimal 1 baris' + bintang() + '</span></div>'
+        + nilaiSalahForm('form.c')
         + s.c.map(function (_, i) { return barisInputBC('c', i); }).join('')
         + '</div>';
     }
     if (s.form.d) {
-      h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> F-08-D · Pengajuan Operasional ' + e(s.profil.tipe || 'KLL') + '<span class="n">9 pos biaya</span></div>'
+      h += '<div class="kl-card' + (A.salah['form.d'] ? ' ump-kartu-salah' : '') + '"><div class="kl-label"><span class="dot"></span> F-08-D · Pengajuan Operasional ' + e(s.profil.tipe || 'KLL') + '<span class="n">9 pos biaya · isi minimal 1 baris' + bintang() + '</span></div>'
+        + nilaiSalahForm('form.d')
         + s.d.map(function (_, i) { return barisInputD(i); }).join('')
         + '<label class="ump-cek" style="margin-top:8px"><input type="checkbox" data-form="gaji"' + (s.gaji ? ' checked' : '') + ' onchange="UmpKL.ubahForm(this)"> <span>Lampirkan daftar gaji</span></label>'
         + '</div>';
@@ -279,16 +340,19 @@
       + '</div>'
       + (s.profil.rek === 'manual'
         ? '<div class="ump-form" style="margin-top:10px">'
-        + '<label>Nama bank<input class="kl-input" type="text" data-ump="profil.bank" value="' + e(s.profil.bank || '') + '" oninput="UmpKL.ubahPengajuan(this)" maxlength="60" autocomplete="off"></label>'
-        + '<label>Nomor rekening<input class="kl-input" type="text" inputmode="numeric" data-ump="profil.rekening" value="' + e(s.profil.rekening || '') + '" oninput="UmpKL.ubahPengajuan(this)" maxlength="30" autocomplete="off"></label>'
-        + '<label>Atas nama<input class="kl-input" type="text" data-ump="profil.atasNama" value="' + e(s.profil.atasNama || '') + '" oninput="UmpKL.ubahPengajuan(this)" maxlength="60" autocomplete="off"></label>'
+        + '<label class="' + (A.salah['profil.bank'] ? 'ump-salah' : '') + '" data-ump-salah="profil.bank">' + lbl('Nama bank')
+        + '<input class="kl-input" type="text" data-ump="profil.bank" value="' + e(s.profil.bank || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" maxlength="60" autocomplete="off">' + errKolom('profil.bank') + '</label>'
+        + '<label class="' + (A.salah['profil.rekening'] ? 'ump-salah' : '') + '" data-ump-salah="profil.rekening">' + lbl('Nomor rekening')
+        + '<input class="kl-input" type="text" inputmode="numeric" data-ump="profil.rekening" value="' + e(s.profil.rekening || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" maxlength="30" autocomplete="off">' + errKolom('profil.rekening') + '</label>'
+        + '<label class="' + (A.salah['profil.atasNama'] ? 'ump-salah' : '') + '" data-ump-salah="profil.atasNama">' + lbl('Atas nama')
+        + '<input class="kl-input" type="text" data-ump="profil.atasNama" value="' + e(s.profil.atasNama || '') + '" oninput="UmpKL.ubahIsianPengajuan(this)" maxlength="60" autocomplete="off">' + errKolom('profil.atasNama') + '</label>'
         + '</div>' : '')
       + '</div>';
 
     h += '<div class="kl-card"><div class="ump-aksi-kiri">'
       + '<button type="button" class="kl-btn kl-btn-garis" onclick="UmpKL.kembali()">Batal</button>'
-      + '<button type="button" class="kl-btn" onclick="UmpKL.simpanPengajuan()">Simpan Pengajuan &amp; Isi LPJ</button>'
-      + '</div><p class="kl-note">Pengajuan langsung tersimpan di sistem dan bisa dilanjutkan ke rincian LPJ. Tidak perlu menunggu persetujuan admin.</p></div>';
+      + '<button type="button" class="kl-btn" onclick="UmpKL.simpanPengajuan()"' + (A.sibuk ? ' disabled' : '') + '>' + (A.sibuk ? 'Menyimpan...' : 'Simpan Pengajuan &amp; Isi LPJ') + '</button>'
+      + '</div><p class="kl-note">Kolom bertanda <span class="ump-bintang">*</span> wajib diisi. Pengajuan langsung tersimpan di sistem dan bisa dilanjutkan ke rincian LPJ. Tidak perlu menunggu persetujuan admin.</p></div>';
     return h;
   }
 
@@ -336,7 +400,6 @@
         + '<div class="ump-lampiran-kolom"><div class="ump-lampiran-judul">Foto Kegiatan</div><div class="ump-berkas-daftar">' + berkasHtml(i, 'foto') + '</div></div>'
         + '</div></div>';
     }
-    var dis = '';
     var danaOpsi = daftarDana().map(function (x) {
       return '<option value="' + e(x.kode) + '"' + (r.dana === x.kode ? ' selected' : '') + '>' + e(x.label) + '</option>';
     }).join('');
@@ -344,30 +407,38 @@
       return '<option value="' + e(p) + '"' + (r.pilar === p ? ' selected' : '') + '>' + e(p) + '</option>';
     }).join('');
     var perluPilar = r.dana === 'infak_terikat';
+    var k = function (f) { return 'r.' + i + '.' + f; };
     return '<div class="ump-rincian" data-id="' + e(r.id || '') + '">'
       + '<div class="ump-rincian-kepala"><b>Rincian #' + (i + 1) + '</b>'
-      + (terkunci ? '' : '<button type="button" class="kl-ganti kl-ganti-kecil" onclick="UmpKL.hapusBaris(' + i + ')">Hapus baris</button>')
+      + '<button type="button" class="kl-ganti kl-ganti-kecil" onclick="UmpKL.hapusBaris(' + i + ')">Hapus baris</button>'
       + '</div>'
       + '<div class="ump-form">'
-      + '<label>Tanggal<input class="kl-input" type="date" value="' + e(r.tanggal || '') + '"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value)" onchange="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value)"></label>'
-      + '<label>Nominal<input class="kl-input" type="number" inputmode="numeric" min="0" step="1" value="' + e(r.nominal || '') + '"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'nominal\',this.value)"></label>'
-      + '<label class="lebar">Uraian<input class="kl-input" type="text" value="' + e(r.uraian || '') + '" maxlength="300"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'uraian\',this.value)" placeholder="Contoh: Pembayaran biaya operasional ambulans"></label>'
-      + '<label>Sumber Dana<select class="kl-input" id="ump_dana_' + i + '"' + dis + ' onchange="UmpKL.ubahBaris(' + i + ',\'dana\',this.value,true)">' + danaOpsi + '</select></label>'
+      + '<label class="' + (A.salah[k('tanggal')] ? 'ump-salah' : '') + '" data-ump-salah="' + k('tanggal') + '">' + lbl('Tanggal')
+      + '<input class="kl-input" type="date" value="' + e(r.tanggal || '') + '" oninput="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value,false,this)" onchange="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value,false,this)">' + errKolom(k('tanggal')) + '</label>'
+      + '<label class="' + (A.salah[k('nominal')] ? 'ump-salah' : '') + '" data-ump-salah="' + k('nominal') + '">' + lbl('Nominal')
+      + '<input class="kl-input" type="number" inputmode="numeric" min="0" step="1" value="' + e(r.nominal || '') + '" oninput="UmpKL.ubahBaris(' + i + ',\'nominal\',this.value,false,this)">' + errKolom(k('nominal')) + '</label>'
+      + '<label class="lebar ' + (A.salah[k('uraian')] ? 'ump-salah' : '') + '" data-ump-salah="' + k('uraian') + '">' + lbl('Uraian')
+      + '<input class="kl-input" type="text" value="' + e(r.uraian || '') + '" maxlength="300" oninput="UmpKL.ubahBaris(' + i + ',\'uraian\',this.value,false,this)" placeholder="Contoh: Pembayaran biaya operasional ambulans">' + errKolom(k('uraian')) + '</label>'
+      + '<label class="' + (A.salah[k('dana')] ? 'ump-salah' : '') + '" data-ump-salah="' + k('dana') + '">' + lbl('Sumber Dana')
+      + '<select class="kl-input" id="ump_dana_' + i + '" onchange="UmpKL.ubahBaris(' + i + ',\'dana\',this.value,true,this)">' + danaOpsi + '</select>' + errKolom(k('dana')) + '</label>'
       + (perluPilar
-        ? '<label>Pilar Infak Terikat<select class="kl-input" id="ump_pilar_' + i + '"' + dis + ' onchange="UmpKL.ubahBaris(' + i + ',\'pilar\',this.value)">'
-          + '<option value="">Pilih pilar</option>' + pilarOpsi + '</select></label>'
-        : '<input type="hidden" value="' + e(r.pilar || '') + '">')
+        ? '<label class="' + (A.salah[k('pilar')] ? 'ump-salah' : '') + '" data-ump-salah="' + k('pilar') + '">' + lbl('Pilar Infak Terikat')
+          + '<select class="kl-input" id="ump_pilar_' + i + '" onchange="UmpKL.ubahBaris(' + i + ',\'pilar\',this.value,false,this)">'
+          + '<option value="">Pilih pilar</option>' + pilarOpsi + '</select>' + errKolom(k('pilar')) + '</label>'
+        : '')
       + '</div>'
       + '<div class="ump-lampiran-baris">'
-      + '<div class="ump-lampiran-kolom"><div class="ump-lampiran-judul">Nota / Kwitansi <span class="ump-wajib">(wajib, minimal 1)</span></div>'
+      + '<div class="ump-lampiran-kolom' + (A.salah[k('nota')] ? ' ump-salah' : '') + '" data-ump-salah="' + k('nota') + '"><div class="ump-lampiran-judul">Nota / Kwitansi' + bintang() + ' <span class="ump-wajib">(wajib, minimal 1)</span></div>'
+      + errKolom(k('nota'))
       + '<div class="ump-berkas-daftar">' + berkasHtml(i, 'nota') + '</div>'
-      + (terkunci ? '' : '<label class="kl-ganti kl-ganti-kecil ump-pilih-berkas">Tambah nota / kwitansi'
-        + '<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="UmpKL.pilihBerkas(this,' + i + ',\'nota\')"></label>')
+      + '<label class="kl-ganti kl-ganti-kecil ump-pilih-berkas">Tambah nota / kwitansi'
+      + '<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="UmpKL.pilihBerkas(this,' + i + ',\'nota\')"></label>'
       + '</div>'
-      + '<div class="ump-lampiran-kolom"><div class="ump-lampiran-judul">Foto Kegiatan <span class="ump-opsional">(opsional)</span></div>'
+      + '<div class="ump-lampiran-kolom' + (A.salah[k('foto')] ? ' ump-salah' : '') + '" data-ump-salah="' + k('foto') + '"><div class="ump-lampiran-judul">Foto Kegiatan <span class="ump-opsional">(opsional)</span></div>'
+      + errKolom(k('foto'))
       + '<div class="ump-berkas-daftar">' + berkasHtml(i, 'foto') + '</div>'
-      + (terkunci ? '' : '<label class="kl-ganti kl-ganti-kecil ump-pilih-berkas">Tambah foto kegiatan'
-        + '<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="UmpKL.pilihBerkas(this,' + i + ',\'foto\')"></label>')
+      + '<label class="kl-ganti kl-ganti-kecil ump-pilih-berkas">Tambah foto kegiatan'
+      + '<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onchange="UmpKL.pilihBerkas(this,' + i + ',\'foto\')"></label>'
       + '</div>'
       + '</div></div>';
   }
@@ -383,12 +454,13 @@
       + (rec.sumber === 'uangmuka' && rec.uangMuka
         ? '<div class="ump-info-lama">Nominal dari Uang Muka: ' + e(rp(rec.uangMuka.nominal)) + ' · ' + e(rec.uangMuka.keterangan || '') + '</div>' : '')
       + (!terkunci
-        ? '<div class="ump-form" style="margin-top:8px"><label class="lebar">Nama pemohon<input class="kl-input" type="text" value="' + e(rec.pemohon || '') + '" oninput="UmpKL.ubahAktif(\'pemohon\',this.value)" maxlength="60" autocomplete="off"></label></div>'
+        ? '<div class="ump-form" style="margin-top:8px"><label class="lebar' + (A.salah['lpj.pemohon'] ? ' ump-salah' : '') + '" data-ump-salah="lpj.pemohon">' + lbl('Nama pemohon')
+          + '<input class="kl-input" type="text" value="' + e(rec.pemohon || '') + '" oninput="UmpKL.ubahAktif(\'pemohon\',this.value)" maxlength="60" autocomplete="off">' + errKolom('lpj.pemohon') + '</label></div>'
         : '<div class="ump-rek-meta">Pemohon: <b>' + e(rec.pemohon || '-') + '</b></div>')
       + ringkasAktifHtml()
       + '<div class="ump-aksi-kiri">'
       + '<button type="button" class="kl-btn kl-btn-garis kl-btn-kecil" onclick="UmpKL.kembali()">Kembali ke daftar</button>'
-      + (rec.sumber === 'pengajuan' ? '<button type="button" class="kl-btn kl-btn-garis kl-btn-kecil" onclick="UmpKL.unduhF08()">Unduh Formulir F-08</button>' : '')
+      + (rec.sumber === 'pengajuan' ? '<button type="button" class="kl-btn kl-btn-garis kl-btn-kecil" onclick="UmpKL.unduhF08()"' + (A.sibukPdf ? ' disabled' : '') + '>Unduh Formulir F-08</button>' : '')
       + '<button type="button" class="kl-btn kl-btn-garis kl-btn-kecil" onclick="UmpKL.unduhPdf()"' + (A.sibukPdf ? ' disabled' : '') + '>' + (A.sibukPdf ? 'Menyiapkan PDF...' : 'Unduh PDF LPJ') + '</button>'
       + '</div></div>';
 
@@ -421,7 +493,7 @@
       h += '<div class="kl-card"><div class="ump-aksi-kiri">'
         + '<button type="button" class="kl-btn kl-btn-garis" onclick="UmpKL.simpanLpj(false)">Simpan Draf</button>'
         + '<button type="button" class="kl-btn" onclick="UmpKL.simpanLpj(true)">Kirim LPJ</button>'
-        + '</div><p class="kl-note">Total rincian boleh kurang dari nominal yang diajukan; sisanya tampil sebagai "Sisa belum di-LPJ". Total tidak boleh melebihi nominal yang diajukan. Setiap baris wajib memiliki nota/kwitansi sebelum dikirim.</p></div>';
+        + '</div><p class="kl-note">Kolom bertanda <span class="ump-bintang">*</span> wajib diisi. Total rincian boleh kurang dari nominal yang diajukan; sisanya tampil sebagai "Sisa belum di-LPJ". Total tidak boleh melebihi nominal yang diajukan. Setiap baris wajib memiliki nota/kwitansi sebelum dikirim.</p></div>';
     }
     return h;
   }
@@ -440,14 +512,88 @@
     return layarDaftar();
   }
 
+  // ---------------------------------------------------------------- validasi
+  function periksaPengajuan() {
+    A.salah = {};
+    var s = A.draf || {};
+    var t = function (a) { return (a || []).reduce(function (x, r) { return x + (Number(r && r.jumlah) || 0); }, 0); };
+    if (!String((s.profil && s.profil.pemohon) || '').trim()) A.salah['profil.pemohon'] = 'Nama pemohon wajib diisi.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s.tanggal || ''))) A.salah['tanggal'] = 'Tanggal pengajuan wajib diisi.';
+    if (!s.form || (!s.form.a && !s.form.b && !s.form.c && !s.form.d)) A.salah['form'] = 'Pilih minimal satu formulir (F-08-A/B/C/D).';
+    ['a', 'b', 'c', 'd'].forEach(function (k) {
+      if (s.form && s.form[k] && t(s[k]) <= 0) A.salah['form.' + k] = 'F-08-' + k.toUpperCase() + ': isi jumlah minimal satu baris.';
+    });
+    if (s.profil && s.profil.rek === 'manual') {
+      if (!String(s.profil.bank || '').trim()) A.salah['profil.bank'] = 'Nama bank wajib diisi.';
+      if (!String(s.profil.rekening || '').trim()) A.salah['profil.rekening'] = 'Nomor rekening wajib diisi.';
+      else if (!/^\d[\d .-]{3,}$/.test(String(s.profil.rekening))) A.salah['profil.rekening'] = 'Nomor rekening hanya boleh berisi angka.';
+      if (!String(s.profil.atasNama || '').trim()) A.salah['profil.atasNama'] = 'Atas nama wajib diisi.';
+    }
+    var out = [];
+    Object.keys(A.salah).forEach(function (k) { out.push(A.salah[k]); });
+    return out;
+  }
+
+  function validasiLpj(rec) {
+    A.salah = {};
+    var list = (rec && rec.rincian) || [];
+    if (!String((rec && rec.pemohon) || '').trim()) A.salah['lpj.pemohon'] = 'Nama pemohon wajib diisi.';
+    if (!list.length) A.salah['lpj.rincian'] = 'Belum ada rincian penggunaan yang diisi.';
+    var total = 0;
+    list.forEach(function (x, i) {
+      var p = 'r.' + i + '.';
+      if (!x.tanggal) A.salah[p + 'tanggal'] = 'Tanggal wajib diisi.';
+      if (!String(x.uraian || '').trim()) A.salah[p + 'uraian'] = 'Uraian wajib diisi.';
+      if (!(Number(x.nominal) > 0)) A.salah[p + 'nominal'] = 'Nominal harus lebih dari 0.';
+      if (!x.dana) A.salah[p + 'dana'] = 'Sumber dana wajib dipilih.';
+      if (x.dana === 'infak_terikat' && !x.pilar) A.salah[p + 'pilar'] = 'Pilar Infak Terikat wajib dipilih.';
+      if (!(x.nota || []).length) A.salah[p + 'nota'] = 'Nota/kwitansi wajib dilampirkan minimal 1.';
+      total += Number(x.nominal) || 0;
+    });
+    if (total > (Number(rec && rec.nominalDiajukan) || 0)) A.salah['lpj.total'] = 'Total rincian melebihi nominal yang diajukan.';
+    var out = [];
+    Object.keys(A.salah).forEach(function (k) { out.push(A.salah[k]); });
+    return out;
+  }
+
+  function terapkanGalatServer(msg) {
+    if (A.layar === 'pengajuan') {
+      if (/pemohon/i.test(msg)) A.salah['profil.pemohon'] = msg;
+      else if (/tanggal/i.test(msg)) A.salah['tanggal'] = msg;
+      else if (/minimal satu formulir/i.test(msg)) A.salah['form'] = msg;
+      else if (/F-08-A/i.test(msg)) A.salah['form.a'] = msg;
+      else if (/F-08-B/i.test(msg)) A.salah['form.b'] = msg;
+      else if (/F-08-C/i.test(msg)) A.salah['form.c'] = msg;
+      else if (/F-08-D/i.test(msg)) A.salah['form.d'] = msg;
+      else if (/bank/i.test(msg)) A.salah['profil.bank'] = msg;
+      else if (/Nomor rekening/i.test(msg)) A.salah['profil.rekening'] = msg;
+      else if (/pemilik rekening|atas nama/i.test(msg)) A.salah['profil.atasNama'] = msg;
+    } else if (A.layar === 'lpj') {
+      if (/pemohon/i.test(msg)) A.salah['lpj.pemohon'] = msg;
+      else if (/melebihi nominal/i.test(msg)) A.salah['lpj.total'] = msg;
+      else {
+        var m = /Rincian ke-(\d+)/i.exec(msg);
+        if (m) {
+          var i = Number(m[1]) - 1;
+          if (/tanggal/i.test(msg)) A.salah['r.' + i + '.tanggal'] = msg;
+          else if (/uraian/i.test(msg)) A.salah['r.' + i + '.uraian'] = msg;
+          else if (/nominal/i.test(msg)) A.salah['r.' + i + '.nominal'] = msg;
+          else if (/dana/i.test(msg)) A.salah['r.' + i + '.dana'] = msg;
+          else if (/pilar/i.test(msg)) A.salah['r.' + i + '.pilar'] = msg;
+          else if (/nota/i.test(msg)) A.salah['r.' + i + '.nota'] = msg;
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- aksi pengajuan
   function mulaiPengajuan(id) {
     var U = window.LZUmp;
-    if (!U) { A.galatForm = ['Pustaka formulir belum termuat, muat ulang halaman.']; gambar(); return; }
-    A.galatForm = []; A.pesan = ''; A.editId = '';
+    if (!U) { A.galatForm = ['Pustaka formulir belum termuat, muat ulang halaman.']; toast('Pustaka formulir belum termuat.', true); gambar(); return; }
+    A.galatForm = []; A.pesan = ''; A.editId = ''; A.salah = {};
     if (id) {
       var rec = cari(id);
-      if (!rec || !rec.formulir) { A.galatForm = ['Pengajuan ini tidak punya formulir F-08.']; gambar(); return; }
+      if (!rec || !rec.formulir) { A.galatForm = ['Pengajuan ini tidak punya formulir F-08.']; toast('Pengajuan ini tidak punya formulir F-08.', true); gambar(); return; }
       A.draf = U.bersihkan(salin(rec.formulir));
       A.editId = id;
     } else {
@@ -460,68 +606,101 @@
     A.layar = 'pengajuan';
     gambar();
   }
-  function ubahPengajuan(el) {
+  /* Tombol "Ubah Formulir": membuka pengajuan tersimpan di layar isian.
+     (Dulu nama ini bertabrakan dengan penangan input, sehingga tombol
+     melempar galat dan tidak membuka apa-apa.) */
+  function ubahPengajuan(id) { mulaiPengajuan(id); }
+
+  function ubahIsianPengajuan(el) {
     if (!A.draf || !el) return;
-    var jalur = String(el.dataset.ump || '').split('.');
+    var kunci = String(el.dataset.ump || '');
+    var jalur = kunci.split('.');
     var v = el.type === 'number' ? (window.LZUmp ? window.LZUmp.angka(el.value) : Number(el.value) || 0) : el.value;
     var o = A.draf;
     for (var i = 0; i < jalur.length - 1; i++) o = o[jalur[i]];
     if (o) o[jalur[jalur.length - 1]] = v;
+    bersihkanSalah(kunci);
+    /* Mengisi salah satu baris F-08 membatalkan tanda merah section-nya. */
+    if (jalur.length >= 2 && /^[abcd]$/.test(jalur[0])) bersihkanSalah('form.' + jalur[0]);
     perbaruiTotalForm();
   }
   function ubahForm(el) {
     if (!A.draf || !el) return;
     if (el.dataset.form === 'gaji') { A.draf.gaji = el.checked; return; }
-    if (el.dataset.form) { A.draf.form[el.dataset.form] = el.checked; gambar(); return; }
+    if (el.dataset.form) {
+      A.draf.form[el.dataset.form] = el.checked;
+      delete A.salah['form']; delete A.salah['form.' + el.dataset.form];
+      gambar(); return;
+    }
     if (el.dataset.lamp) {
       var p = el.dataset.lamp.split('.');
       A.draf[p[0]] = A.draf[p[0]] || {};
       A.draf[p[0]][p[1]] = el.checked;
     }
   }
-  function ubahRek(el) { if (A.draf) { A.draf.profil.rek = el.value === 'manual' ? 'manual' : 'va'; gambar(); } }
+  function ubahRek(el) {
+    if (!A.draf) return;
+    A.draf.profil.rek = el.value === 'manual' ? 'manual' : 'va';
+    if (A.draf.profil.rek !== 'manual') { delete A.salah['profil.bank']; delete A.salah['profil.rekening']; delete A.salah['profil.atasNama']; }
+    gambar();
+  }
   function perbaruiTotalForm() {
     var box = document.querySelector('.kl-card .ump-total-baris');
     if (!box || !A.draf) return;
-    var html = totalFormHtml();
     var sementara = document.createElement('div');
-    sementara.innerHTML = html;
+    sementara.innerHTML = totalFormHtml();
     var baru = sementara.querySelector('.ump-total-baris');
     if (baru) box.parentNode.replaceChild(baru, box);
   }
   function simpanPengajuan() {
-    if (!A.draf) return;
-    var U = window.LZUmp;
+    if (!A.draf || A.sibuk) return;
     A.galatForm = []; A.pesan = '';
-    if (U) {
-      var p = U.periksa(A.draf);
-      if (p.galat.length) { A.galatForm = p.galat.map(function (g) { return g.pesan; }); gambar(); return; }
+    var galat = periksaPengajuan();
+    if (galat.length) {
+      A.galatForm = galat;
+      toast('Isian belum lengkap. Periksa kolom bertanda merah.', true);
+      gambar();
+      return;
     }
     var data = { sumber: 'pengajuan', pemohon: A.draf.profil.pemohon, formulir: salin(A.draf) };
     if (A.editId) data.id = A.editId;
+    sibukMulai(A.editId ? 'Menyimpan perubahan pengajuan...' : 'Menyimpan pengajuan...');
     rpc('apiUmpKLPengajuanSimpan', [A.kode, data]).then(function (rec) {
       return rpc('apiUmpKLHalaman', [A.kode]).then(function (d) {
         A.data = d;
         A.aktif = salin(rec);
         A.layar = 'lpj';
-        A.pesan = 'Pengajuan ' + (rec.nomor || '') + ' tersimpan. Lanjutkan mengisi rincian LPJ.';
-        A.galatForm = [];
-        gambar();
+        A.pesan = '';
+        A.galatForm = []; A.salah = {};
+        gambar(); sibukSelesai();
+        toast('Pengajuan ' + (rec.nomor || '') + ' berhasil disimpan. Lanjutkan mengisi rincian LPJ.', false);
       });
-    }).catch(function (err) { A.galatForm = [((err && err.message) || String(err))]; gambar(); });
+    }).catch(function (err) {
+      var m = (err && err.message) || String(err);
+      terapkanGalatServer(m);
+      A.galatForm = [m];
+      gambar(); sibukSelesai();
+      toast('Gagal menyimpan pengajuan: ' + m, true);
+    });
   }
 
   // ------------------------------------------------------- aksi UangMuka -> LPJ
   function dariUangMuka(id) {
-    A.galatForm = []; A.pesan = '';
+    if (A.sibuk) return;
+    A.galatForm = []; A.pesan = ''; A.salah = {};
+    sibukMulai('Menyiapkan LPJ dari Uang Muka...');
     rpc('apiUmpKLPengajuanSimpan', [A.kode, { sumber: 'uangmuka', uangMukaId: id, tanggal: (A.data && A.data.hariIni) || '' }])
       .then(function (rec) {
         return rpc('apiUmpKLHalaman', [A.kode]).then(function (d) {
-          A.data = d; A.aktif = salin(rec); A.layar = 'lpj';
-          A.pesan = 'Pengajuan LPJ ' + (rec.nomor || '') + ' dibuat. Isi rincian penggunaan lalu kirim.';
-          gambar();
+          A.data = d; A.aktif = salin(rec); A.layar = 'lpj'; A.galatForm = []; A.salah = {};
+          gambar(); sibukSelesai();
+          toast('Pengajuan LPJ ' + (rec.nomor || '') + ' berhasil dibuat. Isi rincian penggunaan lalu kirim.', false);
         });
-      }).catch(function (err) { A.galatForm = [((err && err.message) || String(err))]; gambar(); });
+      }).catch(function (err) {
+        var m = (err && err.message) || String(err);
+        A.galatForm = [m]; gambar(); sibukSelesai();
+        toast('Gagal membuat LPJ dari Uang Muka: ' + m, true);
+      });
   }
 
   // ---------------------------------------------------------------- aksi LPJ
@@ -535,18 +714,20 @@
     if (!rec) return;
     A.aktif = salin(rec);
     if (!Array.isArray(A.aktif.rincian)) A.aktif.rincian = [];
-    A.layar = 'lpj'; A.pesan = ''; A.galatForm = []; A.unggah = null;
+    A.layar = 'lpj'; A.pesan = ''; A.galatForm = []; A.unggah = null; A.salah = {};
     gambar();
   }
-  function kembali() { A.layar = 'daftar'; A.aktif = null; A.draf = null; A.editId = ''; A.pesan = ''; A.galatForm = []; A.unggah = null; gambar(); }
+  function kembali() { A.layar = 'daftar'; A.aktif = null; A.draf = null; A.editId = ''; A.pesan = ''; A.galatForm = []; A.unggah = null; A.salah = {}; gambar(); }
   function ubahAktif(f, v) {
     if (!A.aktif || A.aktif.status === 'diverifikasi') return;
     A.aktif[f] = v;
+    bersihkanSalah('lpj.' + f);
   }
-  function ubahBaris(i, f, v, ulang) {
+  function ubahBaris(i, f, v, ulang, el) {
     if (!A.aktif || A.aktif.status === 'diverifikasi') return;
     var r = A.aktif.rincian[i];
     if (!r) return;
+    bersihkanSalah('r.' + i + '.' + f);
     if (f === 'nominal') { r[f] = window.LZUmp ? window.LZUmp.angka(v) : (Number(v) || 0); perbaruiRingkasan(); return; }
     if (f === 'dana') {
       /* lz-ui.js memanggil onchange dua kali (dispatchEvent + sel.onchange);
@@ -576,12 +757,13 @@
       tanggal: (A.data && A.data.hariIni) || new Date().toISOString().slice(0, 10),
       uraian: '', nominal: 0, dana: 'infak_umum', pilar: '', nota: [], foto: []
     });
-    A.galatForm = []; A.pesan = '';
+    A.galatForm = []; A.pesan = ''; A.salah = {};
     gambar();
   }
   function hapusBaris(i) {
     if (!A.aktif || A.aktif.status === 'diverifikasi') return;
     A.aktif.rincian.splice(i, 1);
+    A.salah = {};
     gambar();
   }
 
@@ -635,22 +817,33 @@
     var baris = A.aktif.rincian[i];
     if (!baris) return;
     baris[jenis] = baris[jenis] || [];
-    if (baris[jenis].length + files.length > 12) { A.galatForm = ['Maksimal 12 berkas ' + (jenis === 'nota' ? 'nota/kwitansi' : 'foto kegiatan') + ' per baris.']; gambar(); return; }
-    A.galatForm = [];
-    A.unggah = { pesan: 'Mengunggah 0 dari ' + files.length + '...' };
-    gambar();
-    var urut = 0;
-    function setStatus(t) { var x = document.getElementById('ump_unggah_status'); if (x) x.textContent = t; A.unggah = { pesan: t }; }
+    if (baris[jenis].length + files.length > 12) {
+      var mm = 'Maksimal 12 berkas ' + (jenis === 'nota' ? 'nota/kwitansi' : 'foto kegiatan') + ' per baris.';
+      A.salah['r.' + i + '.' + jenis] = mm; A.galatForm = [mm]; gambar();
+      toast(mm, true);
+      return;
+    }
+    A.salah = {}; A.galatForm = [];
+    var urut = 0, berhasil = 0;
+    sibukMulai('Mengunggah 0 dari ' + files.length + '...');
     function lanjut() {
-      if (urut >= files.length) { A.unggah = null; A.pesan = 'Berkas terunggah. Tekan Simpan Draf atau Kirim LPJ untuk menyimpan rincian.'; gambar(); return; }
+      if (urut >= files.length) {
+        A.unggah = null;
+        gambar(); sibukSelesai();
+        toast(berhasil + ' berkas berhasil diunggah. Jangan lupa Simpan Draf atau Kirim LPJ.', false);
+        return;
+      }
       var f = files[urut];
-      setStatus('Mengunggah ' + (urut + 1) + ' dari ' + files.length + ': ' + (f.name || 'berkas'));
+      if (window.umpSibuk && window.umpSibuk.mulai) window.umpSibuk.mulai('Mengunggah ' + (urut + 1) + ' dari ' + files.length + ': ' + (f.name || 'berkas'));
       siapkanBerkas(f).then(function (berkas) {
         return rpc('apiUmpKLBerkasUnggah', [A.kode, berkas]);
       }).then(function (meta) {
-        baris[jenis].push(meta); urut++; lanjut();
+        baris[jenis].push(meta); berhasil++; urut++; lanjut();
       }).catch(function (err) {
-        A.unggah = null; A.galatForm = [((err && err.message) || String(err))]; gambar();
+        var m = (err && err.message) || String(err);
+        A.salah['r.' + i + '.' + jenis] = m; A.galatForm = [m];
+        gambar(); sibukSelesai();
+        toast('Gagal mengunggah ' + (f.name || 'berkas') + ': ' + m, true);
       });
     }
     lanjut();
@@ -662,34 +855,24 @@
   }
 
   // ---------------------------------------------------------------- simpan/kirim LPJ
-  function periksaKirim(rec) {
-    var r = rec.rincian || [];
-    if (!r.length) return 'Belum ada rincian penggunaan yang diisi.';
-    if (!String(rec.pemohon || '').trim()) return 'Nama pemohon belum diisi.';
-    var total = 0;
-    for (var i = 0; i < r.length; i++) {
-      var x = r[i];
-      if (!x.tanggal) return 'Rincian ke-' + (i + 1) + ': tanggal belum diisi.';
-      if (!String(x.uraian || '').trim()) return 'Rincian ke-' + (i + 1) + ': uraian belum diisi.';
-      if (!(Number(x.nominal) > 0)) return 'Rincian ke-' + (i + 1) + ': nominal harus lebih dari 0.';
-      if (!x.dana) return 'Rincian ke-' + (i + 1) + ': sumber dana belum dipilih.';
-      if (x.dana === 'infak_terikat' && !x.pilar) return 'Rincian ke-' + (i + 1) + ': pilar Infak Terikat belum dipilih.';
-      if (!(x.nota || []).length) return 'Rincian ke-' + (i + 1) + ': nota/kwitansi wajib dilampirkan.';
-      total += Number(x.nominal) || 0;
-    }
-    if (total > (Number(rec.nominalDiajukan) || 0)) return 'Total rincian melebihi nominal yang diajukan.';
-    return '';
-  }
   function simpanLpj(kirim) {
-    if (!A.aktif) return;
-    if (A.aktif.status === 'diverifikasi') { A.galatForm = ['LPJ ini sudah diverifikasi dan tidak bisa diubah.']; gambar(); return; }
+    if (!A.aktif || A.sibuk) return;
+    if (A.aktif.status === 'diverifikasi') {
+      A.galatForm = ['LPJ ini sudah diverifikasi dan tidak bisa diubah.'];
+      toast('LPJ ini sudah diverifikasi dan tidak bisa diubah.', true);
+      gambar(); return;
+    }
     A.galatForm = []; A.pesan = '';
-    if (kirim) {
-      var g = periksaKirim(A.aktif);
-      if (g) { A.galatForm = [g]; gambar(); return; }
+    var galat = validasiLpj(A.aktif);
+    if (galat.length) {
+      A.galatForm = galat;
+      toast((kirim ? 'Gagal mengirim LPJ. ' : 'Gagal menyimpan draf. ') + 'Periksa kolom bertanda merah.', true);
+      gambar();
+      return;
     }
     A.aktif.totalRincian = totalRincian(A.aktif);
     A.aktif.sisa = Math.max(0, (Number(A.aktif.nominalDiajukan) || 0) - A.aktif.totalRincian);
+    sibukMulai(kirim ? 'Mengirim LPJ...' : 'Menyimpan draf LPJ...');
     rpc('apiUmpKLLpjSimpan', [A.kode, A.aktif.id, { rincian: A.aktif.rincian, kirim: kirim === true, pemohon: A.aktif.pemohon || '' }])
       .then(function (rec) {
         A.aktif = salin(rec);
@@ -697,9 +880,16 @@
         var ketemu = false;
         for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(rec.id)) { list[i] = salin(rec); ketemu = true; break; }
         if (!ketemu && A.data) A.data.pengajuan.unshift(salin(rec));
-        A.pesan = kirim ? 'LPJ terkirim. Menunggu verifikasi admin.' : 'Draf LPJ tersimpan.';
-        gambar();
-      }).catch(function (err) { A.galatForm = [((err && err.message) || String(err))]; gambar(); });
+        A.salah = {};
+        gambar(); sibukSelesai();
+        toast(kirim ? 'LPJ berhasil dikirim. Menunggu verifikasi admin.' : 'Draf LPJ berhasil disimpan.', false);
+      }).catch(function (err) {
+        var m = (err && err.message) || String(err);
+        terapkanGalatServer(m);
+        A.galatForm = [m];
+        gambar(); sibukSelesai();
+        toast('Gagal menyimpan LPJ: ' + m, true);
+      });
   }
 
   // ---------------------------------------------------------------- PDF
@@ -719,23 +909,31 @@
     });
   }
   function unduhPdf() {
-    if (!A.aktif) return;
-    if (!window.UmpLPJ) { A.galatForm = ['Pembuat PDF LPJ belum termuat, muat ulang halaman.']; gambar(); return; }
+    if (!A.aktif || A.sibukPdf) return;
+    if (!window.UmpLPJ) {
+      A.galatForm = ['Pembuat PDF LPJ belum termuat, muat ulang halaman.'];
+      toast('Pembuat PDF LPJ belum termuat.', true);
+      gambar(); return;
+    }
     var rec = salin(A.aktif);
     rec.totalRincian = totalRincian(rec);
     rec.sisa = Math.max(0, (Number(rec.nominalDiajukan) || 0) - rec.totalRincian);
-    A.sibukPdf = true; A.galatForm = []; A.pesan = 'Menyiapkan PDF LPJ...';
+    A.sibukPdf = true; A.galatForm = []; A.pesan = '';
+    sibukMulai('Menyiapkan PDF LPJ...');
     gambar();
     window.UmpLPJ.buatPdf(rec, {
       ambilBerkas: function (id) { return rpc('apiUmpKLBerkasAmbil', [A.kode, id]); },
       ttdGambar: (rec.formulir && rec.formulir.ttd && rec.formulir.ttd.jenis === 'digital') ? rec.formulir.ttd.gambar : ''
     }).then(function (blob) {
       unduhBlob(blob, window.UmpLPJ.namaBerkas(rec));
-      A.sibukPdf = false; A.pesan = 'PDF LPJ siap diunduh.';
-      gambar();
+      A.sibukPdf = false;
+      gambar(); sibukSelesai();
+      toast('PDF LPJ berhasil dibuat dan diunduh.', false);
     }).catch(function (err) {
-      A.sibukPdf = false; A.galatForm = [((err && err.message) || String(err))]; A.pesan = '';
-      gambar();
+      var m = (err && err.message) || String(err);
+      A.sibukPdf = false; A.galatForm = [m]; A.pesan = '';
+      gambar(); sibukSelesai();
+      toast('Gagal membuat PDF LPJ: ' + m, true);
     });
   }
   function unduhPdfById(id) {
@@ -747,19 +945,32 @@
   }
   function unduhF08() {
     if (!A.aktif || !A.aktif.formulir) return;
-    if (!window.LZUmp || !window.LZPdf) { A.galatForm = ['Pembuat PDF F-08 belum termuat, muat ulang halaman.']; gambar(); return; }
+    if (!window.LZUmp || !window.LZPdf) {
+      A.galatForm = ['Pembuat PDF F-08 belum termuat, muat ulang halaman.'];
+      toast('Pembuat PDF F-08 belum termuat.', true);
+      gambar(); return;
+    }
     var U = window.LZUmp;
     var s = U.bersihkan(salin(A.aktif.formulir));
     s.profil.pemohon = A.aktif.pemohon || s.profil.pemohon || '';
+    A.sibukPdf = true; A.galatForm = [];
+    sibukMulai('Menyiapkan PDF Formulir F-08...');
+    gambar();
     var gambarTtd = (s.ttd.jenis === 'digital' && s.ttd.gambar) ? muatGambar(s.ttd.gambar) : Promise.resolve(null);
     gambarTtd.then(function (img) {
       var hal = U.halamanKanvas(s, function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, img);
       return window.LZPdf.buat(hal.map(function (c) { return c.toDataURL('image/jpeg', 0.92); }), { lebar: 595.28, tinggi: 841.89, margin: 0 });
     }).then(function (blob) {
       unduhBlob(blob, U.namaBerkas(s));
-      A.pesan = 'PDF Formulir F-08 siap diunduh.';
-      gambar();
-    }).catch(function (err) { A.galatForm = [((err && err.message) || String(err))]; gambar(); });
+      A.sibukPdf = false;
+      gambar(); sibukSelesai();
+      toast('PDF Formulir F-08 berhasil dibuat dan diunduh.', false);
+    }).catch(function (err) {
+      var m = (err && err.message) || String(err);
+      A.sibukPdf = false; A.galatForm = [m];
+      gambar(); sibukSelesai();
+      toast('Gagal membuat PDF Formulir F-08: ' + m, true);
+    });
   }
   function unduhF08ById(id) {
     var rec = cari(id);
@@ -776,6 +987,7 @@
     isi: isi,
     mulaiPengajuan: mulaiPengajuan,
     ubahPengajuan: ubahPengajuan,
+    ubahIsianPengajuan: ubahIsianPengajuan,
     ubahForm: ubahForm,
     ubahRek: ubahRek,
     simpanPengajuan: simpanPengajuan,
@@ -794,6 +1006,8 @@
     unduhF08: unduhF08,
     unduhF08ById: unduhF08ById,
     // untuk uji
-    _keadaan: function () { return A; }
+    _keadaan: function () { return A; },
+    _periksaPengajuan: periksaPengajuan,
+    _validasiLpj: validasiLpj
   };
 })();

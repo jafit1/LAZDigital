@@ -367,6 +367,38 @@
   .ump-pilih-berkas{position:relative;display:inline-flex;align-items:center;cursor:pointer;overflow:hidden}
   .ump-pilih-berkas input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
   .ump-info-lama{margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5}
+
+  /* --- penanda wajib, salah, pilihan, dan selubung loading tab UMP --- */
+  .ump-bintang{color:var(--red);font-weight:800;margin-left:2px}
+  .ump-err-kolom{display:block;color:var(--red);font-size:11px;font-weight:600;margin-top:3px;line-height:1.4}
+  .ump-salah .kl-input,
+  .ump-salah .select-enhanced-btn,
+  .ump-salah .datepicker-enhanced-btn{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(229,72,77,.14)!important}
+  .ump-lampiran-kolom.ump-salah{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(229,72,77,.12)!important}
+  .ump-pilih.ump-salah .ump-cek{border-color:var(--red)!important}
+  .ump-kartu-salah{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(229,72,77,.10)!important}
+  .ump-minus{color:var(--red)}
+  .ump-ringkasan .ump-rek-angka b{font-size:16px}
+  .kl-btn{transition:transform .12s ease,opacity .15s ease,box-shadow .18s ease}
+  .kl-btn:active{transform:translateY(1px) scale(.98)}
+  .kl-btn:disabled{transform:none}
+  .kl-btn-kecil{transition:transform .12s ease,background .15s ease,border-color .15s ease,color .15s ease}
+  .ump-cek{transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .12s ease}
+  .ump-cek:hover{border-color:rgba(var(--accent-rgb),.45)}
+  .ump-cek:active{transform:scale(.99)}
+  .ump-cek:has(input:checked){border-color:var(--accent);background:var(--accent-soft);box-shadow:0 6px 16px -12px rgba(var(--accent-rgb),.9)}
+  .ump-cek:has(input:checked) input{accent-color:var(--accent)}
+  .kl-tab{transition:background .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease}
+  .kl-tab:active{transform:scale(.97)}
+  .kl-tab.on{background:var(--grad-accent);color:#fff;box-shadow:0 6px 14px -8px rgba(var(--accent-rgb),.9)}
+  .ump-sibuk{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease;pointer-events:none}
+  .ump-sibuk.tampil{opacity:1;visibility:visible;pointer-events:auto}
+  .ump-form .datepicker-enhanced-btn,.ump-form .select-enhanced-btn,.ump-baris .datepicker-enhanced-btn,.ump-baris .select-enhanced-btn,.kl-ganti{transition:transform .12s ease,border-color .15s ease,background .15s ease,color .15s ease}
+  .ump-form .datepicker-enhanced-btn:active,.ump-form .select-enhanced-btn:active,.ump-baris .datepicker-enhanced-btn:active,.ump-baris .select-enhanced-btn:active,.kl-ganti:active,.ump-pilih-berkas:active{transform:scale(.98)}
+  .ump-sibuk .sibuk-logo{display:block;width:64px}
+  .ump-sibuk .sibuk-logo .lz-logo-svg{width:64px}
+  .ump-sibuk-teks{font-size:13px;font-weight:700;color:var(--text2);text-align:center;padding:0 16px}
+  @media (prefers-reduced-motion: reduce){ .ump-sibuk,.kl-btn,.kl-tab,.ump-cek{transition:none} }
   @media(max-width:700px){
     .ump-rek-angka{grid-template-columns:1fr}
     .ump-form{grid-template-columns:1fr 1fr}
@@ -425,6 +457,12 @@
   </div>
 </main>
 
+<div id="umpSibuk" class="ump-sibuk" role="status" aria-live="polite">
+  <span class="sibuk-logo" id="umpSibukLogo"></span>
+  <span class="ump-sibuk-teks" id="umpSibukTeks">Memuat...</span>
+</div>
+<div class="toast" id="umpToast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
   var input=document.getElementById('klKode');
@@ -475,6 +513,26 @@ function klMulai(){
   try{ LZLogo.periksa(); }catch(e){ /* biarkan logo tampil apa adanya */ }
   klMuat(false);
 }
+
+/* Pop-up pesan singkat (berhasil / gagal) dan selubung loading tab UMP.
+   Selubung memakai motion graphic logo yang sama dengan layar lain (LZLogo.muatKecil). */
+function umpToast(pesan, salah){
+  var t=document.getElementById('umpToast'); if(!t) return;
+  t.textContent=String(pesan||'');
+  t.className='toast show'+(salah?' err':'');
+  clearTimeout(window.__umpToastJam);
+  window.__umpToastJam=setTimeout(function(){ t.className='toast'; }, salah?4500:2800);
+}
+window.umpSibuk=(function(){
+  function mulai(teks){
+    var b=document.getElementById('umpSibuk'); if(!b) return;
+    var x=document.getElementById('umpSibukTeks'); if(x) x.textContent=teks||'Memuat...';
+    b.classList.add('tampil');
+    try{ if(window.LZLogo){ var w=document.getElementById('umpSibukLogo'); if(w) LZLogo.muatKecil(w); } }catch(e){}
+  }
+  function selesai(){ var b=document.getElementById('umpSibuk'); if(b) b.classList.remove('tampil'); }
+  return { mulai:mulai, selesai:selesai };
+})();
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',klMulai); else klMulai();
 
 /* ==== keadaan halaman ==== */
@@ -512,6 +570,7 @@ function klCari(){
     .catch(function(e){
       err.textContent=(e&&e.message)||'Kode tidak dikenali.';
       err.style.display='block';
+      if(typeof umpToast==='function') umpToast(err.textContent, true);
       muat.selesai();
     })
     .then(function(){btn.disabled=false;btn.textContent='Lihat Saldo';});

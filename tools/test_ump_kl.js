@@ -45,6 +45,7 @@ function cek(nama, syarat, info) {
 }
 
 const SANDI = 'Admin12345';
+const HARI_INI_WIB = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const KODE_A = 'KL-PUNDONG1';
 const KODE_B = 'KL-MASJID01';
 const JPG = 'data:image/jpeg;base64,' + Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9]).toString('base64');
@@ -123,9 +124,9 @@ const teksK = (k) => k.teks.map((x) => x.t).join(' ').replace(/\s+/g, ' ');
       'KLL Pundong': { kode: KODE_A, nama: 'KLL Pundong', tipe: 'KLL', aktif: true },
       'ULL Masjid Contoh': { kode: KODE_B, nama: 'ULL Masjid Contoh', tipe: 'ULL', aktif: true }
     }));
-    tambah('UangMuka', { id: 'um2026', tanggal: '2026-12-01', jenis: 'keluar', dana: 'Infak', layanan: 'KLL Pundong', akun: 'Kas', nominal: 5000000, keterangan: 'UMP lama 2026', section: 'UMP INFAK', petugas: 'Admin' });
+    tambah('UangMuka', { id: 'um2026', tanggal: '2026-01-10', jenis: 'keluar', dana: 'Infak', layanan: 'KLL Pundong', akun: 'Kas', nominal: 5000000, keterangan: 'UMP lama 2026', section: 'UMP INFAK', petugas: 'Admin' });
     tambah('UangMuka', { id: 'um2027', tanggal: '2027-01-02', jenis: 'keluar', dana: 'Zakat', layanan: 'KLL Pundong', akun: 'Bank', nominal: 3000000, keterangan: 'UMP 2027', section: 'UMP ZAKAT', petugas: 'Admin' });
-    tambah('Pentasyarufan', { id: 'lpj2026', noBukti: 'BPT/202611/9001', tanggal: '2026-11-20', ashnaf: 'Fi Sabilillah', program: 'Penyaluran Infak - Sosial', sumberDana: 'Infak', namaPenerima: 'KLL Pundong', jumlah: 1000000, metode: 'Transfer Bank', statusSalur: 'Tersalur', keterangan: 'LPJ lama 2026', fundraising: 'Lazismu Daerah Bantul', bank: 'UMP Infak Sedekah', section: 'UMP LPJ INFAK', petugas: 'Admin' });
+    tambah('Pentasyarufan', { id: 'lpj2026', noBukti: 'BPT/202601/9001', tanggal: '2026-01-15', ashnaf: 'Fi Sabilillah', program: 'Penyaluran Infak - Sosial', sumberDana: 'Infak', namaPenerima: 'KLL Pundong', jumlah: 1000000, metode: 'Transfer Bank', statusSalur: 'Tersalur', keterangan: 'LPJ lama 2026', fundraising: 'Lazismu Daerah Bantul', bank: 'UMP Infak Sedekah', section: 'UMP LPJ INFAK', petugas: 'Admin' });
     tambah('Pentasyarufan', { id: 'lpj2026b', noBukti: 'BPT/202612/9002', tanggal: '2026-12-21', ashnaf: 'Amil', program: 'Biaya Operasional KL', sumberDana: 'Amil', namaPenerima: 'ULL Masjid Contoh', jumlah: 200000, metode: 'Transfer Bank', statusSalur: 'Tersalur', keterangan: 'LPJ lama kantor B', fundraising: 'Lazismu Daerah Bantul', bank: 'UMP Amil', section: 'UMP LPJ AMIL', petugas: 'Admin' });
   }
   cek('kode akses salah ditolak', /Kode akses tidak valid/i.test(await salah('apiUmpKLHalaman', ['KL-SALAH99'])));
@@ -211,10 +212,10 @@ const teksK = (k) => k.teks.map((x) => x.t).join(' ').replace(/\s+/g, ' ');
   // B.5 Simpan & kirim LPJ sah (4 dana campur, nota ganda, foto opsional, total kurang)
   {
     const rincian = [
-      { id: 'r_zakat', tanggal: '2026-12-29', uraian: 'Santunan fakir', nominal: 100000, dana: 'zakat', nota: [bk1] },
-      { id: 'r_umum', tanggal: '2026-12-29', uraian: 'Beli ATK rapat', nominal: 200000, dana: 'infak_umum', nota: [bk1, bk2], foto: [bkFoto] },
-      { id: 'r_terikat', tanggal: '2026-12-30', uraian: 'Obat pasien', nominal: 300000, dana: 'infak_terikat', pilar: 'Kesehatan', nota: [bkPdf] },
-      { id: 'r_amil', tanggal: '2026-12-30', uraian: 'BBM amil', nominal: 100000, dana: 'amil', nota: [bk1] }
+      { id: 'r_zakat', tanggal: HARI_INI_WIB, uraian: 'Santunan fakir', nominal: 100000, dana: 'zakat', nota: [bk1] },
+      { id: 'r_umum', tanggal: HARI_INI_WIB, uraian: 'Beli ATK rapat', nominal: 200000, dana: 'infak_umum', nota: [bk1, bk2], foto: [bkFoto] },
+      { id: 'r_terikat', tanggal: HARI_INI_WIB, uraian: 'Obat pasien', nominal: 300000, dana: 'infak_terikat', pilar: 'Kesehatan', nota: [bkPdf] },
+      { id: 'r_amil', tanggal: HARI_INI_WIB, uraian: 'BBM amil', nominal: 100000, dana: 'amil', nota: [bk1] }
     ];
     const draf = await rpc('apiUmpKLLpjSimpan', [KODE_A, idA, { pemohon: 'Budi Uji', kirim: false, rincian: rincian }]);
     cek('draf LPJ tersimpan: status tetap draf, total 700.000, sisa 300.000', draf.status === 'draf' && draf.totalRincian === 700000 && draf.sisa === 300000, { st: draf.status, t: draf.totalRincian, s: draf.sisa });
@@ -248,6 +249,13 @@ const teksK = (k) => k.teks.map((x) => x.t).join(' ').replace(/\s+/g, ' ');
 
   // B.8 Admin verifikasi: tiap rincian jadi 1 baris Pentasyarufan UMP LPJ
   {
+    const halSebelum = await rpc('apiUmpKLHalaman', [KODE_A]);
+    const rk0 = halSebelum.ringkasan;
+    const saldo0 = (await rpc('apiSaldoKLPublik', [KODE_A, ''])).total;
+    cek('ringkasan KL: saldoAkhir sama dengan apiSaldoKLPublik', Math.abs(Number(rk0.saldoAkhir) - Number(saldo0)) < 0.01, { rk0, saldo0 });
+    cek('ringkasan KL: belumLpj = umpKeluar - sudahLpj - umpKembali', Math.abs((rk0.umpKeluar - rk0.sudahLpj - rk0.umpKembali) - rk0.belumLpj) < 0.01, rk0);
+    cek('ringkasan KL: tahun mengikuti hari ini', rk0.tahun === HARI_INI_WIB.slice(0, 4), rk0.tahun);
+
     const sebelum = DB.sheets.Pentasyarufan.length;
     const ver = await rpc('apiUmpAdminVerifikasi', [T, idA]);
     const tambahRows = DB.sheets.Pentasyarufan.slice(sebelum).map((b) => {
@@ -270,8 +278,14 @@ const teksK = (k) => k.teks.map((x) => x.t).join(' ').replace(/\s+/g, ' ');
     const msgEdit = await salah('apiUmpKLLpjSimpan', [KODE_A, idA, { rincian: [] }]);
     cek('LPJ yang sudah diverifikasi tidak bisa diubah KL', /sudah diverifikasi/i.test(msgEdit), msgEdit);
 
-    const rinci = await rpc('apiSaldoKLRincian', [KODE_A, '2026-12']);
+    const rinci = await rpc('apiSaldoKLRincian', [KODE_A, HARI_INI_WIB.slice(0, 7)]);
     cek('Saldo KL tab setoran melihat 4 baris LPJ Rp700.000 dari web', (rinci.lpj || []).length === 4 && rinci.ringkas.lpj === 700000, { n: (rinci.lpj || []).length, lpj: rinci.ringkas.lpj });
+
+    const halSesudah = await rpc('apiUmpKLHalaman', [KODE_A]);
+    const rk1 = halSesudah.ringkasan;
+    cek('ringkasan KL membaca LPJ baru: sudahLpj naik 700.000, belumLpj turun 700.000, UMP tetap',
+      (rk1.sudahLpj - rk0.sudahLpj) === 700000 && (rk0.belumLpj - rk1.belumLpj) === 700000 && rk1.umpKeluar === rk0.umpKeluar,
+      { rk0, rk1 });
   }
 
   // B.9 Setelan data lama 2026

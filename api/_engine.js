@@ -3797,9 +3797,28 @@ async function apiUmpKLHalaman(kode){
     lpjLama.sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
   }
 
+  /* Ringkasan halaman /ump-kl: saldo akhir, UMP, dan UMP belum LPJ (dibaca dari
+     data LPJ). Angka UMP/LPJ memakai _rekapUmpLpjKantor, jalur yang sama dengan
+     menu Saldo KLL/ULL dan tab Setoran, supaya tidak bisa berbeda. */
+  var hariIniUmp = _umpHariIni();
+  var ringkasan = { tahun: hariIniUmp.slice(0, 4), saldoAkhir: 0, umpKeluar: 0, umpKembali: 0, sudahLpj: 0, belumLpj: 0 };
+  var be = _belumLpjKantor(_rekapUmpLpjKantor(hariIniUmp, layList), kantor.nama, layList);
+  ringkasan.umpKeluar = be.keluar;
+  ringkasan.umpKembali = be.kembali;
+  ringkasan.sudahLpj = be.lpj;
+  ringkasan.belumLpj = be.belum;
+  /* Sampai kosong = semua tanggal, sama dengan apiSaldoKLPublik(kode, '') yang
+     mengisi kartu Saldo akhir di halaman, supaya kedua angka tidak bisa beda. */
+  var sd = _saldoAnalisaUntuk(null, '', '', true);
+  var kunciKantorUmp = _umpKunciKantor(kantor, layList);
+  (sd.daftar || []).forEach(function(x){
+    if (_kunciKantor(x.nama, layList) === kunciKantorUmp) ringkasan.saldoAkhir = Number(x.total) || 0;
+  });
+
   return {
     kantor: kantor,
-    hariIni: _umpHariIni(),
+    hariIni: hariIniUmp,
+    ringkasan: ringkasan,
     pengajuan: pengajuan,
     uangMuka: uangMuka,
     uangMukaLama: uangMukaLama,
