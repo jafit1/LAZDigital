@@ -156,6 +156,7 @@ var NAV_ICONS={
   saldoDaerahRinci: navIcon('<path d="M4 20h16M6 20V9m6 11V4m6 16v-7"/><path d="M3 9h7M9 4h7M15 13h6"/>'),
   saldoKantorRinci: navIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/>'),
   kodeAksesKL: navIcon('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>'),
+  umpkl: navIcon('<path d="M4 5.5h16v13H4z"/><path d="M8 9.5h8M8 12.5h5"/><path d="M8 15.5h8"/>'),
   broadcast: navIcon('<path d="M4 11.5a7.5 7.5 0 1 1 3.2 6.15L3.5 20l1-3.4A7.4 7.4 0 0 1 4 11.5z"/><path d="M8.5 10.5h7"/><path d="M8.5 13.5h4.5"/>'),
   fundraising: navIcon('<path d="M12 20s-7-4.3-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.7 12 20 12 20z"/>'),
   ai: navIcon('<path d="M11 3.5 12.7 8.3 17.5 10 12.7 11.7 11 16.5 9.3 11.7 4.5 10 9.3 8.3z"/><path d="M17.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'),
@@ -182,6 +183,7 @@ var MENU=[
   {id:'kll',label:'Saldo KLL & ULL',ic:NAV_ICONS.kll,mod:'saldokll',grup:'Kas & Saldo'},
   {id:'saldoDaerahRinci',label:'Saldo Daerah Bantul (Rinci)',ic:NAV_ICONS.saldoDaerahRinci,mod:'saldoDaerahRinci',grup:'Kas & Saldo'},
   {id:'saldoKantorRinci',label:'Saldo KLL & ULL (Rinci)',ic:NAV_ICONS.saldoKantorRinci,mod:'saldoKantorRinci',grup:'Kas & Saldo'},
+  {id:'umpkl',label:'UMP & LPJ KL/UL',ic:NAV_ICONS.umpkl,mod:'pentasyarufan',grup:'Kas & Saldo'},
   {id:'fundraising',label:'Fundraising',ic:NAV_ICONS.fundraising,mod:'fundraising',url:'/fund.html',grup:'Program & Konten'},
   {id:'broadcast',label:'Broadcast',ic:NAV_ICONS.broadcast,mod:'broadcast',url:'/blast.html',grup:'Program & Konten'},
   {id:'media',label:'Media & Desain',ic:NAV_ICONS.media,mod:'media',url:'/media.html',grup:'Program & Konten'},
@@ -658,7 +660,7 @@ function _goInti(view){window.REK_HOST='';window.LAY_HOST='';document.querySelec
      ikut menyorot tab Saldo karena masih satu keluarga kas. */
   var petaTab={dashboard:'dashboard',penghimpunan:'penghimpunan',pentasyarufan:'pentasyarufan',saldo:'saldo',kll:'saldo',donatur:'donatur'};
   document.querySelectorAll('#hpTabbar .hp-tab').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tab')===(petaTab[view]||''));});
-  closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
+  closeSidebar();window.__viewAnim=true;var c=el('content');if(c){c.classList.remove('view-anim','view-enter');c.classList.add('view-leaving');}({dashboard:viewDashboard,penghimpunan:viewPenghimpunan,pentasyarufan:viewPentasyarufan,saldo:viewSaldo,kll:viewKll,saldoDaerahRinci:viewSaldoDaerahRinci,saldoKantorRinci:viewSaldoKantorRinci,umpkl:viewUmpKL,donatur:viewDonatur,laporan:viewLaporan,rekening:viewRekening,layanan:viewLayanan,users:viewUsers,settings:viewSettings,kodeAksesKL:viewKodeAksesKL,log:viewLog}[view]||viewDashboard)();window.__goGulir=(window.__goGulir||function(){try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}})();}
 
 /* ============ SALDO RINCI PER KONSOLIDASI / POS DANA ============
    Angka pembuka diambil dari sheet Analisa [2025] DATA-transaksi.xlsx
@@ -736,6 +738,7 @@ function viewKodeAksesKL(){
     + '<button class="btn btn-sm" onclick="eksporKodeKL()">Unduh CSV</button>'
     + '<button class="btn btn-sm" onclick="cetakKartuKL()">Cetak kartu akses</button>'
     + '<button class="btn btn-sm" onclick="salinLinkKL()">Salin link publik</button>'
+    + '<button class="btn btn-sm" onclick="salinLinkUmpKL()">Salin link UMP &amp; LPJ</button>'
     + '<span class="muted" id="kodeKLInfo" style="font-size:12px"></span></div>'
     + '<div id="kodeKLTabel" style="margin-top:12px"><div class="muted">Memuat kode...</div></div></div>';
   muatKodeKL();
@@ -781,6 +784,307 @@ function salinLinkKL(){
   var link=location.origin+'/saldo-kl.html';
   if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function(){toast('Link tersalin');});
   else toast(link);
+}
+function salinLinkUmpKL(){
+  var link=location.origin+'/ump-kl';
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function(){toast('Link UMP & LPJ tersalin');});
+  else toast(link);
+}
+
+/* ===== UMP & LPJ KLL/ULL (pemilik, 29 Desember 2026) =====
+   KL/UL mengajukan UMP dan mengisi LPJ di /saldo-kl.html dengan kode akses.
+   Di sini admin melihat semua pengajuan, memeriksa rincian/nota,
+   memverifikasi, mengunduh PDF, dan mengunduh data Excel. */
+var UMP_ADMIN = null, UMP_ADMIN_STATUS = 'semua', UMP_ADMIN_CARI = '';
+var UMP_STATUS_LABEL = { draf: 'Draf', dikirim: 'Dikirim', diverifikasi: 'Diverifikasi' };
+var UMP_DANA_LABEL = { zakat: 'Zakat', infak_umum: 'Infak Umum', infak_terikat: 'Infak Terikat', amil: 'Amil' };
+
+function _umpAdminCari(id){
+  var list = (UMP_ADMIN && UMP_ADMIN.daftar) || [];
+  for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+  return null;
+}
+function _umpAdminDanaLabel(kode, pilar){
+  var l = UMP_DANA_LABEL[kode] || kode || '-';
+  if (kode === 'infak_terikat' && pilar) l += ' - ' + pilar;
+  return l;
+}
+function _umpAdminBadge(status){
+  var s = String(status || 'draf');
+  var kelas = s === 'diverifikasi' ? 'badge green' : (s === 'dikirim' ? 'badge' : 'badge grey');
+  return '<span class="' + kelas + '">' + esc(UMP_STATUS_LABEL[s] || s) + '</span>';
+}
+function _umpAdminFormRows(rec){
+  var f = rec && rec.formulir; if (!f) return [];
+  var U = window.LZUmp || {};
+  var pilar = U.PILAR || [], biaya = U.BIAYA || [], asnaf = U.ASNAF_ZAKAT || [];
+  var out = [];
+  if (f.form && f.form.a) (f.a || []).forEach(function(r, i){
+    if (Number(r && r.jumlah) > 0) out.push({ form: 'F-08-A', uraian: (asnaf[i] || ('Asnaf ' + (i + 1))) + (r.pilar ? ' - ' + r.pilar : ''), jumlah: Number(r.jumlah) });
+  });
+  if (f.form && f.form.b) (f.b || []).forEach(function(r, i){
+    if (Number(r && r.jumlah) > 0) out.push({ form: 'F-08-B', uraian: (pilar[i] || ('Pilar ' + (i + 1))) + (r.asnaf ? ' · asnaf ' + r.asnaf : '') + (r.rincian ? ' · ' + r.rincian : ''), jumlah: Number(r.jumlah) });
+  });
+  if (f.form && f.form.c) (f.c || []).forEach(function(r, i){
+    if (Number(r && r.jumlah) > 0) out.push({ form: 'F-08-C', uraian: (pilar[i] || ('Pilar ' + (i + 1))) + (r.asnaf ? ' · asnaf ' + r.asnaf : '') + (r.rincian ? ' · ' + r.rincian : ''), jumlah: Number(r.jumlah) });
+  });
+  if (f.form && f.form.d) (f.d || []).forEach(function(r, i){
+    if (Number(r && r.jumlah) > 0) out.push({ form: 'F-08-D', uraian: (biaya[i] || ('Pos ' + (i + 1))) + (r.rincian ? ' · ' + r.rincian : ''), jumlah: Number(r.jumlah) });
+  });
+  return out;
+}
+function viewUmpKL(){
+  var c = el('content'); if (!c) return;
+  c.innerHTML = '<div class="page-head"><div><h1>UMP &amp; LPJ KL/UL</h1>'
+    + '<div class="desc">Pengajuan uang muka program (F-08 A/B/C/D) dan laporan pertanggungjawaban (LPJ) dari seluruh KLL/ULL</div></div></div>'
+    + '<div id="umpAdminBody"><div class="muted" style="padding:20px 0">Memuat...</div></div>';
+  umpAdminMuat();
+}
+function umpAdminMuat(){
+  return gas('apiUmpAdminDaftar')(TOKEN).then(function(d){
+    UMP_ADMIN = d;
+    renderUmpAdmin();
+  }).catch(handleErr);
+}
+function umpAdminSaring(){
+  var s = el('umpAdminStatus'); UMP_ADMIN_STATUS = s ? s.value : 'semua';
+  var q = el('umpAdminCari'); UMP_ADMIN_CARI = q ? q.value : '';
+  renderUmpAdmin();
+}
+function umpAdminSetelLama(cek){
+  gas('apiUmpAdminSetelan')(TOKEN, { tampilkanLama: !!cek }).then(function(r){
+    if (UMP_ADMIN) UMP_ADMIN.tampilkanLama = !!r.tampilkanLama;
+    toast(r.tampilkanLama ? 'Data 2026 ditampilkan di halaman KL/UL' : 'Data 2026 disembunyikan di halaman KL/UL');
+    renderUmpAdmin();
+  }).catch(function(e){ handleErr(e); renderUmpAdmin(); });
+}
+function renderUmpAdmin(){
+  var host = el('umpAdminBody'); if (!host || !UMP_ADMIN) return;
+  var d = UMP_ADMIN, semua = d.daftar || [];
+  var q = String(UMP_ADMIN_CARI || '').toLowerCase().trim();
+  var list = semua.filter(function(r){
+    if (UMP_ADMIN_STATUS !== 'semua' && String(r.status) !== UMP_ADMIN_STATUS) return false;
+    if (!q) return true;
+    return [r.nomor, r.kantor, r.pemohon, r.tipe, r.status].join(' ').toLowerCase().indexOf(q) >= 0;
+  });
+  var jumlah = function(f){ return semua.filter(f).length; };
+  var totalDiajukan = semua.reduce(function(a, r){ return a + (Number(r.nominalDiajukan) || 0); }, 0);
+  var totalLpj = semua.reduce(function(a, r){ return a + (Number(r.totalRincian) || 0); }, 0);
+  var bolehSetel = canDo('settings', 'edit');
+  var bolehVerif = canDo('pentasyarufan', 'create') || canDo('pentasyarufan', 'edit');
+
+  var h = '<div class="card" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">'
+    + '<label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin:0;cursor:pointer;flex:1 1 320px">'
+    + '<input type="checkbox" id="umpAdminSetelLama"' + (d.tampilkanLama ? ' checked' : '') + (bolehSetel ? '' : ' disabled') + ' onchange="umpAdminSetelLama(this.checked)">'
+    + ' Tampilkan data UangMuka dan LPJ 2026 di halaman KL/UL</label>'
+    + '<span class="muted" style="font-size:11.5px;line-height:1.5">Berlaku untuk semua kantor. Data 2026 hanya arsip; pengajuan dan LPJ baru dimulai 2027.</span>'
+    + (bolehSetel ? '' : '<span class="muted" style="font-size:11.5px">Butuh izin ubah Pengaturan.</span>')
+    + '</div>';
+
+  h += '<div class="kpis-v2 saldo-kpi" style="margin-bottom:12px">'
+    + _kartuKll('Pengajuan UMP', '#3b82f6', SVG_ICONS.arrowDown, semua.length)
+    + _kartuKll('Menunggu Verifikasi', 'var(--accent)', SVG_ICONS.arrowUp, jumlah(function(r){ return r.status === 'dikirim'; }))
+    + _kartuKll('Total Diajukan', 'var(--green)', SVG_ICONS.wallet, totalDiajukan)
+    + _kartuKll('Total Realisasi LPJ', '#8b5cf6', SVG_ICONS.wallet, totalLpj)
+    + '</div>';
+
+  h += '<div class="card" style="padding:12px 14px;margin-bottom:12px">'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
+    + '<div class="field" style="margin:0;min-width:150px"><label for="umpAdminStatus">Status</label>'
+    + '<select id="umpAdminStatus" onchange="umpAdminSaring()">'
+    + ['semua', 'draf', 'dikirim', 'diverifikasi'].map(function(s){ return '<option value="' + s + '"' + (UMP_ADMIN_STATUS === s ? ' selected' : '') + '>' + (s === 'semua' ? 'Semua' : UMP_STATUS_LABEL[s]) + '</option>'; }).join('')
+    + '</select></div>'
+    + '<div class="field" style="margin:0;min-width:200px;flex:1 1 220px"><label for="umpAdminCari">Cari nomor, kantor, pemohon</label>'
+    + '<input id="umpAdminCari" value="' + esc(UMP_ADMIN_CARI) + '" autocomplete="off"></div>'
+    + '<button type="button" class="btn btn-sm" style="height:36px" onclick="umpAdminSaring()">Terapkan</button>'
+    + '<button type="button" class="btn btn-primary btn-sm" style="height:36px" onclick="umpAdminUnduhData()">Unduh Data (Excel)</button>'
+    + '<span class="muted" style="font-size:11.5px;margin-left:auto">Draf ' + jumlah(function(r){ return r.status === 'draf'; }) + ' · Dikirim ' + jumlah(function(r){ return r.status === 'dikirim'; }) + ' · Diverifikasi ' + jumlah(function(r){ return r.status === 'diverifikasi'; }) + '</span>'
+    + '</div></div>';
+
+  if (!list.length) {
+    h += '<div class="card muted" style="padding:22px;text-align:center">Belum ada pengajuan UMP yang cocok.</div>';
+  } else {
+    h += '<div class="tabel-geser"><table><thead><tr>'
+      + '<th>Nomor</th><th>Tanggal</th><th>Kantor</th><th>Sumber</th><th style="text-align:right">Diajukan</th>'
+      + '<th style="text-align:right">Realisasi LPJ</th><th style="text-align:right">Sisa</th><th>Status</th><th>Aksi</th>'
+      + '</tr></thead><tbody>';
+    list.forEach(function(r){
+      var sisa = Math.max(0, (Number(r.nominalDiajukan) || 0) - (Number(r.totalRincian) || 0));
+      h += '<tr>'
+        + '<td style="white-space:nowrap"><b>' + esc(r.nomor || r.id) + '</b><div class="muted" style="font-size:10.5px">' + esc(r.tipe || '') + ' · ' + ((r.rincian || []).length) + ' rincian</div></td>'
+        + '<td style="white-space:nowrap">' + esc(r.tanggal || '-') + '</td>'
+        + '<td>' + esc(r.kantor || '-') + '</td>'
+        + '<td style="white-space:nowrap">' + (r.sumber === 'uangmuka' ? ('Uang Muka<br><span class="muted" style="font-size:10.5px">' + esc((r.uangMuka && r.uangMuka.tanggal) || '') + '</span>') : 'Pengajuan F-08') + '</td>'
+        + '<td style="text-align:right;white-space:nowrap">' + rp(r.nominalDiajukan) + '</td>'
+        + '<td style="text-align:right;white-space:nowrap">' + rp(r.totalRincian) + '</td>'
+        + '<td style="text-align:right;white-space:nowrap">' + rp(sisa) + '</td>'
+        + '<td>' + _umpAdminBadge(r.status) + '</td>'
+        + '<td style="white-space:nowrap">'
+        + '<button type="button" class="btn btn-xs btn-ghost" onclick="umpAdminDetail(\'' + esc(r.id) + '\')">Detail</button> '
+        + '<button type="button" class="btn btn-xs btn-ghost" onclick="umpAdminPdf(\'' + esc(r.id) + '\')">PDF LPJ</button> '
+        + (r.status === 'dikirim' && bolehVerif ? '<button type="button" class="btn btn-xs btn-primary" onclick="umpAdminVerifikasi(\'' + esc(r.id) + '\')">Verifikasi</button>' : '')
+        + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  host.innerHTML = h;
+}
+function _umpAdminHtmlPasang(label, nilai){
+  return '<div style="min-width:0"><div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">' + esc(label) + '</div><div style="font-size:13px;font-weight:600;overflow-wrap:anywhere">' + nilai + '</div></div>';
+}
+function umpAdminDetail(id){
+  var rec = _umpAdminCari(id); if (!rec) { toast('Data tidak ditemukan', true); return; }
+  var h = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 16px;margin-bottom:12px">'
+    + _umpAdminHtmlPasang('Nomor', esc(rec.nomor || rec.id))
+    + _umpAdminHtmlPasang('Kantor', esc(rec.kantor || '-') + ' (' + esc(rec.tipe || '') + ')')
+    + _umpAdminHtmlPasang('Tanggal Pengajuan', esc(rec.tanggal || '-'))
+    + _umpAdminHtmlPasang('Pemohon', esc(rec.pemohon || '-'))
+    + _umpAdminHtmlPasang('Sumber Nominal', rec.sumber === 'uangmuka' ? ('Uang Muka ' + esc((rec.uangMuka && rec.uangMuka.tanggal) || '')) : 'Pengajuan F-08')
+    + _umpAdminHtmlPasang('Nominal Diajukan', rp(rec.nominalDiajukan))
+    + _umpAdminHtmlPasang('Total Realisasi LPJ', rp(rec.totalRincian))
+    + _umpAdminHtmlPasang('Sisa Belum Di-LPJ', rp(Math.max(0, (Number(rec.nominalDiajukan) || 0) - (Number(rec.totalRincian) || 0))))
+    + _umpAdminHtmlPasang('Status', _umpAdminBadge(rec.status))
+    + _umpAdminHtmlPasang('Dikirim', esc(rec.dikirim || '-'))
+    + _umpAdminHtmlPasang('Diverifikasi', rec.diverifikasi ? (esc(rec.diverifikasi) + (rec.diverifikasiOleh ? ' oleh ' + esc(rec.diverifikasiOleh) : '')) : '-')
+    + '</div>';
+  if (rec.sumber === 'uangmuka' && rec.uangMuka) {
+    h += '<div class="card" style="padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.6">'
+      + '<b>Dari Uang Muka tercatat:</b> ' + esc(rec.uangMuka.tanggal || '-') + ' · ' + esc(_umpAdminDanaLabel(String(rec.uangMuka.dana || '').toLowerCase(), '')) + ' · ' + rp(rec.uangMuka.nominal)
+      + '<br>' + esc(rec.uangMuka.keterangan || '-') + (rec.uangMuka.akun ? ' · ' + esc(rec.uangMuka.akun) : '') + '</div>';
+  }
+  var formRows = _umpAdminFormRows(rec);
+  if (formRows.length) {
+    h += '<div style="font-weight:700;font-size:13px;margin:10px 0 6px">Formulir Pengajuan (F-08)</div>'
+      + '<div class="tabel-geser"><table><thead><tr><th>Formulir</th><th>Uraian</th><th style="text-align:right">Jumlah</th></tr></thead><tbody>';
+    formRows.forEach(function(x){
+      h += '<tr><td>' + esc(x.form) + '</td><td>' + esc(x.uraian) + '</td><td style="text-align:right;white-space:nowrap">' + rp(x.jumlah) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  var rinc = rec.rincian || [];
+  h += '<div style="font-weight:700;font-size:13px;margin:14px 0 6px">Rincian Penggunaan LPJ (' + rinc.length + ' baris)</div>';
+  if (!rinc.length) h += '<div class="muted">Belum ada rincian penggunaan.</div>';
+  else {
+    h += '<div class="tabel-geser"><table><thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Sumber Dana</th><th style="text-align:right">Nominal</th><th>Lampiran</th></tr></thead><tbody>';
+    rinc.forEach(function(r, i){
+      var nota = r.nota || [], foto = r.foto || [];
+      h += '<tr><td>' + (i + 1) + '</td><td style="white-space:nowrap">' + esc(r.tanggal || '-') + '</td>'
+        + '<td style="min-width:170px">' + esc(r.uraian || '-') + '</td>'
+        + '<td>' + esc(_umpAdminDanaLabel(r.dana, r.pilar)) + '</td>'
+        + '<td style="text-align:right;white-space:nowrap">' + rp(r.nominal) + '</td>'
+        + '<td style="min-width:170px">'
+        + nota.map(function(f){ return '<div><button type="button" class="btn btn-xs btn-ghost" style="text-align:left" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Nota: ' + esc(f.nama || 'berkas') + '</button></div>'; }).join('')
+        + foto.map(function(f){ return '<div><button type="button" class="btn btn-xs btn-ghost" style="text-align:left" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Foto: ' + esc(f.nama || 'berkas') + '</button></div>'; }).join('')
+        + (!nota.length && !foto.length ? '<span class="muted">-</span>' : '')
+        + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  if (rec.verifikasi && rec.verifikasi.baris && rec.verifikasi.baris.length) {
+    h += '<div style="font-weight:700;font-size:13px;margin:14px 0 6px">Baris Pentasyarufan Hasil Verifikasi</div>'
+      + '<div class="tabel-geser"><table><thead><tr><th>No Bukti</th><th>Section</th><th>Program</th><th style="text-align:right">Jumlah</th></tr></thead><tbody>';
+    rec.verifikasi.baris.forEach(function(b){
+      h += '<tr><td style="white-space:nowrap">' + esc(b.noBukti || '-') + '</td><td>' + esc(b.section || '-') + '</td><td>' + esc(b.program || '-') + '</td><td style="text-align:right;white-space:nowrap">' + rp(b.jumlah) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  var kaki = '<button type="button" class="btn btn-ghost" onclick="closeModal()">Tutup</button>'
+    + (rec.formulir ? '<button type="button" class="btn" onclick="umpAdminF08(\'' + esc(rec.id) + '\')">Unduh Formulir F-08</button>' : '')
+    + '<button type="button" class="btn btn-primary" onclick="umpAdminPdf(\'' + esc(rec.id) + '\')">Unduh PDF LPJ</button>';
+  openModal('Detail UMP & LPJ ' + (rec.nomor || ''), h, kaki);
+}
+function umpAdminBerkas(id){
+  gas('apiUmpAdminBerkasAmbil')(TOKEN, id).then(function(b){
+    var bin = atob(String(b.isi || ''));
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var blob = new Blob([arr], { type: b.mime || 'application/octet-stream' });
+    var url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener');
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  }).catch(handleErr);
+}
+function _umpAdminMuatGambar(src){
+  return new Promise(function(ok){
+    if (!src) return ok(null);
+    var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = src;
+  });
+}
+function _umpAdminUnduhBlob(blob, nama){
+  var a = document.createElement('a'), u = URL.createObjectURL(blob);
+  a.href = u; a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(u); }, 30000);
+}
+function umpAdminPdf(id){
+  var rec = _umpAdminCari(id); if (!rec) return;
+  if (!window.UmpLPJ || !window.LZPdf) { toast('Pembuat PDF belum termuat, coba lagi sebentar', true); return; }
+  toast('Menyiapkan PDF LPJ...');
+  window.UmpLPJ.buatPdf(rec, {
+    ambilBerkas: function(bid){ return gas('apiUmpAdminBerkasAmbil')(TOKEN, bid); },
+    ttdGambar: (rec.formulir && rec.formulir.ttd && rec.formulir.ttd.jenis === 'digital') ? rec.formulir.ttd.gambar : ''
+  }).then(function(blob){
+    _umpAdminUnduhBlob(blob, window.UmpLPJ.namaBerkas(rec));
+    toast('PDF LPJ terunduh');
+  }).catch(handleErr);
+}
+function umpAdminF08(id){
+  var rec = _umpAdminCari(id); if (!rec || !rec.formulir) return;
+  if (!window.LZUmp || !window.LZPdf) { toast('Pembuat PDF belum termuat, coba lagi sebentar', true); return; }
+  var s = window.LZUmp.bersihkan(JSON.parse(JSON.stringify(rec.formulir)));
+  _umpAdminMuatGambar(s.ttd && s.ttd.jenis === 'digital' ? s.ttd.gambar : '').then(function(img){
+    var hal = window.LZUmp.halamanKanvas(s, function(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, img);
+    return window.LZPdf.buat(hal.map(function(c){ return c.toDataURL('image/jpeg', 0.92); }), { lebar: 595.28, tinggi: 841.89, margin: 0 });
+  }).then(function(blob){
+    _umpAdminUnduhBlob(blob, window.LZUmp.namaBerkas(s));
+    toast('PDF Formulir F-08 terunduh');
+  }).catch(handleErr);
+}
+function umpAdminVerifikasi(id){
+  var rec = _umpAdminCari(id); if (!rec) return;
+  var n = (rec.rincian || []).length;
+  confirmDialog({
+    title: 'Verifikasi LPJ?',
+    message: 'LPJ ' + (rec.nomor || '') + ' (' + (rec.kantor || '') + ') akan diverifikasi. ' + n + ' baris rincian senilai ' + rp(rec.totalRincian) + ' akan dicatat ke Pentasyarufan sebagai UMP LPJ sesuai dananya.',
+    okText: 'Verifikasi', cancelText: 'Batal'
+  }).then(function(ok){
+    if (!ok) return;
+    gas('apiUmpAdminVerifikasi')(TOKEN, id).then(function(){
+      toast('LPJ diverifikasi dan dicatat ke Pentasyarufan');
+      return umpAdminMuat();
+    }).catch(handleErr);
+  });
+}
+function umpAdminUnduhData(){
+  if (!UMP_ADMIN) return;
+  if (!siapXLSX()) return;
+  var semua = UMP_ADMIN.daftar || [];
+  var aoaP = [['Nomor','Tanggal Pengajuan','Kantor','Tipe','Sumber','UangMuka Tanggal','UangMuka Dana','UangMuka Nominal','Pemohon','Nominal Diajukan','Total LPJ','Sisa Belum Di-LPJ','Jumlah Rincian','Status','Dibuat','Dikirim','Diverifikasi','Diverifikasi Oleh']];
+  var aoaR = [['Nomor Pengajuan','Kantor','Status LPJ','No','Tanggal Rincian','Uraian','Sumber Dana','Pilar','Nominal','Nama Nota','Nama Foto','No Bukti Pentasyarufan']];
+  semua.forEach(function(r){
+    aoaP.push([
+      r.nomor || r.id, r.tanggal || '', r.kantor || '', r.tipe || '', r.sumber === 'uangmuka' ? 'Uang Muka' : 'Pengajuan F-08',
+      (r.uangMuka && r.uangMuka.tanggal) || '', (r.uangMuka && r.uangMuka.dana) || '', (r.uangMuka && Number(r.uangMuka.nominal)) || '',
+      r.pemohon || '', Number(r.nominalDiajukan) || 0, Number(r.totalRincian) || 0,
+      Math.max(0, (Number(r.nominalDiajukan) || 0) - (Number(r.totalRincian) || 0)),
+      (r.rincian || []).length, UMP_STATUS_LABEL[r.status] || r.status || '', r.dibuat || '', r.dikirim || '', r.diverifikasi || '', r.diverifikasiOleh || ''
+    ]);
+    var petaV = {};
+    ((r.verifikasi && r.verifikasi.baris) || []).forEach(function(b){ petaV[String(b.rincianId)] = b.noBukti || ''; });
+    (r.rincian || []).forEach(function(x, i){
+      aoaR.push([
+        r.nomor || r.id, r.kantor || '', UMP_STATUS_LABEL[r.status] || r.status || '', i + 1, x.tanggal || '', x.uraian || '',
+        UMP_DANA_LABEL[x.dana] || x.dana || '', x.pilar || '', Number(x.nominal) || 0,
+        (x.nota || []).map(function(f){ return f.nama || ''; }).join('; '),
+        (x.foto || []).map(function(f){ return f.nama || ''; }).join('; '),
+        petaV[String(x.id)] || ''
+      ]);
+    });
+  });
+  var wb = window.XLSX.utils.book_new();
+  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(aoaP), 'Pengajuan UMP');
+  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.aoa_to_sheet(aoaR), 'Rincian LPJ');
+  window.XLSX.writeFile(wb, 'UMP-LPJ-KL-UL_' + today() + '.xlsx');
+  toast('Data UMP dan LPJ diunduh sebagai Excel');
 }
 
 /* ===== KARTU AKSES KL UNTUK DICETAK =====
@@ -1183,7 +1487,10 @@ function openLinkHarian(){
         /* Pengajuan UMP (26 Oktober 2026) memakai token link KLL/ULL yang sama. */
         + (j === 'kantor' && x.aktif ? '<div class="muted lh-admin-k" style="margin-top:10px">Pengajuan UMP untuk KL/ULL (formulir F-08-C dan F-08-D, isian tersimpan di browser masing-masing):</div>'
           + '<div class="link-box"><input id="lhUrl_ump" readonly value="' + esc(urlUmp) + '">'
-          + '<button class="btn btn-sm btn-primary" onclick="salinLinkHarian(\'ump\')">Salin</button></div>' : '')
+          + '<button class="btn btn-sm btn-primary" onclick="salinLinkHarian(\'ump\')">Salin</button></div>'
+          + '<div class="muted lh-admin-k" style="margin-top:8px">Pengajuan &amp; LPJ UMP baru (pakai kode akses KL yang sama dengan saldo):</div>'
+          + '<div class="link-box"><input id="lhUrl_umpkl" readonly value="' + esc(location.origin + '/ump-kl') + '">'
+          + '<button class="btn btn-sm btn-primary" onclick="salinLinkHarian(\'umpkl\')">Salin</button></div>' : '')
         + '</div>';
     };
     var b = '<p class="muted" style="margin:0 0 12px;font-size:12.5px">Alamatnya pendek (…/h/abcd1234), jadi enak dikirim lewat WhatsApp atau ditempel di kartu. '

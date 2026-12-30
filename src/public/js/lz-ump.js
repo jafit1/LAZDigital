@@ -571,6 +571,7 @@
 
   akar.LZUmp = {
     KUNCI: KUNCI, KUNCI_DAFTAR: KUNCI_DAFTAR, MAKS_RP: MAKS_RP, PANJANG: PANJANG, PILAR: PILAR, BIAYA: BIAYA, ASNAF: ASNAF, ASNAF_ZAKAT: ASNAF_ZAKAT, VA_BANK: VA_BANK, A4: A4, PX_MM: PX_MM,
+    pena: pena,
     esc: esc, angka: angka, fmt: fmt, sahTanggal: sahTanggal, tanggalPanjang: tanggalPanjang, sahTtd: sahTtd, labelKantor: labelKantor,
     baru: baru, bersihkan: bersihkan, total: total, periksa: periksa, bersihkanLatar: bersihkanLatar,
     gambarHalaman: gambarHalaman, halamanKanvas: halamanKanvas, namaBerkas: namaBerkas, pesanWa: pesanWa,

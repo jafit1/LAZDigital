@@ -44,6 +44,10 @@
       "dest": "/ump.html?k=$1"
     },
     {
+      "src": "/ump-kl",
+      "dest": "/saldo-kl.html?tab=ump"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/api/$1"
     },

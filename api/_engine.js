@@ -1,5 +1,6 @@
 // ====== Google Apps Script SHIM (Node) ======
 const crypto = require('crypto');
+const ump = require('../lib/ump/ump.js');
 let DB = { sheets:{}, props:{} };
 /* ===== PEMUATAN BERTAHAP (dipakai lib/laz-pg.js) =====
    Mode lama: seluruh basis data ada di memori sebagai satu bongkah, jadi
@@ -475,7 +476,7 @@ function apiMe(t){ return sanitizeUser(authUser(t)); }
    pengguna (uf_*, diubah lewat apiUpdateMyProfile oleh pemiliknya). Dulu
    apiSaveSettings menerima semuanya, jadi pemegang izin Pengaturan bisa
    membuka kunci login orang, mengganti token publik, atau foto orang lain. */
-function _kunciSistem(k){ k = String(k); return /^lg_/.test(k) || /^uf_/.test(k) || /^um_/.test(k) || /^lhToken/.test(k) || /^lhKode/.test(k) || k === 'publicToken' || k === 'publicEnabled' || k === 'aliasKantor'; }
+function _kunciSistem(k){ k = String(k); return /^lg_/.test(k) || /^uf_/.test(k) || /^um_/.test(k) || /^lhToken/.test(k) || /^lhKode/.test(k) || k === 'publicToken' || k === 'publicEnabled' || k === 'aliasKantor' || k === 'umpTampilkanLama'; }
 /* Settings yang boleh dikirim ke peramban. Catatan penguncian login tidak
    pernah dikirim; token publik hanya ke pemegang izin lihat Pengaturan (dan
    lewat apiGetPublicLinkInfo). Dulu apiBootstrap mengirim semuanya ke setiap
@@ -3712,6 +3713,238 @@ function apiSaldoKLPublik(kode, sampai){
   if (!cocok) throw new Error('Saldo untuk kantor ini belum tersedia.');
   return { nama:e.nama, tipe:e.tipe, sampai:d.sampai, total:cocok.total, pembuka:cocok.pembuka,
     dana:cocok.dana, diperbarui:new Date().toISOString() };
+}
+
+/* ============================================================
+   PENGAJUAN UMP & LPJ KLL/ULL (pemilik, 29 Desember 2026)
+   Halaman /saldo-kl.html memakai kode akses KL yang sama (kodeAksesKL).
+   Pengajuan memakai formulir F-08 A/B/C/D atau memilih baris UangMuka yang
+   sudah tercatat. Rincian LPJ tiap baris memilih sumber dana (Zakat, Infak
+   Umum, Infak Terikat + pilar, Amil), wajib nota/kwitansi, opsional foto.
+   Total rincian boleh kurang dari nominal diajukan (sisa ditampilkan) tetapi
+   tidak boleh lebih. Admin memverifikasi, lalu tiap baris rincian ditulis
+   sebagai satu baris Pentasyarufan seksi UMP LPJ sesuai dananya.
+   ============================================================ */
+function _umpHariIni(){ return new Date(Date.now() + 7*3600e3).toISOString().slice(0,10); }
+function _umpTampilkanLama(){ return String(getSetting('umpTampilkanLama') || '') === 'true'; }
+function _umpKantorDariKode(kode){
+  var e = _entriKodeKL(kode);
+  var layList = readAll(SHEETS.LAYANAN) || [];
+  var lay = null;
+  for (var i=0;i<layList.length;i++){
+    if (String(_layLabel(layList[i])).toLowerCase() === String(e.nama || '').toLowerCase()) { lay = layList[i]; break; }
+  }
+  if (!lay) { var pd = _padanLayanan(e.nama, layList); if (pd && pd.lay) lay = pd.lay; }
+  return { nama: e.nama, tipe: e.tipe, layananId: lay ? lay.id : '' };
+}
+function _umpKunciKantor(kantor, layList){
+  layList = layList || readAll(SHEETS.LAYANAN) || [];
+  return _kunciBarisKantor(kantor.nama, '', layList);
+}
+function _umpBarisKantorLama(r, kantor, layList){
+  layList = layList || readAll(SHEETS.LAYANAN) || [];
+  return _kunciBarisKantor(r.layanan, r.keterangan, layList) === _umpKunciKantor(kantor, layList);
+}
+function _umpBarisKantorLpj(r, kantor, layList){
+  layList = layList || readAll(SHEETS.LAYANAN) || [];
+  return _kunciBarisKantor(r.namaPenerima, r.keterangan, layList) === _umpKunciKantor(kantor, layList);
+}
+
+/* Pintu publik untuk /saldo-kl.html: satu panggilan mengembalikan seluruh
+   data kantor yang sedang login dengan kodenya (pengajuan baru, daftar UangMuka
+   yang bisa di-LPJ-kan, dan data lama 2026 bila setelan menyalakannya). */
+async function apiUmpKLHalaman(kode){
+  var kantor = _umpKantorDariKode(kode);
+  var layList = readAll(SHEETS.LAYANAN) || [];
+  var tampilkanLama = _umpTampilkanLama();
+  var pengajuan = await ump.daftarKantor(kantor.nama);
+  var terpakai = {}, idLpjWeb = {};
+  pengajuan.forEach(function(r){
+    if (r.uangMukaId) terpakai[String(r.uangMukaId)] = 1;
+    ((r.verifikasi && r.verifikasi.baris) || []).forEach(function(b){ if (b && b.id) idLpjWeb[String(b.id)] = 1; });
+  });
+
+  var uangMuka = [], uangMukaLama = [];
+  (readAll(SHEETS.UANGMUKA) || []).forEach(function(r){
+    if (String(r.jenis) === 'kembali') return;
+    if (!_umpBarisKantorLama(r, kantor, layList)) return;
+    var tgl = String(r.tanggal || '').slice(0,10);
+    var item = {
+      id: r.id, tanggal: tgl, dana: String(r.dana || ''), layanan: String(r.layanan || ''),
+      nominal: Number(r.nominal) || 0, keterangan: String(r.keterangan || ''),
+      akun: String(r.akun || ''), section: String(r.section || ''),
+      terpakai: !!terpakai[String(r.id)]
+    };
+    if (tgl < '2027-01-01') { if (tampilkanLama) uangMukaLama.push(item); }
+    else uangMuka.push(item);
+  });
+  uangMuka.sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
+  uangMukaLama.sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
+
+  var lpjLama = [];
+  if (tampilkanLama) {
+    (readAll(SHEETS.PENTASYARUFAN) || []).forEach(function(r){
+      if (!/^UMP\s+LPJ/i.test(String(r.section || ''))) return;
+      if (String(r.tanggal || '').slice(0,10) >= '2027-01-01') return;
+      if (idLpjWeb[String(r.id)]) return;
+      if (!_umpBarisKantorLpj(r, kantor, layList)) return;
+      lpjLama.push({
+        id: r.id, noBukti: r.noBukti || '', tanggal: String(r.tanggal || '').slice(0,10),
+        section: r.section || '', program: r.program || '', namaPenerima: r.namaPenerima || '',
+        jumlah: Number(r.jumlah) || 0, keterangan: r.keterangan || ''
+      });
+    });
+    lpjLama.sort(function(a,b){ return String(b.tanggal).localeCompare(String(a.tanggal)); });
+  }
+
+  return {
+    kantor: kantor,
+    hariIni: _umpHariIni(),
+    pengajuan: pengajuan,
+    uangMuka: uangMuka,
+    uangMukaLama: uangMukaLama,
+    lpjLama: lpjLama,
+    tampilkanLama: tampilkanLama,
+    tahunMulai: '2027',
+    pilar: ump.PILAR,
+    biaya: ump.BIAYA,
+    asnafZakat: ump.ASNAF_ZAKAT,
+    dana: ump.DAFTAR_DANA.map(function(k){ return { kode:k, label:ump.DANA[k].label, wajibPilar:!!ump.DANA[k].wajibPilar }; }),
+    status: ump.STATUS
+  };
+}
+
+async function apiUmpKLPengajuanSimpan(kode, data){
+  var kantor = _umpKantorDariKode(kode);
+  data = (data && typeof data === 'object') ? data : {};
+  var opsi = { hariIni: _umpHariIni() };
+  if (data.sumber === 'uangmuka' && !data.id) {
+    var umId = String(data.uangMukaId || '').trim();
+    if (!umId) throw new Error('Pilih uang muka yang akan dibuatkan LPJ.');
+    var layList = readAll(SHEETS.LAYANAN) || [];
+    var kunciKantor = _umpKunciKantor(kantor, layList);
+    var cocok = null;
+    (readAll(SHEETS.UANGMUKA) || []).forEach(function(r){
+      if (String(r.id) !== umId) return;
+      if (String(r.jenis) === 'kembali') return;
+      if (_kunciBarisKantor(r.layanan, r.keterangan, layList) !== kunciKantor) return;
+      cocok = r;
+    });
+    if (!cocok) throw new Error('Uang muka tidak ditemukan untuk kantor ini.');
+    var tglUm = String(cocok.tanggal || '').slice(0,10);
+    if (tglUm < '2027-01-01' && !_umpTampilkanLama()) throw new Error('Data uang muka 2026 sedang disembunyikan oleh pengaturan.');
+    opsi.uangMuka = cocok;
+  }
+  var rec = await ump.simpanPengajuan(kantor, data, opsi);
+  audit('', 'KL ' + kantor.nama, data.id ? 'ubah_pengajuan_ump' : 'buat_pengajuan_ump', rec.nomor,
+    { modul:'pentasyarufan', entitasId:rec.id, ringkas:kantor.nama + ' · ' + rec.nomor + ' · Rp ' + (Number(rec.nominalDiajukan)||0).toLocaleString('id-ID') });
+  return rec;
+}
+
+async function apiUmpKLLpjSimpan(kode, id, data){
+  var kantor = _umpKantorDariKode(kode);
+  data = (data && typeof data === 'object') ? data : {};
+  var rec = await ump.simpanLpj(kantor, id, data);
+  audit('', 'KL ' + kantor.nama, data.kirim === true ? 'kirim_lpj_ump' : 'simpan_lpj_ump', rec.nomor,
+    { modul:'pentasyarufan', entitasId:rec.id, ringkas:kantor.nama + ' · ' + (rec.rincian||[]).length + ' rincian · Rp ' + (Number(rec.totalRincian)||0).toLocaleString('id-ID') });
+  return rec;
+}
+
+async function apiUmpKLBerkasUnggah(kode, berkas){
+  var kantor = _umpKantorDariKode(kode);
+  return ump.simpanBerkas(kantor.nama, berkas);
+}
+
+async function apiUmpKLBerkasAmbil(kode, berkasId){
+  var kantor = _umpKantorDariKode(kode);
+  return ump.ambilBerkas(kantor.nama, berkasId, false);
+}
+
+/* ---- sisi admin Lazismu Daerah ---- */
+async function apiUmpAdminDaftar(t){
+  _requirePerm(t, 'pentasyarufan', 'view');
+  var daftar = await ump.semua();
+  return {
+    daftar: daftar,
+    tampilkanLama: _umpTampilkanLama(),
+    pilar: ump.PILAR,
+    dana: ump.DAFTAR_DANA.map(function(k){ return { kode:k, label:ump.DANA[k].label, wajibPilar:!!ump.DANA[k].wajibPilar }; }),
+    status: ump.STATUS,
+    hariIni: _umpHariIni()
+  };
+}
+async function apiUmpAdminDetail(t, id){
+  _requirePerm(t, 'pentasyarufan', 'view');
+  var rec = await ump.ambil(id);
+  if (!rec) throw new Error('Pengajuan UMP tidak ditemukan.');
+  return rec;
+}
+async function apiUmpAdminBerkasAmbil(t, berkasId){
+  _requirePerm(t, 'pentasyarufan', 'view');
+  return ump.ambilBerkas('', berkasId, true);
+}
+function _umpWajibVerifikasi(t){
+  var u = authUser(t);
+  if (!can(u,'pentasyarufan','create') && !can(u,'pentasyarufan','edit')) {
+    throw new Error('IZIN: tidak punya akses membuat atau mengubah pada modul pentasyarufan.');
+  }
+  return u;
+}
+async function apiUmpAdminVerifikasi(t, id){
+  var u = _umpWajibVerifikasi(t);
+  var rec = await ump.ambil(id);
+  if (!rec) throw new Error('Pengajuan UMP tidak ditemukan.');
+  if (rec.status === 'diverifikasi') throw new Error('LPJ ini sudah diverifikasi.');
+  if (rec.status !== 'dikirim') throw new Error('LPJ belum dikirim oleh kantor layanan.');
+  var rincian = rec.rincian || [];
+  if (!rincian.length) throw new Error('LPJ belum punya rincian.');
+  var total = 0;
+  for (var i=0;i<rincian.length;i++){
+    if (!(Number(rincian[i].nominal) > 0)) throw new Error('Rincian ke-' + (i+1) + ': nominal tidak sah.');
+    if (!(rincian[i].nota || []).length) throw new Error('Rincian ke-' + (i+1) + ': nota/kwitansi belum dilampirkan.');
+    if (!ump.DANA[rincian[i].dana]) throw new Error('Rincian ke-' + (i+1) + ': sumber dana tidak sah.');
+    total += Number(rincian[i].nominal) || 0;
+  }
+  if (total > (Number(rec.nominalDiajukan) || 0)) throw new Error('Total rincian melebihi nominal yang diajukan.');
+
+  /* Pastikan tabel Pentasyarufan benar-benar termuat sebelum apa pun ditulis. */
+  readAll(SHEETS.PENTASYARUFAN);
+
+  var waktu = new Date().toISOString();
+  var hasil = [];
+  for (var j=0;j<rincian.length;j++){
+    var calon = ump.barisPentasyarufan(rec, rincian[j]);
+    calon.id = makeId();
+    calon.noBukti = generateNoBukti();
+    calon.petugas = u.nama || u.username || '';
+    calon.dibuat = waktu;
+    insertRow(SHEETS.PENTASYARUFAN, calon);
+    hasil.push({ rincianId: rincian[j].id, id: calon.id, noBukti: calon.noBukti,
+      tanggal: calon.tanggal, jumlah: calon.jumlah, section: calon.section, program: calon.program });
+  }
+  rec.status = 'diverifikasi';
+  rec.diverifikasi = waktu;
+  rec.diverifikasiOleh = u.nama || u.username || '';
+  rec.diubah = waktu;
+  rec.verifikasi = { oleh: rec.diverifikasiOleh, userId: u.id || '', waktu: waktu, baris: hasil };
+  await ump.simpanRecord(rec);
+  audit(u.id, u.username, 'verifikasi_lpj_ump', rec.nomor,
+    { modul:'pentasyarufan', entitasId:rec.id, ringkas:rec.kantor + ' · ' + hasil.length + ' baris LPJ · Rp ' + total.toLocaleString('id-ID') });
+
+  var bulan = {};
+  rincian.forEach(function(r){ var b = getMonthFromDate(r.tanggal); if (b) bulan[b] = true; });
+  Object.keys(bulan).forEach(function(b){ try { syncMonthlySpreadsheet(b); } catch(e){} });
+  return rec;
+}
+async function apiUmpAdminSetelan(t, data){
+  var u = _requirePerm(t, 'settings', 'edit');
+  data = (data && typeof data === 'object') ? data : {};
+  var lama = _umpTampilkanLama();
+  var baru = data.tampilkanLama === true || data.tampilkanLama === 'true';
+  setSetting('umpTampilkanLama', baru ? 'true' : 'false');
+  audit(u.id, u.username, 'setelan_ump', 'tampilkanLama=' + baru,
+    { modul:'settings', ringkas:'Tampilkan data UangMuka dan LPJ 2026 di halaman KL/UL: ' + (baru ? 'ya' : 'tidak') });
+  return { ok:true, tampilkanLama:baru, sebelumnya:lama };
 }
 
 /* RINCIAN SETORAN SATU BULAN (pemilik, 20 November 2026)
@@ -10913,6 +11146,16 @@ REGISTRY['apiSaldoKLPublik']=apiSaldoKLPublik;
 REGISTRY['apiSaldoKLRincian']=apiSaldoKLRincian;
 REGISTRY['apiSinkronKLMuat']=apiSinkronKLMuat;
 REGISTRY['apiSinkronKLSimpan']=apiSinkronKLSimpan;
+REGISTRY['apiUmpKLHalaman']=apiUmpKLHalaman;
+REGISTRY['apiUmpKLPengajuanSimpan']=apiUmpKLPengajuanSimpan;
+REGISTRY['apiUmpKLLpjSimpan']=apiUmpKLLpjSimpan;
+REGISTRY['apiUmpKLBerkasUnggah']=apiUmpKLBerkasUnggah;
+REGISTRY['apiUmpKLBerkasAmbil']=apiUmpKLBerkasAmbil;
+REGISTRY['apiUmpAdminDaftar']=apiUmpAdminDaftar;
+REGISTRY['apiUmpAdminDetail']=apiUmpAdminDetail;
+REGISTRY['apiUmpAdminBerkasAmbil']=apiUmpAdminBerkasAmbil;
+REGISTRY['apiUmpAdminVerifikasi']=apiUmpAdminVerifikasi;
+REGISTRY['apiUmpAdminSetelan']=apiUmpAdminSetelan;
 /* ===== FUNGSI YANG BOLEH DIPANGGIL TANPA SESI =====
    Daftar ini sengaja pendek dan harus diisi dengan tangan. Menambah fungsi
    yang memakai token sesi ke sini sama dengan membuka fungsi itu ke internet:
@@ -10930,7 +11173,12 @@ var PUBLIC_FN = {
   apiSaldoKLPublik: 1,
   apiSaldoKLRincian: 1,
   apiSinkronKLMuat: 1,
-  apiSinkronKLSimpan: 1
+  apiSinkronKLSimpan: 1,
+  apiUmpKLHalaman: 1,
+  apiUmpKLPengajuanSimpan: 1,
+  apiUmpKLLpjSimpan: 1,
+  apiUmpKLBerkasUnggah: 1,
+  apiUmpKLBerkasAmbil: 1
 };
 function _fnPublik(fn){ return Object.prototype.hasOwnProperty.call(PUBLIC_FN, fn); }
 function _wajibSesi(t){

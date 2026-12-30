@@ -281,6 +281,77 @@
     table.kl-tbl.kecil{min-width:0}
     table.kl-tbl.kecil th,table.kl-tbl.kecil td{padding:7px 8px}
   }
+  /* --- tab UMP & LPJ (js/ump-kl.js) --- */
+  .ump-aksi-kiri{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .kl-btn-kecil{height:38px;padding:0 14px;font-size:12.5px}
+  .kl-btn-garis{background:var(--surface)!important;color:var(--accent-d)!important;border:1px solid var(--border);box-shadow:none!important;font-weight:700}
+  .kl-ganti-kecil{padding:5px 10px;font-size:11px;margin:0;min-height:0}
+  .ump-rek{border:1px solid var(--border2);border-radius:12px;padding:12px;margin-top:10px}
+  .ump-rek-atas{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .ump-rek-atas b{font-family:var(--head);font-size:14px}
+  .ump-rek-meta{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .ump-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;white-space:nowrap}
+  .ump-draf{background:var(--surface2);color:var(--muted)}
+  .ump-dikirim{background:rgba(242,112,79,.16);color:var(--accent-d)}
+  .ump-diverifikasi{background:rgba(26,162,96,.16);color:var(--green)}
+  .ump-rek-angka{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+  .ump-rek-angka>div{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;min-width:0}
+  .ump-rek-angka span{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ump-rek-angka b{display:block;font-family:var(--head);font-size:14px;margin-top:3px;overflow-wrap:anywhere}
+  .ump-rek-aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .ump-lebih{color:var(--red)!important}
+  .ump-galat{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--red-bg);color:var(--red);font-size:12.5px;font-weight:600;line-height:1.5}
+  .ump-pesan{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(26,162,96,.12);color:var(--green);font-size:12.5px;font-weight:600;line-height:1.5}
+  .ump-um{border:1px solid var(--border2);border-radius:12px;padding:11px 12px;margin-top:9px}
+  .ump-um-kepala{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .ump-um-kepala b{font-family:var(--head);font-size:14.5px}
+  .ump-um-kepala span{font-size:11.5px;color:var(--muted);font-weight:600}
+  .ump-um-ket{font-size:12px;color:var(--text2);margin:4px 0 8px;line-height:1.5}
+  .ump-subjudul{font-size:11.5px;font-weight:800;color:var(--text2);margin:6px 0}
+  .ump-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .ump-form label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:700;color:var(--text2);min-width:0}
+  .ump-form label.lebar{grid-column:1/-1}
+  .ump-form .kl-input{height:40px;letter-spacing:0;text-transform:none;font-family:var(--sans);font-size:13.5px;font-weight:500;padding:0 10px}
+  select.kl-input{padding:0 10px;background:var(--surface)}
+  .ump-baris{display:grid;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--border2)}
+  .ump-baris:first-of-type{border-top:0}
+  .ump-baris.a{grid-template-columns:24px minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr)}
+  .ump-baris.bc{grid-template-columns:24px minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.2fr)}
+  .ump-baris.d{grid-template-columns:24px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.5fr)}
+  .ump-baris .kl-input{height:36px;letter-spacing:0;text-transform:none;font-family:var(--sans);font-size:13px;font-weight:500;padding:0 9px}
+  .ump-baris .ump-nilai{text-align:right}
+  .ump-no{width:22px;height:22px;border-radius:7px;background:var(--surface2);display:grid;place-items:center;font-size:10.5px;font-weight:800;color:var(--muted)}
+  .ump-nm{font-size:12.5px;font-weight:700;color:var(--text2);min-width:0}
+  .ump-total-baris{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--surface2);font-size:12px;font-weight:600;color:var(--text2)}
+  .ump-pilih{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ump-cek{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;border:1px solid var(--border);border-radius:11px;background:var(--surface);font-size:12.5px;cursor:pointer;min-height:44px}
+  .ump-cek input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--accent)}
+  .ump-lampiran{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--text2)}
+  .ump-rincian{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;background:var(--surface)}
+  .ump-rincian-kepala{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+  .ump-rincian-kepala b{font-family:var(--head);font-size:13px}
+  .ump-lampiran-baris{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .ump-lampiran-kolom{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:9px 10px;min-width:0}
+  .ump-lampiran-judul{font-size:11.5px;font-weight:800;color:var(--text2);margin-bottom:6px}
+  .ump-wajib{color:var(--accent-d);font-weight:700}
+  .ump-opsional{color:var(--muted);font-weight:600}
+  .ump-berkas-daftar{font-size:11.5px;line-height:1.6;color:var(--text2);margin-bottom:7px}
+  .ump-berkas{display:inline-flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:2px 8px;margin:2px 2px 2px 0;max-width:100%;overflow-wrap:anywhere}
+  .ump-hapus-berkas{border:0;background:transparent;color:var(--red);font-weight:800;cursor:pointer;font-size:14px;line-height:1;padding:0 2px}
+  .ump-kosong-kecil{color:var(--muted);font-style:italic}
+  .ump-pilih-berkas{position:relative;display:inline-flex;align-items:center;cursor:pointer;overflow:hidden}
+  .ump-pilih-berkas input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .ump-info-lama{margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5}
+  @media(max-width:700px){
+    .ump-rek-angka{grid-template-columns:1fr}
+    .ump-form{grid-template-columns:1fr 1fr}
+    .ump-lampiran-baris{grid-template-columns:1fr}
+    .ump-pilih{grid-template-columns:1fr}
+    .ump-baris.a,.ump-baris.bc,.ump-baris.d{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}
+    .ump-baris .ump-nm{grid-column:2/-1}
+    .ump-baris .ump-teks{grid-column:2/-1}
+  }
+
   @media print{
     .kl-tema{display:none!important}
     .kl-form,.kl-foot,.kl-tabs,.kl-bulanbar,.kl-head::after{display:none!important}
@@ -374,7 +445,8 @@ function klMulai(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',klMulai); else klMulai();
 
 /* ==== keadaan halaman ==== */
-var KODE='', DATA=null, TAB='saldo', RINCI={}, BULAN='', MUAT_RINCI=false;
+var TAB_AWAL=(function(){try{var q=new URLSearchParams(location.search);if(q.get('tab')==='ump'||location.hash==='#ump')return 'ump';}catch(e){}return 'saldo';})();
+var KODE='', DATA=null, TAB=TAB_AWAL, RINCI={}, BULAN='', MUAT_RINCI=false;
 
 function rpc(fn,args){
   return fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -392,7 +464,7 @@ function klCari(){
   var muat=klMuat(true);
   rpc('apiSaldoKLPublik',[kode,''])
     .then(function(d){
-      KODE=kode; DATA=d; TAB='saldo'; RINCI={}; BULAN=''; MUAT_RINCI=false;
+      KODE=kode; DATA=d; TAB=TAB_AWAL; RINCI={}; BULAN=''; MUAT_RINCI=false;
       /* Kartu kode hanya untuk pintu masuk: setelah saldo terbuka, tempatnya
          dipakai hasilnya. Kode tetap tersimpan, jadi setelah refresh tinggal
          klik "Lihat Saldo" lagi. */
@@ -400,6 +472,7 @@ function klCari(){
       document.getElementById('klKodeTampil').textContent=kode;
       document.getElementById('klFootKode').classList.remove('hidden');
       document.getElementById('klGantiWrap').classList.remove('hidden');
+      if(window.UmpKL){ UmpKL.setKode(kode); if(TAB==='ump') UmpKL.saatDibuka(); }
       gambarHasil();
       muat.selesai();
     })
@@ -414,7 +487,8 @@ function klCari(){
 /* Kembali ke pintu masuk kode; isi hasil dikosongkan supaya tidak ada sisa
    saldo kantor lama yang tertinggal di layar. */
 function klGanti(){
-  DATA=null; RINCI={}; BULAN=''; TAB='saldo'; MUAT_RINCI=false;
+  DATA=null; RINCI={}; BULAN=''; TAB=TAB_AWAL; MUAT_RINCI=false;
+  if(window.UmpKL) UmpKL.reset();
   document.getElementById('klHasil').innerHTML='';
   document.getElementById('klKodeCard').classList.remove('hidden');
   document.getElementById('klFootKode').classList.add('hidden');
@@ -439,7 +513,7 @@ function gambarHasil(){
     +'</div></div>';
 
   h+='<div class="kl-tabs" role="tablist">'
-    +tabBtn('saldo','Saldo per dana')+tabBtn('setoran','Setoran &amp; UMP')
+    +tabBtn('saldo','Saldo per dana')+tabBtn('setoran','Setoran &amp; UMP')+tabBtn('ump','UMP &amp; LPJ')
     +'</div><div id="klIsi">'+isiSekarang()+'</div>';
 
   document.getElementById('klHasil').innerHTML=h;
@@ -450,7 +524,7 @@ function tabBtn(k,label){
     +' aria-selected="'+(on?'true':'false')+'" onclick="klTab(\''+k+'\')">'+label+'</button>';
 }
 function klTab(t){
-  t=t==='setoran'?'setoran':'saldo';
+  t=(t==='setoran'||t==='ump')?t:'saldo';
   if(t===TAB) return;
   TAB=t;
   var b=document.querySelectorAll('.kl-tab');
@@ -459,6 +533,7 @@ function klTab(t){
     b[i].classList.toggle('on',on);
     b[i].setAttribute('aria-selected',on?'true':'false');
   }
+  if(TAB==='ump' && window.UmpKL){ UmpKL.setKode(KODE); UmpKL.saatDibuka(); }
   gambarIsi();
   if(TAB==='setoran' && !MUAT_RINCI && !RINCI[BULAN]) muatRincian('');
 }
@@ -467,6 +542,7 @@ function gambarIsi(){
   if(box) box.innerHTML=isiSekarang();
 }
 function isiSekarang(){
+  if(TAB==='ump') return window.UmpKL ? UmpKL.isi() : '<div class="kl-card"><div class="kl-load">Memuat data UMP &amp; LPJ...</div></div>';
   return TAB==='setoran' ? isiSetoran() : isiSaldo();
 }
 
@@ -693,5 +769,9 @@ function kartu(label,nilai,sub,kelas){
     +'<div class="v">'+nilai+'</div><div class="s">'+esc(sub)+'</div></div>';
 }
 </script>
+<script src="/js/lz-ump.js"></script>
+<script src="/js/lz-pdf.js"></script>
+<script src="/js/lz-lpj.js"></script>
+<script src="/js/ump-kl.js"></script>
 </body>
 </html>
