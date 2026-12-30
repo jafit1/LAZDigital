@@ -311,14 +311,34 @@
   .ump-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   .ump-form label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:700;color:var(--text2);min-width:0}
   .ump-form label.lebar{grid-column:1/-1}
-  .ump-form .kl-input{height:40px;letter-spacing:0;text-transform:none;font-family:var(--sans);font-size:13.5px;font-weight:500;padding:0 10px}
+  /* .kl-input induknya flex:1 1 220px (untuk form kode yang mendatar). Di dalam
+     label kolom, basis 220px itu menjadi TINGGI, sehingga kotak isian melar
+     setinggi 220px (terlihat di layar Pengajuan UMP). Reset flex dan kunci
+     tingginya agar semua isian, dropdown tanggal, dan select custom sama tinggi. */
+  .ump-form .kl-input,.ump-baris .kl-input{flex:0 0 auto;width:100%;min-width:0;box-sizing:border-box;height:40px;letter-spacing:0;text-transform:none;font-family:var(--sans);font-size:13.5px;font-weight:500;padding:0 10px}
+  .ump-baris .kl-input{height:36px;font-size:13px;padding:0 9px}
+  .ump-form .kl-input[readonly]{background:var(--surface2);color:var(--text2)}
   select.kl-input{padding:0 10px;background:var(--surface)}
+  /* Tombol dropdown kustom (js/lz-ui.js) untuk tanggal dan pilihan dana/pilar:
+     disamakan dengan tinggi dan gaya isian sekitar. Inline style dari lz-ui.js
+     perlu dikalahkan dengan !important. */
+  .ump-form .datepicker-enhanced,
+  .ump-form .select-enhanced,
+  .ump-baris .datepicker-enhanced,
+  .ump-baris .select-enhanced{width:100%;min-width:0}
+  .ump-form .datepicker-enhanced-btn,
+  .ump-form .select-enhanced-btn,
+  .ump-baris .datepicker-enhanced-btn,
+  .ump-baris .select-enhanced-btn{width:100%!important;min-height:40px!important;height:40px!important;padding:0 10px!important;border-radius:10px!important;border:1px solid var(--border)!important;background:var(--surface)!important;color:var(--text)!important;font-family:var(--sans)!important;font-size:13.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important}
+  .ump-baris .datepicker-enhanced-btn,
+  .ump-baris .select-enhanced-btn{min-height:36px!important;height:36px!important;padding:0 9px!important;font-size:13px!important}
+  .ump-form .datepicker-enhanced-btn span,
+  .ump-baris .datepicker-enhanced-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ump-baris{display:grid;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--border2)}
   .ump-baris:first-of-type{border-top:0}
   .ump-baris.a{grid-template-columns:24px minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr)}
   .ump-baris.bc{grid-template-columns:24px minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.2fr)}
   .ump-baris.d{grid-template-columns:24px minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.5fr)}
-  .ump-baris .kl-input{height:36px;letter-spacing:0;text-transform:none;font-family:var(--sans);font-size:13px;font-weight:500;padding:0 9px}
   .ump-baris .ump-nilai{text-align:right}
   .ump-no{width:22px;height:22px;border-radius:7px;background:var(--surface2);display:grid;place-items:center;font-size:10.5px;font-weight:800;color:var(--muted)}
   .ump-nm{font-size:12.5px;font-weight:700;color:var(--text2);min-width:0}
@@ -331,6 +351,11 @@
   .ump-rincian-kepala{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
   .ump-rincian-kepala b{font-family:var(--head);font-size:13px}
   .ump-lampiran-baris{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .ump-baca{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;font-size:12.5px}
+  .ump-baca>div{min-width:0}
+  .ump-baca .lebar{grid-column:1/-1}
+  .ump-baca span{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ump-baca b{display:block;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
   .ump-lampiran-kolom{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:9px 10px;min-width:0}
   .ump-lampiran-judul{font-size:11.5px;font-weight:800;color:var(--text2);margin-bottom:6px}
   .ump-wajib{color:var(--accent-d);font-weight:700}
@@ -347,9 +372,17 @@
     .ump-form{grid-template-columns:1fr 1fr}
     .ump-lampiran-baris{grid-template-columns:1fr}
     .ump-pilih{grid-template-columns:1fr}
-    .ump-baris.a,.ump-baris.bc,.ump-baris.d{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}
+    /* Di HP setiap isian baris F-08 memakai satu baris penuh di bawah nama,
+       supaya kotak nominal tidak terjepit di samping kolom lain. */
+    .ump-baris.a,.ump-baris.bc,.ump-baris.d{grid-template-columns:24px minmax(0,1fr)}
     .ump-baris .ump-nm{grid-column:2/-1}
-    .ump-baris .ump-teks{grid-column:2/-1}
+    .ump-baris .kl-input,
+    .ump-baris .select-enhanced,
+    .ump-baris .datepicker-enhanced{grid-column:2/-1}
+  }
+  @media(max-width:560px){
+    .ump-form{grid-template-columns:1fr}
+    .ump-baca{grid-template-columns:1fr}
   }
 
   @media print{
@@ -540,6 +573,7 @@ function klTab(t){
 function gambarIsi(){
   var box=document.getElementById('klIsi');
   if(box) box.innerHTML=isiSekarang();
+  if(window.tandaiPerluEnhance) window.tandaiPerluEnhance();
 }
 function isiSekarang(){
   if(TAB==='ump') return window.UmpKL ? UmpKL.isi() : '<div class="kl-card"><div class="kl-load">Memuat data UMP &amp; LPJ...</div></div>';
@@ -771,6 +805,7 @@ function kartu(label,nilai,sub,kelas){
 </script>
 <script src="/js/lz-ump.js"></script>
 <script src="/js/lz-pdf.js"></script>
+<script src="/js/lz-ui.js"></script>
 <script src="/js/lz-lpj.js"></script>
 <script src="/js/ump-kl.js"></script>
 </body>

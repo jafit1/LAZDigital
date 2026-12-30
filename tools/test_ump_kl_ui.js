@@ -113,6 +113,30 @@ function buatPdfUji() {
     await page.waitForSelector('input[data-form="d"]', { timeout: 10000 });
     cek('Formulir F-08 A/B/C/D tampil', /Formulir yang diajukan/.test(await page.textContent('#klIsi')));
     cek('Formulir pengajuan tanpa gulir mendatar di 390px', await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
+    const ukuranForm = await page.evaluate(() => {
+      const btn = document.querySelector('.ump-form .datepicker-enhanced-btn');
+      const inp = document.querySelector('input[data-ump="profil.pemohon"]');
+      const tampak = [...document.querySelectorAll('.ump-form input')].filter((x) => getComputedStyle(x).display !== 'none');
+      return {
+        picker: !!btn,
+        pickerTinggi: btn ? Math.round(btn.getBoundingClientRect().height) : 0,
+        inputTinggi: inp ? Math.round(inp.getBoundingClientRect().height) : 0,
+        semuaTinggi: tampak.map((x) => Math.round(x.getBoundingClientRect().height)),
+        nativeDisembunyikan: document.querySelector('input[data-ump="tanggal"]').style.display === 'none'
+      };
+    });
+    cek('Pemilih tanggal memakai komponen web (input date bawaan disembunyikan)', ukuranForm.picker && ukuranForm.nativeDisembunyikan, ukuranForm);
+    cek('Tinggi isian formulir proporsional (34-46px, tidak melar jadi 220px)',
+      ukuranForm.inputTinggi >= 34 && ukuranForm.inputTinggi <= 46 && ukuranForm.pickerTinggi >= 34 && ukuranForm.pickerTinggi <= 46
+      && ukuranForm.semuaTinggi.every((t) => t <= 60), ukuranForm);
+    await page.click('.ump-form .datepicker-enhanced-btn');
+    await page.waitForTimeout(250);
+    cek('Kalender custom terbuka saat tombol tanggal ditekan', await page.evaluate(() => !!document.querySelector('.datepicker-enhanced-popover:not(.hidden) .calendar-grid')));
+    const tglAwal = await page.inputValue('input[data-ump="tanggal"]');
+    await page.locator('.datepicker-enhanced-popover:not(.hidden) .calendar-cell:not(.calendar-cell-muted)').nth(14).click();
+    await page.waitForTimeout(250);
+    const tglBaru = await page.inputValue('input[data-ump="tanggal"]');
+    cek('Memilih tanggal di kalender custom mengubah nilai isian', /^\d{4}-\d{2}-\d{2}$/.test(tglBaru) && tglBaru !== tglAwal, { tglAwal, tglBaru });
     await page.locator('input[data-form="d"]').check();
     await page.waitForSelector('input[data-ump="d.0.jumlah"]', { timeout: 10000 });
     await page.fill('input[data-ump="profil.pemohon"]', 'Budi Uji');
@@ -125,6 +149,24 @@ function buatPdfUji() {
 
     await page.click('button:has-text("Tambah Rincian")');
     await page.waitForSelector('input[oninput*="ubahBaris(0,\'uraian\'"]', { timeout: 10000 });
+    cek('Tanggal rincian LPJ juga memakai pemilih tanggal custom', await page.evaluate(() => !!document.querySelector('.ump-rincian .datepicker-enhanced-btn')));
+    // Pilih sumber dana Infak Terikat lewat dropdown custom: kolom pilar harus muncul dan bisa dipilih.
+    await page.click('.ump-rincian .select-enhanced-btn');
+    await page.waitForTimeout(250);
+    await page.locator('.select-enhanced-popover:not(.hidden) .dropdown-item', { hasText: 'Infak Terikat' }).click();
+    await page.waitForTimeout(400);
+    cek('Pilih Infak Terikat lewat dropdown custom memunculkan pilihan pilar', await page.evaluate(() => !!document.getElementById('ump_pilar_0') && document.querySelectorAll('.ump-rincian .select-enhanced-btn').length === 2));
+    const btnPilar = page.locator('.ump-rincian .select-enhanced-btn').nth(1);
+    await btnPilar.click();
+    await page.waitForTimeout(250);
+    await page.locator('.select-enhanced-popover:not(.hidden) .dropdown-item', { hasText: 'Kesehatan' }).click();
+    await page.waitForTimeout(300);
+    cek('Pilar Infak Terikat tersimpan di data formulir', await page.evaluate(() => { const k = window.UmpKL._keadaan(); return k.aktif.rincian[0].dana === 'infak_terikat' && k.aktif.rincian[0].pilar === 'Kesehatan'; }));
+    await page.click('.ump-rincian .select-enhanced-btn');
+    await page.waitForTimeout(250);
+    await page.locator('.select-enhanced-popover:not(.hidden) .dropdown-item', { hasText: 'Infak Umum' }).click();
+    await page.waitForTimeout(400);
+    cek('Kembali ke Infak Umum: pilihan pilar hilang', await page.evaluate(() => !document.getElementById('ump_pilar_0') && window.UmpKL._keadaan().aktif.rincian[0].dana === 'infak_umum'));
     await page.fill('input[oninput*="ubahBaris(0,\'uraian\'"]', 'Beli ATK rapat');
     await page.fill('input[oninput*="ubahBaris(0,\'nominal\'"]', '400000');
     const fJpg = path.join(process.env.LAZ_DATA_LOKAL, 'nota.jpg');
@@ -210,7 +252,7 @@ function buatPdfUji() {
     await adm.waitForSelector('.cd-ok', { timeout: 10000 });
     cek('Dialog verifikasi meminta konfirmasi', /Verifikasi LPJ\?/.test(await adm.textContent('.cd-card')));
     await adm.click('.cd-ok');
-    await adm.waitForFunction(() => /Diverifikasi/.test((document.getElementById('umpAdminBody') || {}).textContent || '') && !/Menunggu VerifikasiRp 1/.test((document.getElementById('umpAdminBody') || {}).textContent || ''), null, { timeout: 20000 });
+    await adm.waitForFunction(() => [...document.querySelectorAll('#umpAdminBody tbody .badge')].some((x) => /Diverifikasi/.test(x.textContent || '')), null, { timeout: 20000 });
     const barisLpj = DB.sheets.Pentasyarufan.slice(1).map((b) => { const h = DB.sheets.Pentasyarufan[0], o = {}; h.forEach((k, i) => o[k] = b[i]); return o; }).filter((r) => /^UMP\s+LPJ\s+INFAK/.test(String(r.section)) && r.keterangan === 'Beli ATK rapat');
     cek('Verifikasi admin menulis 1 baris Pentasyarufan UMP LPJ INFAK (400.000, program Infak Umum, nama kantor)',
       barisLpj.length === 1 && Number(barisLpj[0].jumlah) === 400000 && barisLpj[0].program === 'Penyaluran Infak - Umum' && barisLpj[0].namaPenerima === 'KLL Kota Contoh' && /^BPT\//.test(barisLpj[0].noBukti), barisLpj[0]);

@@ -232,7 +232,7 @@
     h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> Data Pengajuan</div><div class="ump-form">'
       + '<label>Kantor<input class="kl-input" value="' + e(namaKantor()) + '" readonly></label>'
       + '<label>Nama pemohon<input class="kl-input" type="text" data-ump="profil.pemohon" value="' + e(s.profil.pemohon || '') + '" oninput="UmpKL.ubahPengajuan(this)" maxlength="60" autocomplete="off"></label>'
-      + '<label>Tanggal pengajuan<input class="kl-input" type="date" data-ump="tanggal" value="' + e(s.tanggal || '') + '" oninput="UmpKL.ubahPengajuan(this)"></label>'
+      + '<label>Tanggal pengajuan<input class="kl-input" type="date" data-ump="tanggal" value="' + e(s.tanggal || '') + '" oninput="UmpKL.ubahPengajuan(this)" onchange="UmpKL.ubahPengajuan(this)"></label>'
       + '</div></div>';
 
     h += '<div class="kl-card"><div class="kl-label"><span class="dot"></span> Formulir yang diajukan</div><div class="ump-pilih">';
@@ -320,7 +320,23 @@
   }
   function barisLpjHtml(r, i) {
     var terkunci = A.aktif.status === 'diverifikasi';
-    var dis = terkunci ? ' disabled' : '';
+    if (terkunci) {
+      /* Setelah diverifikasi, data terkunci: tampilkan sebagai bacaan, bukan
+         isian mati (dropdown kustom lz-ui tetap klik-able walau aslinya disabled). */
+      return '<div class="ump-rincian">'
+        + '<div class="ump-rincian-kepala"><b>Rincian #' + (i + 1) + '</b></div>'
+        + '<div class="ump-baca">'
+        + '<div><span>Tanggal</span><b>' + e(tglPendek(r.tanggal)) + '</b></div>'
+        + '<div><span>Nominal</span><b>' + e(rp(r.nominal)) + '</b></div>'
+        + '<div><span>Sumber Dana</span><b>' + e(labelDanaBaris(r)) + '</b></div>'
+        + '<div class="lebar"><span>Uraian</span><b>' + e(r.uraian || '-') + '</b></div>'
+        + '</div>'
+        + '<div class="ump-lampiran-baris">'
+        + '<div class="ump-lampiran-kolom"><div class="ump-lampiran-judul">Nota / Kwitansi</div><div class="ump-berkas-daftar">' + berkasHtml(i, 'nota') + '</div></div>'
+        + '<div class="ump-lampiran-kolom"><div class="ump-lampiran-judul">Foto Kegiatan</div><div class="ump-berkas-daftar">' + berkasHtml(i, 'foto') + '</div></div>'
+        + '</div></div>';
+    }
+    var dis = '';
     var danaOpsi = daftarDana().map(function (x) {
       return '<option value="' + e(x.kode) + '"' + (r.dana === x.kode ? ' selected' : '') + '>' + e(x.label) + '</option>';
     }).join('');
@@ -333,7 +349,7 @@
       + (terkunci ? '' : '<button type="button" class="kl-ganti kl-ganti-kecil" onclick="UmpKL.hapusBaris(' + i + ')">Hapus baris</button>')
       + '</div>'
       + '<div class="ump-form">'
-      + '<label>Tanggal<input class="kl-input" type="date" value="' + e(r.tanggal || '') + '"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value)"></label>'
+      + '<label>Tanggal<input class="kl-input" type="date" value="' + e(r.tanggal || '') + '"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value)" onchange="UmpKL.ubahBaris(' + i + ',\'tanggal\',this.value)"></label>'
       + '<label>Nominal<input class="kl-input" type="number" inputmode="numeric" min="0" step="1" value="' + e(r.nominal || '') + '"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'nominal\',this.value)"></label>'
       + '<label class="lebar">Uraian<input class="kl-input" type="text" value="' + e(r.uraian || '') + '" maxlength="300"' + dis + ' oninput="UmpKL.ubahBaris(' + i + ',\'uraian\',this.value)" placeholder="Contoh: Pembayaran biaya operasional ambulans"></label>'
       + '<label>Sumber Dana<select class="kl-input" id="ump_dana_' + i + '"' + dis + ' onchange="UmpKL.ubahBaris(' + i + ',\'dana\',this.value,true)">' + danaOpsi + '</select></label>'
@@ -531,9 +547,16 @@
     if (!A.aktif || A.aktif.status === 'diverifikasi') return;
     var r = A.aktif.rincian[i];
     if (!r) return;
-    if (f === 'nominal') { r[f] = window.LZUmp ? window.LZUmp.angka(v) : (Number(v) || 0); perbaruiRingkasan(); }
-    else r[f] = v;
-    if (f === 'dana') { r.pilar = ''; if (ulang) gambar(); }
+    if (f === 'nominal') { r[f] = window.LZUmp ? window.LZUmp.angka(v) : (Number(v) || 0); perbaruiRingkasan(); return; }
+    if (f === 'dana') {
+      /* lz-ui.js memanggil onchange dua kali (dispatchEvent + sel.onchange);
+         nilai yang sama tidak boleh menggambar ulang dua kali. */
+      if (r.dana === v) return;
+      r.dana = v; r.pilar = '';
+      if (ulang) gambar();
+      return;
+    }
+    r[f] = v;
   }
   function perbaruiRingkasan() {
     if (!A.aktif) return;

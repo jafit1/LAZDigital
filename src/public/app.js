@@ -811,8 +811,15 @@ function _umpAdminDanaLabel(kode, pilar){
 }
 function _umpAdminBadge(status){
   var s = String(status || 'draf');
-  var kelas = s === 'diverifikasi' ? 'badge green' : (s === 'dikirim' ? 'badge' : 'badge grey');
+  var kelas = s === 'diverifikasi' ? 'badge green' : (s === 'dikirim' ? 'badge blue' : 'badge grey');
   return '<span class="' + kelas + '">' + esc(UMP_STATUS_LABEL[s] || s) + '</span>';
+}
+/* Kartu ringkas untuk JUMLAH (bukan rupiah): _kartuKll selalu memberi awalan
+   "Rp" lewat _rpW, sehingga jumlah 1 terbaca "Rp 1". Teks nilai di sini apa adanya. */
+function _kartuUmp(label, warna, ikon, teksNilai){
+  return '<div class="kpi-v2" style="--kpi-accent:' + warna + '"><div class="kpi-v2-top"><div class="kpi-v2-label">' + label + '</div>'
+    + '<div class="kpi-v2-icon" style="background:' + warna + '">' + ikon + '</div></div>'
+    + '<div class="kpi-v2-value">' + teksNilai + '</div><div class="kpi-v2-bottom"></div></div>';
 }
 function _umpAdminFormRows(rec){
   var f = rec && rec.formulir; if (!f) return [];
@@ -882,10 +889,10 @@ function renderUmpAdmin(){
     + '</div>';
 
   h += '<div class="kpis-v2 saldo-kpi" style="margin-bottom:12px">'
-    + _kartuKll('Pengajuan UMP', '#3b82f6', SVG_ICONS.arrowDown, semua.length)
-    + _kartuKll('Menunggu Verifikasi', 'var(--accent)', SVG_ICONS.arrowUp, jumlah(function(r){ return r.status === 'dikirim'; }))
-    + _kartuKll('Total Diajukan', 'var(--green)', SVG_ICONS.wallet, totalDiajukan)
-    + _kartuKll('Total Realisasi LPJ', '#8b5cf6', SVG_ICONS.wallet, totalLpj)
+    + _kartuUmp('Pengajuan UMP', '#3b82f6', SVG_ICONS.arrowDown, String(semua.length))
+    + _kartuUmp('Menunggu Verifikasi', 'var(--accent)', SVG_ICONS.arrowUp, String(jumlah(function(r){ return r.status === 'dikirim'; })))
+    + _kartuUmp('Total Diajukan', 'var(--green)', SVG_ICONS.wallet, _rpW(totalDiajukan))
+    + _kartuUmp('Total Realisasi LPJ', '#8b5cf6', SVG_ICONS.wallet, _rpW(totalLpj))
     + '</div>';
 
   h += '<div class="card" style="padding:12px 14px;margin-bottom:12px">'
@@ -965,18 +972,19 @@ function umpAdminDetail(id){
   h += '<div style="font-weight:700;font-size:13px;margin:14px 0 6px">Rincian Penggunaan LPJ (' + rinc.length + ' baris)</div>';
   if (!rinc.length) h += '<div class="muted">Belum ada rincian penggunaan.</div>';
   else {
-    h += '<div class="tabel-geser"><table><thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Sumber Dana</th><th style="text-align:right">Nominal</th><th>Lampiran</th></tr></thead><tbody>';
+    h += '<div class="tabel-geser"><table><thead><tr><th>No</th><th>Tanggal</th><th>Uraian</th><th>Sumber Dana</th><th style="text-align:right">Nominal</th></tr></thead><tbody>';
     rinc.forEach(function(r, i){
       var nota = r.nota || [], foto = r.foto || [];
       h += '<tr><td>' + (i + 1) + '</td><td style="white-space:nowrap">' + esc(r.tanggal || '-') + '</td>'
-        + '<td style="min-width:170px">' + esc(r.uraian || '-') + '</td>'
+        + '<td style="min-width:140px">' + esc(r.uraian || '-') + '</td>'
         + '<td>' + esc(_umpAdminDanaLabel(r.dana, r.pilar)) + '</td>'
-        + '<td style="text-align:right;white-space:nowrap">' + rp(r.nominal) + '</td>'
-        + '<td style="min-width:170px">'
-        + nota.map(function(f){ return '<div><button type="button" class="btn btn-xs btn-ghost" style="text-align:left" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Nota: ' + esc(f.nama || 'berkas') + '</button></div>'; }).join('')
-        + foto.map(function(f){ return '<div><button type="button" class="btn btn-xs btn-ghost" style="text-align:left" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Foto: ' + esc(f.nama || 'berkas') + '</button></div>'; }).join('')
-        + (!nota.length && !foto.length ? '<span class="muted">-</span>' : '')
-        + '</td></tr>';
+        + '<td style="text-align:right;white-space:nowrap">' + rp(r.nominal) + '</td></tr>';
+      if (nota.length || foto.length) {
+        h += '<tr><td></td><td colspan="4" style="padding-top:0">'
+          + nota.map(function(f){ return '<button type="button" class="btn btn-xs btn-ghost" style="text-align:left;margin:2px 4px 2px 0" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Nota: ' + esc(f.nama || 'berkas') + '</button>'; }).join('')
+          + foto.map(function(f){ return '<button type="button" class="btn btn-xs btn-ghost" style="text-align:left;margin:2px 4px 2px 0" onclick="umpAdminBerkas(\'' + esc(f.id) + '\')">Foto: ' + esc(f.nama || 'berkas') + '</button>'; }).join('')
+          + '</td></tr>';
+      }
     });
     h += '</tbody></table></div>';
   }
