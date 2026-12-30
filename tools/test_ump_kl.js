@@ -322,11 +322,51 @@ const teksK = (k) => k.teks.map((x) => x.t).join(' ').replace(/\s+/g, ' ');
     cek('nominal: diajukan 1.000.000, realisasi 900.000, sisa 100.000', /Rp\. 1\.000\.000,00/.test(semuaTeks) && /Rp\. 900\.000,00/.test(semuaTeks) && /Rp\. 100\.000,00/.test(semuaTeks));
     cek('ringkasan F-08 dan rincian 4 dana', /RINGKASAN PENGAJUAN \(F-08\)/.test(semuaTeks) && /Beli ATK rapat/.test(semuaTeks) && /Infak Terikat - Pendidikan/.test(semuaTeks) && /Santunan anak yatim/.test(semuaTeks));
     cek('total & sisa tercetak di tabel rincian', /TOTAL REALISASI LPJ/.test(semuaTeks) && /SISA BELUM DI-LPJ/.test(semuaTeks));
-    cek('lampiran nota: gambar nota tertanam, nama berkas tercetak', hal.some((k) => k.gambar.length >= 1) && hal.some((k) => /Berkas 1 dari 1: nota1\.jpg/.test(teksK(k))));
-    cek('lampiran PDF yang gagal dibaca tetap disebut namanya', /Nota berupa berkas PDF: nota2\.pdf/.test(semuaTeks));
-    cek('lampiran foto kegiatan tertanam', hal.some((k) => /FOTO KEGIATAN - Rincian No\. 2/.test(teksK(k)) && k.gambar.length >= 1));
+    cek('lampiran nota: gambar nota tertanam, keterangan ringkas tercetak',
+      hal.some((k) => k.gambar.length >= 1)
+      && semuaTeks.includes('NOTA / KWITANSI - Rincian No. 1')
+      && semuaTeks.includes('nota1.jpg'));
+    cek('lampiran PDF yang gagal dibaca tetap disebut namanya', /Nota PDF: nota2\.pdf/.test(semuaTeks));
+    cek('lampiran foto kegiatan tertanam dengan keterangan', /FOTO KEGIATAN - Rincian No\. 2/.test(semuaTeks) && hal.some((k) => /FOTO KEGIATAN - Rincian No\. 2/.test(teksK(k)) && k.gambar.length >= 1));
     cek('nomor halaman di setiap halaman', hal.every((k, i) => new RegExp('Halaman ' + (i + 1) + ' dari ' + hal.length).test(teksK(k))), hal.length);
     cek('nama berkas PDF aman', UmpLPJ.namaBerkas(rec) === 'LPJ UMP KLL Pundong UMP-2027-0001.pdf', UmpLPJ.namaBerkas(rec));
+  }
+  {
+    // Nota tegak (tinggi >= lebar): 3 nota berjajar ke kanan, baris berikutnya turun,
+    // yang tidak muat lanjut ke halaman berikutnya.
+    const notaBanyak = [];
+    for (let i = 1; i <= 10; i++) notaBanyak.push({ id: 'n' + i, nama: 'nota-' + i + '.png', mime: 'image/png' });
+    const rec = {
+      nomor: 'UMP/2027/0011', kantor: 'KLL Pundong', tipe: 'KLL', tanggal: '2027-01-05', pemohon: 'Uji',
+      sumber: 'uangmuka', nominalDiajukan: 500000, totalRincian: 500000, sisa: 0, status: 'draf',
+      rincian: [{ id: 'r1', tanggal: '2027-01-06', uraian: 'Nota banyak', nominal: 500000, dana: 'infak_umum', pilar: '', nota: notaBanyak, foto: [] }]
+    };
+    const map = {}; notaBanyak.forEach((f) => { map[f.id] = { width: 600, height: 900 }; });
+    const hal = UmpLPJ.buatHalaman(rec, { buatKanvas: kanvas, gambarMap: map });
+    const lampiran = hal.slice(1);
+    const gTegak = lampiran[0] ? lampiran[0].gambar : [];
+    cek('10 nota tegak: baris pertama 3 nota berjajar ke kanan',
+      gTegak.length >= 3 && Math.abs(gTegak[0][2] - gTegak[1][2]) < 1 && Math.abs(gTegak[1][2] - gTegak[2][2]) < 1, lampiran.map((k) => k.gambar.length));
+    cek('baris kedua turun ke bawah baris pertama (3 lalu 3)', gTegak.length >= 6 && gTegak[3][2] > gTegak[0][2] && Math.abs(gTegak[3][2] - gTegak[4][2]) < 1 && Math.abs(gTegak[4][2] - gTegak[5][2]) < 1, gTegak.map((x) => Math.round(x[2])));
+    cek('sisa nota lanjut ke halaman lampiran berikutnya, semua 10 tergambar',
+      lampiran.length === 2 && lampiran.reduce((a, k) => a + k.gambar.length, 0) === 10, lampiran.map((k) => k.gambar.length));
+    cek('keterangan tiap nota menyebut rincian dan urutan berkas', lampiran.some((k) => /NOTA \/ KWITANSI - Rincian No\. 1 \(1\/10\)/.test(teksK(k))) && lampiran.some((k) => /nota-10\.png/.test(teksK(k))));
+  }
+  {
+    // Nota mendatar (lebar > tinggi): 2 kolom per baris, beberapa baris dalam satu halaman.
+    const nota = [{ id: 'w1', nama: 'w1.jpg', mime: 'image/jpeg' }, { id: 'w2', nama: 'w2.jpg', mime: 'image/jpeg' }, { id: 'w3', nama: 'w3.jpg', mime: 'image/jpeg' }];
+    const rec = {
+      nomor: 'UMP/2027/0012', kantor: 'KLL Pundong', tipe: 'KLL', tanggal: '2027-01-05', pemohon: 'Uji',
+      sumber: 'uangmuka', nominalDiajukan: 300000, totalRincian: 300000, sisa: 0, status: 'draf',
+      rincian: [{ id: 'r1', tanggal: '2027-01-06', uraian: 'Nota mendatar', nominal: 300000, dana: 'infak_umum', pilar: '', nota: nota, foto: [] }]
+    };
+    const map = {}; nota.forEach((f) => { map[f.id] = { width: 1200, height: 600 }; });
+    const hal = UmpLPJ.buatHalaman(rec, { buatKanvas: kanvas, gambarMap: map });
+    const lampiran = hal.slice(1);
+    const gWide = lampiran[0] ? lampiran[0].gambar : [];
+    cek('3 nota mendatar: 2 nota berjajar di baris pertama', lampiran.length === 1 && gWide.length === 3
+      && Math.abs(gWide[0][2] - gWide[1][2]) < 1 && gWide[2][2] > gWide[0][2], lampiran.map((k) => k.gambar.length));
+    cek('nota ketiga turun ke baris berikutnya di halaman yang sama', lampiran.length === 1, lampiran.length);
   }
   {
     // Rincian banyak: harus terpecah menjadi beberapa halaman, bukan terpotong.

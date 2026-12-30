@@ -347,53 +347,100 @@
     return { w: w, h: h };
   }
 
+  /* Lampiran nota/kwitansi dan foto kegiatan disusun seperti rak: 2 atau 3
+     gambar berjajar ke kanan, baris berikutnya turun ke bawah selama masih
+     muat di halaman A4, sisanya lanjut ke halaman berikutnya. Jumlah kolom
+     dipilih dari bentuk gambar: nota yang tegak (tinggi >= lebar) boleh 3
+     kolom, nota mendatar 2 kolom supaya tulisan di nota tetap terbaca.
+     Sebelum ini satu berkas selalu mengambil satu halaman penuh sehingga nota
+     kecil menjadi raksasa dan boros kertas. */
   function gambarLampiran(L, rec, gambarMap) {
     var rincian = rec.rincian || [];
-    var adaLampiran = rincian.some(function (r) { return ((r.nota || []).length + (r.foto || []).length) > 0; });
-    if (!adaLampiran) return;
+    var daftar = [];
     rincian.forEach(function (r, i) {
       [['nota', 'NOTA / KWITANSI'], ['foto', 'FOTO KEGIATAN']].forEach(function (pas) {
-        var jenis = pas[0], label = pas[1];
-        var daftar = r[jenis] || [];
-        daftar.forEach(function (file, j) {
-          L.baru();
-          gambarKopLanjutan(L, rec, 'LAMPIRAN ' + label + ' - LPJ UMP');
-          var P = L.P, x0 = L.x0, W = L.W;
-          isiSel(P, label + ' - Rincian No. ' + (i + 1), x0, L.y, W, 5.4, 10, true, '');
-          L.y += 5.8;
-          isiSel(P, tanggalPendek(r.tanggal) + ' · ' + labelDana(r) + ' · ' + rp(r.nominal), x0, L.y, W, 4.8, 9, false, '');
-          L.y += 4.9;
-          isiSel(P, 'Uraian: ' + String(r.uraian || '-'), x0, L.y, W, 4.8, 9, false, '');
-          L.y += 4.9;
-          isiSel(P, 'Berkas ' + (j + 1) + ' dari ' + daftar.length + ': ' + String(file.nama || '-'), x0, L.y, W, 4.8, 9, false, '');
-          L.y += 5.4;
-          P.garis(x0, L.y, x0 + W, L.y, 0.2);
-          L.y += 2;
-          var img = gambarMap[file.id];
-          var ketersediaan = L.batas - L.y - 6;
-          if (img) {
-            var dim = tinggiGambar(img);
-            if (dim.w > 0 && dim.h > 0) {
-              var sk = Math.min(W / dim.w, ketersediaan / dim.h);
-              var gw = dim.w * sk, gh = dim.h * sk;
-              var gx = x0 + (W - gw) / 2;
-              L.c.drawImage(img, gx * K, L.y * K, gw * K, gh * K);
-              L.y += gh;
-            } else {
-              isiSel(P, 'Gambar tidak terbaca.', x0, L.y, W, 6, 9, false, '');
-              L.y += 7;
-            }
-          } else {
-            var mime = String(file.mime || '');
-            var pesan = mime === 'application/pdf'
-              ? 'Nota berupa berkas PDF: ' + String(file.nama || '-') + ' (lihat berkas digitalnya di web).'
-              : 'Berkas tidak bisa ditampilkan di PDF: ' + String(file.nama || '-');
-            isiSel(P, pesan, x0, L.y, W, 8, 9, false, '');
-            L.y += 10;
-          }
+        var list = r[pas[0]] || [];
+        list.forEach(function (file, j) {
+          daftar.push({ r: r, no: i + 1, jenis: pas[0], label: pas[1], file: file, urut: j + 1, total: list.length });
         });
       });
     });
+    if (!daftar.length) return;
+
+    var GAP = 4;
+    var W = L.W;
+    var adaGambar = 0, tegak = 0;
+    daftar.forEach(function (it) {
+      var img = gambarMap[it.file.id];
+      var dim = img ? tinggiGambar(img) : null;
+      if (dim && dim.w > 0 && dim.h > 0) { adaGambar++; if (dim.h >= dim.w * 0.85) tegak++; }
+    });
+    var kolom = daftar.length >= 3 ? ((adaGambar && tegak >= adaGambar / 2) ? 3 : 2) : 2;
+    if (daftar.length >= 5 && !adaGambar) kolom = 3;
+    var cellW = (W - (kolom - 1) * GAP) / kolom;
+
+    L.baru();
+    gambarKopLanjutan(L, rec, 'LAMPIRAN NOTA / KWITANSI DAN FOTO KEGIATAN - LPJ UMP');
+    isiSel(L.P, 'Nota/kwitansi dan foto kegiatan berikut sesuai urutan rincian pada halaman sebelumnya.', L.x0, L.y, W, 4.8, 8.2, false, '');
+    L.y += 5.6;
+
+    var i = 0;
+    while (i < daftar.length) {
+      var baris = daftar.slice(i, i + kolom);
+      var info = baris.map(function (it) {
+        var img = gambarMap[it.file.id];
+        var dim = img ? tinggiGambar(img) : null;
+        var cap1 = it.label + ' - Rincian No. ' + it.no + (it.total > 1 ? (' (' + it.urut + '/' + it.total + ')') : '');
+        var cap2 = tanggalPendek(it.r.tanggal) + ' · ' + labelDana(it.r) + ' · ' + rp(it.r.nominal);
+        var cap3 = String(it.file.nama || '-');
+        if (cap3.length > 52) cap3 = cap3.slice(0, 49) + '...';
+        var h1 = tinggiTeks(L.P, cap1, cellW, 7.8, true);
+        var h2 = tinggiTeks(L.P, cap2, cellW, 7.2, false);
+        var h3 = tinggiTeks(L.P, cap3, cellW, 7.2, false);
+        var capH = h1 + h2 + h3;
+        var imgW = cellW, imgH = 12, tanpaGambar = false;
+        if (dim && dim.w > 0 && dim.h > 0) {
+          imgH = cellW * dim.h / dim.w;
+          /* Batas tinggi satu gambar: sisa ruang aman satu halaman A4 (297 - 26 margin -
+             ruang kop) dikurangi tinggi keterangan, paling tinggi 115 mm. */
+          var maksH = Math.min(115, Math.max(30, L.batas - 6 - capH));
+          if (imgH > maksH) { imgW = imgW * (maksH / imgH); imgH = maksH; }
+        } else {
+          tanpaGambar = true;
+        }
+        return { it: it, img: img, dim: dim, cap1: cap1, cap2: cap2, cap3: cap3, h1: h1, h2: h2, h3: h3, imgW: imgW, imgH: imgH, tanpaGambar: tanpaGambar, tinggi: capH + imgH + 1.5 };
+      });
+      var tinggiBaris = info.reduce(function (a, x) { return Math.max(a, x.tinggi); }, 0);
+      if (L.y + tinggiBaris > L.batas - 2) {
+        L.baru();
+        gambarKopLanjutan(L, rec, 'LAMPIRAN NOTA / KWITANSI DAN FOTO KEGIATAN - LPJ UMP (lanjutan)');
+      }
+      info.forEach(function (x, c) {
+        var x0 = L.x0 + c * (cellW + GAP);
+        var y = L.y;
+        var P = L.P;
+        isiSel(P, x.cap1, x0, y, cellW, x.h1, 7.8, true, '');
+        y += x.h1;
+        isiSel(P, x.cap2, x0, y, cellW, x.h2, 7.2, false, '');
+        y += x.h2;
+        isiSel(P, x.cap3, x0, y, cellW, x.h3, 7.2, false, '');
+        y += x.h3;
+        if (!x.tanpaGambar && x.img) {
+          var gx = x0 + (cellW - x.imgW) / 2;
+          L.c.drawImage(x.img, gx * K, y * K, x.imgW * K, x.imgH * K);
+        } else {
+          var mime = String(x.it.file.mime || '');
+          var pesan = mime === 'application/pdf'
+            ? 'Nota PDF: ' + String(x.it.file.nama || '-') + ' (lihat berkas digitalnya di web).'
+            : 'Berkas tidak bisa ditampilkan di PDF: ' + String(x.it.file.nama || '-');
+          L.c.lineWidth = 0.25 * K;
+          L.c.strokeRect((x0 + 1) * K, (y + 1) * K, (cellW - 2) * K, Math.max(8, x.imgH - 2) * K);
+          isiSel(P, pesan, x0 + 1, y + 1, cellW - 2, Math.max(8, x.imgH - 2), 7.2, false, 'tengah');
+        }
+      });
+      L.y += tinggiBaris + GAP;
+      i += kolom;
+    }
   }
 
   function pasangFooter(L, rec) {

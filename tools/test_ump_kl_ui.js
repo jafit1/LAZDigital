@@ -266,7 +266,7 @@ function buatPdfUji() {
     const bufKl = fs.readFileSync(pdfKl);
     const halamanKl = bufKl.toString('latin1').split('/Type /Page ').length - 1;
     cek('PDF LPJ KL terunduh dan berkasnya PDF sungguhan', bufKl.slice(0, 5).toString() === '%PDF-' && bufKl.length > 10000, { ukuran: bufKl.length, nama: unduhanKl.suggestedFilename() });
-    cek('PDF LPJ memuat halaman rincian + nota gambar + nota PDF (minimal 3 halaman)', halamanKl >= 3, { halaman: halamanKl });
+    cek('PDF LPJ memuat halaman rincian + halaman lampiran nota', halamanKl >= 2, { halaman: halamanKl });
 
     const [unduhanF08] = await Promise.all([
       page.waitForEvent('download', { timeout: 60000 }),
