@@ -1807,6 +1807,19 @@ function _rekapKategoriSalur(r){
   return 'dsklLain';
 }
 
+/* Penggolong PILAR untuk rincian bulanan per kantor. Baris yang kolom pilarnya
+   kosong tidak boleh hilang dari rincian: labelnya diambil dari jenis dana atau
+   subjenisnya, supaya jumlah seluruh pilar tetap sama dengan total rekap.
+   Uang muka ditandai sendiri karena uangnya dititipkan ke kantor, bukan
+   dibayarkan ke mustahik, dan baris UangMuka tidak punya kolom pilar. */
+function _rekapPilarLabel(r){
+  if (r && r._ump) return 'Uang muka program';
+  var pl = String((r && r.pilar) || '').trim();
+  if (pl) return pl;
+  var jenis = String((r && (r.subJenis || r.jenisDana || r.sumberDana)) || '').trim();
+  return jenis || 'Lain-lain';
+}
+
 function apiRekapMemanjang(t, opsi){
   opsi = opsi || {};
   /* Satu endpoint, dua tabel. Izinnya mengikuti tabel yang dibaca: akun yang
@@ -1862,6 +1875,7 @@ function apiRekapMemanjang(t, opsi){
     var setQurban = _deret12(function(){ return {}; }), setSemuaSalur = _deret12(function(){ return {}; });
     var programSalur = {};
     var ashnafSalur = {};
+    var pilarSalur = {};
     REKAP_ASHNAF.forEach(function(a){ ashnafSalur[a] = _deret12(); });
 
     /* Satu pintu untuk semua baris penyaluran supaya UMP dan Pentasyarufan
@@ -1869,6 +1883,10 @@ function apiRekapMemanjang(t, opsi){
     function pakaiSalur(r, m, jml, hitungPenerima){
       var kat = _rekapKategoriSalur(r);
       keluar[kat][m].n += jml;
+
+      var pl = _rekapPilarLabel(r);
+      if (!pilarSalur[pl]) pilarSalur[pl] = _deret12();
+      pilarSalur[pl][m] += jml;
 
       /* Nama kantor ("KLL Kota Contoh") tetap dihitung sebagai penerima
          berbentuk lembaga, tetapi bukan dua orang berbeda. UMP tidak dihitung:
@@ -1976,7 +1994,7 @@ function apiRekapMemanjang(t, opsi){
       mode: mode, tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
       penerimaan: keluar, komponen: komponenSalur,
       ashnaf: ashnafSalur, ashnafBoleh: true,
-      programTerikat: programKeluarSalur
+      programTerikat: programKeluarSalur, pilar: pilarSalur
     };
   }
 
@@ -1989,6 +2007,7 @@ function apiRekapMemanjang(t, opsi){
   var setMunfik = _deret12(function(){ return {}; }), setMunfikBadan = _deret12(function(){ return {}; });
   var setMudhohi = _deret12(function(){ return {}; }), setSemua = _deret12(function(){ return {}; });
   var programTerikat = {};
+  var pilarHimpun = {};
 
   (readAll(SHEETS.PENGHIMPUNAN) || []).forEach(function(r){
     if (!r) return;
@@ -2001,6 +2020,9 @@ function apiRekapMemanjang(t, opsi){
     var badan = _rekapBadan(r);
 
     penerimaan[kat][m].n += jml;
+    var plH = _rekapPilarLabel(r);
+    if (!pilarHimpun[plH]) pilarHimpun[plH] = _deret12();
+    pilarHimpun[plH][m] += jml;
     /* Amil & Wakaf tetap masuk nominal (uangnya nyata) tetapi bukan "jiwa"
        donatur, jadi tidak menambah hitungan muzaki/munfik/mudhohi. */
     if (nama && kat !== 'amil' && kat !== 'wakaf') {
@@ -2067,7 +2089,7 @@ function apiRekapMemanjang(t, opsi){
     mode: mode, tahun: tahun, kantor: kantor, bulanDari: dari, bulanSampai: sampai,
     penerimaan: penerimaan, komponen: komponen,
     ashnaf: ashnaf, ashnafBoleh: ashnafBoleh,
-    programTerikat: programTerikatKeluar
+    programTerikat: programTerikatKeluar, pilar: pilarHimpun
   };
 }
 

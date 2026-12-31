@@ -124,6 +124,27 @@ async function rpc(fn,args){
   cek('total seluruh bucket = Rp954.166 (tidak ada uang hilang)',(function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot===954166;})(),
     (function(){var tot=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){tot+=c.n;});});return tot;})());
 
+  /* Rincian per PILAR (permintaan pemilik, 31 Desember 2026): rekap bulanan
+     per kantor harus bisa dipecah menurut pilar, dan jumlah seluruh pilar
+     wajib sama dengan total penerimaan — kalau tidak, ada uang yang hilang
+     dari rincian. */
+  cek('rincian pilar ikut dikirim dan jumlahnya sama dengan total penerimaan',(function(){
+    var tot=0;Object.keys(r.pilar).forEach(function(k){r.pilar[k].forEach(function(v){tot+=v;});});
+    var harap=0;Object.keys(r.penerimaan).forEach(function(k){r.penerimaan[k].forEach(function(c){harap+=c.n;});});
+    return tot===harap&&tot>0;
+  })(), r.pilar);
+  cek('pilar Pendidikan Februari Rp120.000, Kesehatan Rp90.000, Qurban Maret Rp120.000',
+    r.pilar['Pendidikan'][1]===120000&&r.pilar['Kesehatan'][1]===90000&&r.pilar['Qurban'][2]===120000, r.pilar);
+  cek('baris tanpa kolom pilar tetap muncul dengan label jenis dananya',
+    r.pilar['Zakat Mal']&&r.pilar['Zakat Mal'][0]===416000, r.pilar['Zakat Mal']);
+
+  const rS=await rpc('apiRekapMemanjang',[SU,{tahun:2026,mode:'salur'}]);
+  cek('mode pentasyarufan juga punya rincian pilar dan jumlahnya sama dengan total',(function(){
+    var tot=0;Object.keys(rS.pilar).forEach(function(k){rS.pilar[k].forEach(function(v){tot+=v;});});
+    var harap=0;Object.keys(rS.penerimaan).forEach(function(k){rS.penerimaan[k].forEach(function(c){harap+=c.n;});});
+    return tot===harap&&tot===50000;
+  })(), rS.pilar);
+
   /* Baris jumlah per kelompok di Tabel A (permintaan pemilik, 11 Desember
      2026): di bawah tiga komponen Zakat ada jumlahnya, begitu pula Infak dan
      Lainnya. Fungsi diambil apa adanya dari app.js supaya yang diuji adalah
