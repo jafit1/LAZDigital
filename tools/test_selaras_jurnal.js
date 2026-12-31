@@ -90,6 +90,15 @@ const baris = (tabel, id) => {
   cek('klasifikasi h2 berubah', baris('Penghimpunan', 'h2').jenisDana === 'Zakat' && baris('Penghimpunan', 'h2').subJenis === 'Zakat Profesi/Penghasilan', baris('Penghimpunan', 'h2'));
   cek('nama h2 TIDAK bisa diubah lewat selaras (daftar putih)', baris('Penghimpunan', 'h2').namaDonatur === 'NN');
 
+  const sebelum = baris('Penghimpunan', 'h2');
+  r = await rpc('apiSelaraskanJurnal', [TOKEN, [
+    { tabel: 'Penghimpunan', id: 'h2', kolom: { akunKredit: 'Penerimaan Zakat', keterangan: 'Uraian jurnal' } },
+  ]]);
+  const sesudah = baris('Penghimpunan', 'h2');
+  cek('selaras akun dan keterangan jurnal tanpa mengganti identitas', r.ubah === 1 && sesudah.akunKredit === 'Penerimaan Zakat'
+    && sesudah.keterangan === 'Uraian jurnal' && sesudah.id === sebelum.id && sesudah.noKwitansi === sebelum.noKwitansi
+    && Number(sesudah.jumlah) === Number(sebelum.jumlah), { r, sesudah });
+
   /* 3. hapus UMP dobel */
   r = await rpc('apiDeleteUangMuka', [TOKEN, 'u1']);
   cek('hapus ump ok', r.ok === true, r);

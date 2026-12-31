@@ -8557,9 +8557,28 @@ function apiCekUangMuka(t, layanan, nominal, tanggal, jenis){
   return _gateUangMuka(layanan, nominal, jenis, tanggal);
 }
 
-async function apiSaveImportedData(t, rows, type) {
+/* Jalur impor historis (pemilik, 31 Des 2026).
+   Sebagian baris jurnal bank tidak bisa lewat pagar impor biasa: baris kembar
+   yang memang muncul dua kali di rekening koran, dan uang muka lama yang
+   saldonya sudah minus karena transaksi sesudahnya terlanjur dibukukan.
+   Pagar biasa TIDAK dilonggarkan. Jalur ini hanya terbuka lewat izin
+   settings.edit, dibatasi HISTORIS_MAKS baris sekali panggil supaya tidak
+   bisa dipakai menyetor ribuan baris dobel, dan alasannya wajib tercatat
+   di audit. */
+var HISTORIS_MAKS = 50;
+function _opsiHistoris(t, rows, opsi) {
+  opsi = opsi || {};
+  if (opsi.historis !== true) return { aktif: false };
+  _requirePerm(t, 'settings', 'edit');
+  if (rows.length > HISTORIS_MAKS)
+    throw new Error('Impor historis dibatasi ' + HISTORIS_MAKS + ' baris sekali panggil.');
+  return { aktif: true, alasan: String(opsi.alasan || '').trim().slice(0, 300) };
+}
+
+async function apiSaveImportedData(t, rows, type, opsi) {
   var u = authUser(t);
   if (!Array.isArray(rows) || !rows.length) throw new Error('Tidak ada data untuk diimpor.');
+  var hist = _opsiHistoris(t, rows, opsi);
 
   /* Pergerakan kas (uang muka & transfer) disimpan ke tabelnya sendiri —
      tidak menyentuh penghimpunan/pentasyarufan, hanya saldo per akun. */
@@ -8581,7 +8600,9 @@ async function apiSaveImportedData(t, rows, type) {
     rows.forEach(function(row){
       var b = {}; Object.keys(row).forEach(function(k){ if (k !== 'akunDikenal' && k !== 'isDuplicate') b[k] = row[k]; });
       var sd = sidik(b);
-      if (ada[sd]) { nDobel++; return; }
+      /* Sidik anti-dobel dilewati hanya di jalur historis: baris kembar yang
+         memang ada dua kali di rekening koran harus tetap masuk keduanya. */
+      if (ada[sd] && !hist.aktif) { nDobel++; return; }
       /* Gerbang saldo: uang muka tidak boleh melebihi kas kantor. Berlaku
          untuk input manual maupun impor jurnal, satu aturan. */
       if (type === 'ump') {
@@ -8596,16 +8617,21 @@ async function apiSaveImportedData(t, rows, type) {
           }
           if (g.boleh) pakaiUmp[kn] = sudah + (Number(b.nominal)||0);
         }
-        if (!g.boleh) { ditolak.push({ tanggal:b.tanggal, layanan:b.layanan, nominal:Number(b.nominal)||0, pesan:g.pesan }); return; }
-        if (g.pesan) peringatan.push({ tanggal:b.tanggal, layanan:b.layanan, nominal:Number(b.nominal)||0, pesan:g.pesan });
+        if (!g.boleh) {
+          /* Jalur historis tidak memblokir, tetapi penolakan gerbang tetap
+             dicatat sebagai peringatan berpenanda supaya kelihatan di layar. */
+          if (!hist.aktif) { ditolak.push({ tanggal:b.tanggal, layanan:b.layanan, nominal:Number(b.nominal)||0, pesan:g.pesan }); return; }
+          peringatan.push({ tanggal:b.tanggal, layanan:b.layanan, nominal:Number(b.nominal)||0, pesan:'(historis) ' + g.pesan });
+        } else if (g.pesan) peringatan.push({ tanggal:b.tanggal, layanan:b.layanan, nominal:Number(b.nominal)||0, pesan:g.pesan });
       }
       ada[sd] = 1;
       b.id = makeId(); b.petugas = u.nama; b.dibuat = new Date().toISOString();
       insertRow(sheetK, b); nK++;
     });
     audit(u.id, u.username, 'import_' + type, nK + ' data berhasil diimpor' + (nDobel ? ', ' + nDobel + ' dilewati (sudah ada)' : '') +
-      (ditolak.length ? ', ' + ditolak.length + ' ditolak gerbang saldo' : ''));
-    return { ok:true, count:nK, dilewati:nDobel, ditolak:ditolak, peringatan:peringatan };
+      (ditolak.length ? ', ' + ditolak.length + ' ditolak gerbang saldo' : '') +
+      (hist.aktif ? ' [historis: baris kembar/tertahan]' + (hist.alasan ? ' - ' + hist.alasan : '') : ''));
+    return { ok:true, count:nK, dilewati:nDobel, ditolak:ditolak, peringatan:peringatan, historis:hist.aktif };
   }
 
   _requirePerm(t, type === 'himpun' ? 'penghimpunan' : 'pentasyarufan', 'create');
@@ -9533,7 +9559,9 @@ async function apiDeleteTransfer(t, id) {
   return { ok: true };
 }
 var SELARAS_KOLOM = {
-  Penghimpunan: ['tanggal', 'jenisDana', 'subJenis', 'pilar', 'program'],
+  /* akunKredit & keterangan ikut boleh dikoreksi: jurnal bank memuat akun
+     lawan dan uraian yang harus sama, sementara id & nomor kwitansi tetap. */
+  Penghimpunan: ['tanggal', 'jenisDana', 'subJenis', 'pilar', 'program', 'akunKredit', 'keterangan'],
   Pentasyarufan: ['tanggal', 'ashnaf', 'sumberDana', 'program'],
   /* UMP & transfer: hanya tanggal - untuk koreksi geser tanggal ke jurnal asli. */
   UangMuka: ['tanggal'],

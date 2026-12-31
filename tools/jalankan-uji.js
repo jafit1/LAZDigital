@@ -42,6 +42,8 @@ const DAFTAR = [
   { label: 'Pembuat Jurnal Rekening Koran Bank', berkas: 'test_jurnal_bank.js' },
   { label: 'Samakan jurnal dengan rekap', berkas: 'test_samakan_rekap.js' },
   { label: 'Pembacaan UMP dan LPJ jurnal impor', berkas: 'test_ump_jurnal_baca.js' },
+  { label: 'Selaraskan jurnal: koreksi akun tanpa ganti identitas', berkas: 'test_selaras_jurnal.js' },
+  { label: 'Impor historis: baris kembar dan UMP tertahan gerbang', berkas: 'test_impor_historis.js' },
   { label: 'Bagi hasil masuk closing bulanan', berkas: 'test_closing_bagi_hasil.js' },
   { label: 'Impor kas spreadsheet dan anti-duplikat', berkas: 'test_impor_kas_spreadsheet.js' },
   { label: 'Impor tempel: setor tunai, pilar, rekening', berkas: 'test_impor_headerless_aman.js' },
