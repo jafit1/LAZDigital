@@ -1941,6 +1941,17 @@ function apiRekapMemanjang(t, opsi){
        terpisah dari Pentasyarufan, jadi tanpa pembacaan ini Rekap
        Pentasyarufan kehilangan seluruh uang muka program. Pengembalian UMP
        mengurangi, karena uangnya kembali dan tidak jadi disalurkan. */
+    /* UangMuka punya kolom `layanan` yang ditulis operator, jadi kantornya
+       dibaca dari kolom itu — bukan ditebak dari keterangan. Dulu baris ini
+       dibiarkan tanpa petunjuk kantor, lalu keterangan seperti "Uang Muka
+       Program Infak" dipotong mesin menjadi nama kantor bayangan, dan uang
+       muka yang sama muncul di baris yang bukan kantornya. */
+    var idNamaLayanan = {};
+    layanan.forEach(function(l){
+      if (!l || !l.id || !l.nama) return;
+      idNamaLayanan[_norm(_layLabel(l))] = l.id;
+    });
+
     (readAll(SHEETS.UANGMUKA) || []).forEach(function(r){
       if (!r) return;
       var sec = String(r.section || '');
@@ -1953,6 +1964,7 @@ function apiRekapMemanjang(t, opsi){
       if (kembali) jml = -jml;
       var barisUmp = {
         _ump: true,
+        layananId: idNamaLayanan[_norm(String(r.layanan || ''))] || '',
         tanggal: r.tanggal,
         jumlah: jml,
         sumberDana: r.dana || '',

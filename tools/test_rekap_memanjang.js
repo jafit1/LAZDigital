@@ -193,6 +193,29 @@ async function rpc(fn,args){
   const rKL=await rpc('apiRekapMemanjang',[SU,{tahun:2026,kantor:'__kl'}]);
   cek('mode Semua KL: hanya baris KLL/ULL (terikat Feb Rp90.000, umum April Rp25.000)',rKL.penerimaan.infakTerikat[1].n===90000&&rKL.penerimaan.infakUmum[3].n===25000,[rKL.penerimaan.infakTerikat[1].n,rKL.penerimaan.infakUmum[3].n]);
 
+  /* Kantor uang muka dibaca dari kolom `layanan` (31 Desember 2026). Dulu
+     baris UangMuka masuk tanpa penunjuk kantor, sehingga keterangan seperti
+     "Uang Muka Program Infak" dipotong mesin menjadi nama kantor bayangan.
+     Uji ini memakai keterangan yang menyebut kantor LAIN: kalau kolom layanan
+     diabaikan, uangnya akan mendarat di kantor yang salah. */
+  cek('kantor uang muka diambil dari kolom layanan, bukan dari keterangan',
+    /layananId: idNamaLayanan\[_norm\(String\(r\.layanan \|\| ''\)\)\] \|\| ''/.test(engineTeks));
+  const shU = DB.sheets['UangMuka'];
+  const tambahUmp = (o) => shU.push(shU[0].map((k) => (o[k] !== undefined ? o[k] : '')));
+  tambahUmp({ id:'uji-ump-1', tanggal:'2026-05-10', jenis:'keluar', dana:'Infak', layanan:'KLL Uji A',
+    nominal:900000, keterangan:'Uang Muka Program Lazismu Daerah Bantul', section:'UMP PROGRAM INFAK' });
+  tambahUmp({ id:'uji-ump-2', tanggal:'2026-05-11', jenis:'keluar', dana:'Infak', layanan:'KLL Belum Terdaftar',
+    nominal:100000, keterangan:'Uang Muka Program KLL Uji A', section:'UMP PROGRAM INFAK' });
+  const rU = await rpc('apiRekapMemanjang',[SU,{tahun:2026,mode:'salur',bulanDari:5,bulanSampai:5}]);
+  const umpKantor = (r) => r.pilar['Uang muka program'] ? r.pilar['Uang muka program'][4] : 0;
+  cek('uang muka Rp1.000.000 utuh di total penyaluran Mei', umpKantor(rU)===1000000, umpKantor(rU));
+  const rUa = await rpc('apiRekapMemanjang',[SU,{tahun:2026,mode:'salur',bulanDari:5,bulanSampai:5,kantor:'KLL Uji A'}]);
+  cek('saringan kantor KLL Uji A: uang muka Rp1.000.000 (kolom layanan + keterangan)', umpKantor(rUa)===1000000, umpKantor(rUa));
+  const rUd = await rpc('apiRekapMemanjang',[SU,{tahun:2026,mode:'salur',bulanDari:5,bulanSampai:5,kantor:'__daerah'}]);
+  cek('uang muka tidak bocor ke Daerah', umpKantor(rUd)===0, umpKantor(rUd));
+  cek('layanan yang tidak terdaftar tetap dibaca dari keterangan (perilaku lama dijaga)',
+    rU.pilar['Uang muka program'][4]===1000000, rU.pilar['Uang muka program']);
+
   console.log('\ntest_rekap_memanjang.js  '+ok+'/'+(ok+gagal)+(gagal?' ADA YANG GAGAL':' SEMUA LULUS'));
   process.exit(gagal?1:0);
 })().catch(e=>{console.error('GAGAL TOTAL:',e);process.exit(1);});
